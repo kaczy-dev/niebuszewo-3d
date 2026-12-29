@@ -32,7 +32,7 @@ def plugin():
     timer = QTimer()
     timer.timeout.connect(lambda: app.quit() if marker.exists() else None)
     timer.start(200)
-    QTimer.singleShot(45000, app.quit)
+    QTimer.singleShot(3600000 if "--stdio" in sys.argv else 45000, app.quit)
     app.exec_()
     api.stop()
     app.exitQgis()
@@ -66,9 +66,11 @@ async def verify(env):
 
 
 def main():
+    from qgis_mcp.protocol import READ_ONLY_COMMANDS
+    deny = (READ_ONLY_COMMANDS | {"batch"}) - {"ping", "transform_coordinates"}
     port = str(20000 + secrets.randbelow(20000))
-    env = dict(os.environ, QGIS_MCP_HOST="127.0.0.1", QGIS_MCP_PORT=port,
-               QGIS_MCP_TOKEN=secrets.token_urlsafe(32), QGIS_MCP_ALLOW="ping,transform_coordinates",
+    env = dict(os.environ, QGIS_MCP_MODE="restricted", QGIS_MCP_HOST="127.0.0.1", QGIS_MCP_PORT=port,
+               QGIS_MCP_TOKEN=secrets.token_urlsafe(32), QGIS_MCP_DENY=",".join(sorted(deny)),
                QGIS_MCP_LOG_FILE=str(profile / "mcp.log"))
     qt = runtime / "Library"
     child_env = dict(env, QGIS_PREFIX_PATH=qt.as_posix(), QT_QPA_PLATFORM="offscreen",
@@ -76,14 +78,17 @@ def main():
                      PATH=str(qt / "bin")+";"+str(runtime)+";"+os.environ["PATH"],
                      QT_PLUGIN_PATH=str(qt / "plugins")+";"+str(qt / "qtplugins"),
                      PROJ_DATA=str(qt / "share" / "proj"), GDAL_DATA=str(qt / "share" / "gdal"))
-    with subprocess.Popen([str(runtime / "python.exe"), __file__, "--plugin"],
+    with subprocess.Popen([str(runtime / "python.exe"), __file__, "--plugin", *sys.argv[1:]],
                           env=child_env, stdout=subprocess.PIPE, text=True) as proc:
         version = proc.stdout.readline()
         if not version:
             raise RuntimeError(f"PyQGIS failed to start, exit {proc.wait()}")
-        print("QGIS", version.strip())
+        print("QGIS", version.strip(), file=sys.stderr)
         try:
-            asyncio.run(verify(env))
+            if "--stdio" in sys.argv:
+                subprocess.run([str(server)], env=env, check=True)
+            else:
+                asyncio.run(verify(env))
         finally:
             (profile / ("end-" + port)).touch()
             proc.wait(timeout=50)
