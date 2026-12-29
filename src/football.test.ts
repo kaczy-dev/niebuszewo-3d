@@ -1,0 +1,82 @@
+import {beforeAll,afterEach,expect,it} from 'vitest'
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import {football} from './football'
+
+beforeAll(async()=>{ await RAPIER.init() })
+let world:RAPIER.World
+afterEach(()=>world.free())
+function fixture(){
+  world=new RAPIER.World({x:0,y:-9.81,z:0})
+  function solid(x:number,y:number,z:number,w:number,h:number,d:number){
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z))
+  }
+  solid(0,-.5,30,50,1,80)
+  const messages:string[]=[]
+  const game=football(new THREE.Scene(),world,solid,()=>new THREE.Group(),s=>messages.push(s),()=>{})
+  const player=new THREE.Vector3(0,0,29)
+  const dir=new THREE.Vector3(0,0,1)
+  function tick(){
+    game.step(player,dir,false)
+    world.step()
+    game.sync()
+  }
+  function at(x:number,y:number,z:number){
+    game.ball.setTranslation({x,y,z},true)
+    tick()
+  }
+  return {game,tick,at,messages}
+}
+it('counts one point per full crossing and returns to practice at three',()=>{
+  const {game,tick,at}=fixture()
+  game.start()
+  at(0,.3,47.1)
+  expect(game.score).toBe('0 : 0')
+  at(0,.3,47.35)
+  for(let i=0;i<20;i++) tick()
+  expect(game.score).toBe('1 : 0')
+  at(0,.3,12.65)
+  at(1,.3,47.35)
+  expect(game.playing).toBe(true)
+  at(0,.3,47.35)
+  expect(game.playing).toBe(false)
+  expect(game.score).toBe('3 : 1')
+  expect(game.ball.translation().z).toBeCloseTo(16)
+  game.start()
+  expect(game.score).toBe('0 : 0')
+})
+it('restarts sideline, high and wide balls inside the pitch',()=>{
+  const {game,at,messages}=fixture()
+  game.start()
+  for(const [x,y,z] of [[11.3,.3,29],[0,2.7,47.3],[3,.3,47.3]]) {
+    at(x,y,z)
+    expect(messages.at(-1)).toMatch(/Aut/)
+    expect(Math.abs(game.ball.translation().x)).toBeLessThan(11)
+    expect(game.ball.translation().z).toBeLessThan(47)
+    expect(game.score).toBe('0 : 0')
+  }
+})
+it('a real shot passes under the bar in practice without awarding points',()=>{
+  const {game,tick,at,messages}=fixture()
+  at(0,.25,30)
+  game.kick(1,false)
+  for(let i=0;i<100;i++) tick()
+  expect(messages.some(m=>m.startsWith('Gol!'))).toBe(true)
+  expect(game.score).toBe('0 : 0')
+})
+it('prevents remote kicks and directs a pass to the advancing teammate',()=>{
+  const {game,tick}=fixture()
+  tick()
+  game.kick(1,false)
+  expect(game.ball.linvel().z).toBe(0)
+  game.start()
+  tick()
+  game.kick(.1,true)
+  expect(game.ball.linvel().x).toBeGreaterThan(0)
+})
+it('bots can finish an attack against an idle player',()=>{
+  const {game,tick}=fixture()
+  game.start()
+  for(let i=0;i<60*90 && game.score==='0 : 0';i++) tick()
+  expect(game.score).not.toBe('0 : 0')
+})

@@ -1,0 +1,357 @@
+import * as THREE from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+
+const radius = 0.135
+const clamp = THREE.MathUtils.clamp
+type Solid = (x:number,y:number,z:number,w:number,h:number,d:number)=>void
+
+// The bare patches follow the centre line and the two goal mouths.
+function dirt() {
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({color:0xb59467})
+  const canvas = document.createElement('canvas')
+  canvas.width = 1152
+  canvas.height = 1728
+  const ctx = canvas.getContext('2d')!
+  let seed = 134
+  const random = () => (seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 4294967296
+  ctx.scale(48,48)
+  ctx.translate(12,18)
+  ctx.fillStyle = '#948851'
+  ctx.fillRect(-12,-18,24,36)
+  for (let i=0;i<5800;i++) {
+    const x = random()*24-12, z = random()*36-18
+    const wear = Math.abs(x) + Math.sin(z*1.8)*0.45
+    const grass = wear > 8+random()*3 || (wear > 4+random()*6 && Math.abs(z)>12)
+    ctx.fillStyle = grass ? (random()<.5?'#78803e55':'#8c904955') :
+      (random()<.6?'#ccaa7744':'#ad865d44')
+    ctx.beginPath()
+    ctx.ellipse(x,z,.15+random()*1.25,.25+random()*1.6,random(),0,Math.PI*2)
+    ctx.fill()
+  }
+  ctx.strokeStyle = '#fff3ceea'
+  ctx.lineWidth = .095
+  ctx.strokeRect(-11,-17,22,34)
+  const circle = (x:number,z:number,r:number) => {
+    ctx.beginPath()
+    ctx.arc(x,z,r,0,Math.PI*2)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#fff3ce'
+  ctx.fillRect(-11,-.05,22,.1)
+  circle(0,0,3.2)
+  circle(0,0,.095)
+  for (const side of [-1,1]) {
+    ctx.strokeRect(-6,side*17,12,-side*5.5)
+    ctx.strokeRect(-3.7,side*17,7.4,-side*2)
+    circle(0,side*12.6,.095)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-11,-11.5,22,23)
+    ctx.clip()
+    circle(0,side*12.6,2.4)
+    ctx.restore()
+  }
+  for (let i=0;i<110000;i++) {
+    ctx.fillStyle = random()<.5?'#62483040':'#f9d89545'
+    ctx.fillRect(random()*24-12,random()*36-18,.02+random()*.07,.04)
+  }
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height)
+  for(let i=0;i<pixels.data.length;i+=4) {
+    const grain = (random()-.5)*36
+    for(let j=0;j<3;j++) pixels.data[i+j]! += grain
+  }
+  ctx.putImageData(pixels,0,0)
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  return new THREE.MeshStandardMaterial({map,roughness:1})
+}
+
+function pitch(scene:THREE.Scene,solid:Solid) {
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt())
+  surface.rotation.x = -Math.PI/2
+  surface.position.set(0,.014,30)
+  surface.receiveShadow=true
+  scene.add(surface)
+  const paint = new THREE.MeshStandardMaterial({color:0xece9d3})
+  const rust = new THREE.MeshStandardMaterial({color:0x985032})
+  const cord = new THREE.LineBasicMaterial({color:0xcac1a3,transparent:true,opacity:.54})
+  for(const s of [-1,1]) {
+    const z=30+s*17
+    function pipe(x:number,y:number,depth:number,length:number,axis:'x'|'y'|'z',r=.067,mat=paint) {
+      const tube=new THREE.Mesh(new THREE.CylinderGeometry(r,r,length,10),mat)
+      tube.position.set(x,y,z+s*depth)
+      if(axis==='x') tube.rotation.z=Math.PI/2
+      if(axis==='z') tube.rotation.x=Math.PI/2
+      tube.castShadow=true
+      scene.add(tube)
+    }
+    const net:number[]=[]
+    for(const x of [-2.5,2.5]) {
+      pipe(x,1.1,0,2.2,'y')
+      pipe(x,.09,0,.18,'y',.069,rust)
+      pipe(x,.43,0,.048,'y',.069,rust)
+      pipe(x,1.1,1,2.2,'y',.038,rust)
+      pipe(x,2.2,.5,1,'z',.038,rust)
+      pipe(x,.05,.5,1,'z',.038,rust)
+      solid(x,1.1,z,.134,2.2,.134)
+      solid(x,1.1,z+s*.55,.05,2.2,.9)
+      for(let i=0;i<=7;i++) net.push(x,0,z+s*i/7,x,2.2,z+s*i/7)
+      for(let i=0;i<=15;i++) net.push(x,i*2.2/15,z,x,i*2.2/15,z+s)
+    }
+    pipe(0,2.2,0,5.13,'x')
+    pipe(0,2.2,1,5.06,'x',.038,rust)
+    solid(0,2.2,z,5.13,.134,.134)
+    solid(0,1.1,z+s,5,2.2,.05)
+    for(let i=0;i<=34;i++) {
+      const x=-2.5+i*5/34
+      net.push(x,0,z+s,x,2.2,z+s,x,2.2,z+s,x,2.2,z)
+    }
+    for(let i=0;i<=15;i++) net.push(-2.5,i*2.2/15,z+s,2.5,i*2.2/15,z+s)
+    for(let i=0;i<=7;i++) net.push(-2.5,2.2,z+s*i/7,2.5,2.2,z+s*i/7)
+    const geo=new THREE.BufferGeometry()
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(net,3))
+    scene.add(new THREE.LineSegments(geo,cord))
+  }
+}
+
+// Each corner of an icosahedron becomes a black pentagonal panel.
+function leather() {
+  const geo=new THREE.IcosahedronGeometry(radius,0)
+  const pos=geo.getAttribute('position')
+  const vertices:number[]=[], colors:number[]=[]
+  const black=new THREE.Color(0x171b22), ivory=new THREE.Color(0xfff9df)
+  function face(points:THREE.Vector3[],color:THREE.Color) {
+    const c=points.reduce((a,b)=>a.add(b),new THREE.Vector3()).setLength(radius)
+    for(let i=0;i<points.length;i++) {
+      for(const v of [c,points[i]!,points[(i+1)%points.length]!]) {
+        vertices.push(v.x,v.y,v.z)
+        colors.push(color.r,color.g,color.b)
+      }
+    }
+  }
+  for(let i=0;i<pos.count;i+=3) {
+    const corners=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(pos,i+j))
+    const panel:THREE.Vector3[]=[]
+    for(let j=0;j<3;j++) {
+      const a=corners[j]!, b=corners[(j+1)%3]!, c=corners[(j+2)%3]!
+      const cut=(v:THREE.Vector3)=>a.clone().lerp(v,1/3).setLength(radius*.97)
+      face([a,cut(b),cut(c)],black)
+      panel.push(cut(b),b.clone().lerp(a,1/3).setLength(radius*.97))
+    }
+    face(panel,ivory)
+  }
+  const panels=new THREE.BufferGeometry()
+  panels.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3))
+  panels.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  panels.computeVertexNormals()
+  return new THREE.Mesh(panels,new THREE.MeshStandardMaterial({vertexColors:true}))
+}
+
+export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void) {
+  pitch(scene,solid)
+  const mesh=leather()
+  mesh.castShadow=true
+  scene.add(mesh)
+  const ball=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+    .setTranslation(0,radius+.02,16).setLinearDamping(.47).setAngularDamping(.86).setCcdEnabled(true))
+  world.createCollider(RAPIER.ColliderDesc.ball(radius).setMass(.43).setFriction(.5).setRestitution(.59),ball)
+  const bots=[1,1,-1,-1,-1].map((side,i)=>{
+    const group=person(side===1?0x2864c0:0xc03126)
+    scene.add(group)
+    return {group,side,index:i<2?i:i-2,p:group.position}
+  })
+  const hero=new THREE.Vector3(), aim=new THREE.Vector3(0,0,1)
+  let playing=false,blue=0,red=0,cool=0,lock=0,slide=0,clock=0
+  let lastTouch=1
+  const score=()=>blue+' : '+red
+  function sync(){
+    mesh.position.copy(ball.translation())
+    mesh.quaternion.copy(ball.rotation())
+  }
+  function place(x:number,z:number){
+    ball.setTranslation({x,y:radius+.02,z},true)
+    ball.setLinvel({x:0,y:0,z:0},true)
+    ball.setAngvel({x:0,y:0,z:0},true)
+    cool=0
+    lock=30
+    slide=0
+    sync()
+  }
+  function formation(){
+    bots.forEach(({group,p,side,index},i)=>{
+      if(playing) p.set([0,5,-4][index]!,0,30-side*[12,3,5][index]!)
+      else p.set(-11.5,0,25+i*2)
+      group.rotation.y=playing?(side===1?0:Math.PI):Math.PI/2
+      group.userData.speed=0
+    })
+  }
+  function reset(){
+    formation()
+    lastTouch=1
+    place(0,playing?30:16)
+  }
+  function start(){
+    blue=red=0
+    playing=true
+    reset()
+    lock=85
+    notify('Do trzech goli! Atakuj bramkę za czerwonymi.')
+  }
+  function stop(){
+    playing=false
+    reset()
+  }
+  function hit(x:number,z:number,speed:number,lift:number,delay:number,side=1){
+    lastTouch=side
+    const norm=Math.hypot(x,z)||1
+    x*=speed/norm
+    z*=speed/norm
+    ball.setLinvel({x,y:lift,z},true)
+    ball.setAngvel({x:z/radius*.65,y:0,z:-x/radius*.65},true)
+    lock=delay
+  }
+  function kick(power:number,pass:boolean){
+    if(cool>0) return
+    const p=ball.translation()
+    if(Math.hypot(p.x-hero.x,p.z-hero.z)>1.95 || Math.abs(p.y-hero.y)>1.55){
+      notify('Podejdź bliżej piłki.')
+      return
+    }
+    let x=aim.x,z=aim.z
+    let speed=10+16*clamp(power,0,1)
+    if(pass){
+      speed=12
+      if(playing){
+        let best=-Infinity
+        for(const b of bots){
+          if(b.side<0) continue
+          const dx=b.p.x-p.x,dz=b.p.z-p.z,d=Math.hypot(dx,dz)
+          const rank=(dx*aim.x+dz*aim.z)/d-d*.025
+          if(rank>best && d>1.3){
+            best=rank
+            x=dx
+            z=dz
+            speed=clamp(5+d*1.05,8,24)
+          }
+        }
+      }
+    }
+    hit(x,z,speed,pass?.62:1+3.1*clamp(power,0,1),12)
+    cool=13
+    kickSound()
+  }
+  function tackle(){
+    if(slide>0) return
+    slide=56
+    const p=ball.translation()
+    if(Math.hypot(p.x-hero.x,p.z-hero.z)<2.35 && Math.abs(p.y-hero.y)<1){
+      hit(aim.x,aim.z,7,.65,19)
+      kickSound()
+    }
+  }
+  function restart(side:number){
+    const p=ball.translation()
+    const mates=bots.filter(b=>b.side===side)
+    const gap=(b:typeof bots[number])=>Math.hypot(b.p.x-p.x,b.p.z-p.z)
+    const receiver=mates.reduce((a,b)=>gap(a)<gap(b)?a:b)
+    receiver.p.set(p.x,.01,p.z-side*.77)
+    receiver.group.rotation.y=side>0?0:Math.PI
+    lock=40
+    lastTouch=side
+  }
+  function boundary(p:RAPIER.Vector){
+    if(Math.abs(p.x)<=11+radius && Math.abs(p.z-30)<=17+radius && p.y>-.5) return false
+    if(Math.abs(p.z-30)>17+radius && Math.abs(p.x)<2.5-radius && p.y<2.2-radius && p.y>0){
+      if(!playing){
+        reset()
+        notify('Gol! Piłka wraca na trening.')
+      } else {
+        if(p.z>30) blue++
+        else red++
+        if(Math.max(blue,red)===3){
+          stop()
+          notify((blue===3?'Wygrana! ':'Przegrana. ')+score()+' • Trening')
+        } else {
+          reset()
+          restart(p.z>30?-1:1)
+          lock=70
+          notify((p.z>30?'Gol dla nas! ':'Gol dla czerwonych! ')+score())
+        }
+      }
+    } else {
+      place(clamp(p.x,-9.6,9.6),clamp(p.z,15,45))
+      if(playing)restart(-lastTouch)
+      notify(!playing?'Aut! Piłka wróciła na boisko.':lastTouch>0?'Aut! Wznawiają niebiescy.':'Aut! Wznawiają czerwoni.')
+    }
+    return true
+  }
+  function step(pos:THREE.Vector3,dir:THREE.Vector3,moving:boolean){
+    hero.copy(pos)
+    if(dir.lengthSq()>.01) aim.copy(dir)
+    clock++
+    if(lock>0) lock--
+    if(slide>0) slide--
+    if(cool>0) cool--
+    const p=ball.translation()
+    if(boundary(p)) return
+    const v=ball.linvel()
+    const near=(a:THREE.Vector3)=>Math.hypot(a.x-p.x,a.z-p.z)
+    const dist=near(hero)
+    if(moving && !cool && dist<1.12 && Math.abs(hero.y-p.y)<.8 && Math.hypot(v.x,v.z)<8 &&
+       (p.x-hero.x)*aim.x+(p.z-hero.z)*aim.z>-.2){
+      hit(aim.x*1.5+hero.x-p.x,aim.z*1.5+hero.z-p.z,5.6,.33,9)
+      cool=6
+    }
+    if(!playing) return
+    for(const side of [1,-1]){
+      const team=bots.filter(b=>b.side===side)
+      const chase=team.reduce((a,b)=>near(a.p)<near(b.p)?a:b)
+      for(const b of team){
+        const {group,index,p:a}=b
+        const keeper=index===0
+        let x=keeper?clamp(p.x*.42,-2.1,2.1):index===1?5:-5
+        let z=keeper?30-side*14:clamp(p.z+side*4,17,43)
+        const pursuing=b===chase && (side<0 || dist>3 || near(a)<dist)
+        if(pursuing){
+          x=p.x+v.x*.13
+          z=p.z+v.z*.13-side*.35
+        }
+        let dx=clamp(x,-10.7,10.7)-a.x,dz=clamp(z,13.4,46.6)-a.z
+        for(const other of bots){
+          if(other===b) continue
+          const d=a.distanceTo(other.p)
+          if(d<.82) {
+            dx+=(a.x-other.p.x)*1.3
+            dz+=(a.z-other.p.z)*1.3
+          }
+        }
+        const distance=Math.hypot(dx,dz)
+        const speed=Math.min(distance*4,pursuing?4.25:3.3)
+        group.userData.speed=speed
+        if(distance>.03) {
+          a.x+=dx*speed/distance/60
+          a.z+=dz*speed/distance/60
+          group.rotation.y=Math.atan2(dx,dz)
+        } else group.rotation.y=Math.atan2(p.x-a.x,p.z-a.z)
+        if(lock || near(a)>1.04 || p.y>1.4) continue
+        group.userData.kick=.3
+        const goal=30+17*side
+        const range=Math.abs(goal-p.z)
+        if(range<10){
+          hit(Math.sin(clock*.071)*1.7-p.x,goal-p.z,16,1.9,22,side)
+        } else if(keeper && side===1 && hero.z>p.z+2 && Math.abs(hero.x)<11 && hero.z<47){
+          hit(hero.x-p.x,hero.z-p.z,clamp(dist+5,9,23),1,18)
+        } else if(keeper && side<0){
+          const forward=team[clock%2+1]!.p
+          hit(forward.x-p.x,forward.z-p.z,clamp(near(forward)+5,9,22),1,16,side)
+        } else {
+          hit(-p.x*.5,side*6,5.2,.35,17,side)
+        }
+        kickSound()
+      }
+    }
+  }
+  reset()
+  return {step,sync,start,stop,kick,tackle,reset,ball,get playing(){return playing},get score(){return score()}}
+}
