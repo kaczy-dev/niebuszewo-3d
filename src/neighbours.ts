@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -71,7 +71,16 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  pupil.position.set(26,.023,34)
  pupil.rotation.y=-Math.PI/2
  pupil.scale.setScalar(.81)
- residents.push(king,gigi,rudzik,pupil)
+ const coach=person(0x174d45,28)
+ coach.name='Łysy'
+ const coachWalk=stroll(coach,[[17.54,16],[17.54,25],[18.46,25],[18.46,16]],.88)
+ let lesson=0,teachingUntil=0,waiting:T.Group|undefined
+ let tipUntil=0,nextTip=0,tip=0
+ const tips=[
+  'Bruno, podajesz wewnętrzną stroną stopy. Zewnętrzną otwierasz drzwi do klatki!',
+  'Najpierw głowa do góry, potem podanie. Latarnia nie gra w naszej drużynie!'
+ ]
+ residents.push(king,gigi,rudzik,pupil,coach)
  const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
  chalk.name='Kreda szkolna'
  chalk.position.set(26,.065,35.65)
@@ -140,7 +149,8 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!'],
   ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!'],
   ['Stoper pożyczony od wuefisty. Od dwóch lat.','Mój rekord? Pięć sekund w cztery i pół!'],
-  ['Z matmy mam już plus. Pionową kreskę sam dorysowałem!','Tablica czysta, sumienie prawie.']
+  ['Z matmy mam już plus. Pionową kreskę sam dorysowałem!','Tablica czysta, sumienie prawie.'],
+  ['Przy podaniu patrz na kolegę. Piłka i tak wie, jak wygląda.','Po stracie wracaj za piłką. Od machania rękami jest wiatrak.']
  ]
  const visits=names.map(()=>0)
  let truce=0
@@ -156,7 +166,13 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   const i=nearest()
   if(i<0)return false
   let line=conversations[i][visits[i]++%2]
-  if(residents[i]===pupil&&homework<2){
+  if(residents[i]===coach){
+   teachingUntil=clock+4
+   if(lesson===0){lesson=1;line='Lekcja pierwsza! Otwórz „Gesty” i wybierz „Pomachaj”.'}
+   else if(lesson===1)line='Wybierz machanie w gestach. Ręka do góry, jak po ostatni chleb w Ance!'
+   else if(lesson===2)line='Teraz kucnij przy mnie. Nisko na nogach, jak bramkarz!'
+   else if(lesson===3){lesson=4;reward();line='Masz piątaka i dyplom. Dyplom ustny, bo drukarka jest u Kaczaka.'}
+  }else if(residents[i]===pupil&&homework<2){
    if(homework===0){
     homework=1;chalk.visible=true
     line='Dyżur w klasie! Znajdź żółtą kredę przy południowym słupku trzepaka.'
@@ -198,7 +214,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    nextVoice=clock+5
   }}
  }
- function update(dt:number,free:boolean,canSpeak:boolean){
+ function update(dt:number,free:boolean,canSpeak:boolean,wave=false,crouched=false){
   clock+=dt
   const upstairs=Math.abs(feet.x)<3.5&&feet.z<0&&feet.z> -9&&Math.abs(feet.y-11.52)<1.32
   if(upstairs!==floor){
@@ -207,6 +223,21 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    floor=upstairs
   }
   const near=free?nearest():-1
+  const studying=near===8
+  if(studying&&((lesson===1&&wave)||(lesson===2&&crouched&&!wave))){
+   lesson++;teachingUntil=clock+4;nextVoice=clock+6
+   say(names[8],lesson===2?'Dobra! Teraz kucnij jak bramkarz.':'Tak jest! Podejdź po dyplom i pogadaj ze mną.')
+  }
+  if(!free||near>=0||waiting)tipUntil=0
+  else if(clock>=nextTip&&coach.position.distanceToSquared(bruno.position)<2.2**2){
+   tipUntil=clock+3.4;nextTip=clock+40
+   if(canSpeak&&clock>=nextVoice&&feet.distanceToSquared(coach.position)<9**2){
+    say(names[8],tips[tip++%tips.length]);nextVoice=clock+7
+   }
+  }
+  const coaching=clock<tipUntil
+  coachWalk(dt,studying||waiting===coach||coaching,coaching?bruno.position:feet)
+  coach.userData.teach=coaching||studying&&clock<teachingUntil
   stub.visible=rudzik.position.distanceToSquared(feet)<12**2
   if(watch!==undefined){
    if(near!==6)watch=undefined
@@ -218,10 +249,10 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    leon.position.set(1.34*Math.sin(landingTime*.67),11.54,-1.16)
    leon.rotation.y=near===1?Math.atan2(feet.x-leon.position.x,feet.z-leon.position.z):Math.cos(landingTime*.67)>0?Math.PI/2:-Math.PI/2
    leon.userData.speed=near===1?0:Math.abs(.9*Math.cos(landingTime*.67))
-  }else walkLeon(dt,near===1,feet)
-  walkMatan(dt,near===2,feet);walkBruno(dt,near===3,feet)
-  patrol(dt,near===4,feet)
-  callWalk(dt,near===5,feet)
+  }else walkLeon(dt,near===1||waiting===leon,feet)
+  walkMatan(dt,near===2||waiting===matan,feet);walkBruno(dt,near===3||waiting===bruno||clock<tipUntil,clock<tipUntil?coach.position:feet)
+  patrol(dt,near===4||waiting===king,feet)
+  callWalk(dt,near===5||waiting===gigi,feet)
   const callDistance=gigi.position.distanceToSquared(feet)
   phone.visible=callDistance<14**2
   gigi.userData.lookPitch=near===5?0:.18+.1*Math.sin(clock*2)
@@ -281,11 +312,14 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  }
  const stash=new T.Vector3(.13,.104,.116)
  return {goals,update,talk,encounter,
+  approach:residents.slice(1),
+  waitFor(actor?:T.Group){waiting=actor},
   get socialName(){const i=nearest();return i<0||residents[i]===pupil?'':names[i].split(' · ')[0]},
   get action(){
    const i=nearest()
+   if(residents[i]===coach&&lesson===1)return 'Gesty'
    if(residents[i]===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95)return 'Podnieś kredę'
    return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]
   },
-  get state(){return {goals,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
+  get state(){return {goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

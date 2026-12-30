@@ -89,3 +89,9 @@ Po zbudowaniu gry ustaw EDGE_PATH na plik wykonywalny Chromium. Uruchom node too
 W Chrome z emulacją dotyku 390 × 844 test tapWalk.mjs sprawdził cztery oddzielne odcinki schodów, dwa w górę i dwa w dół. Pozycja końcowa różniła się o około 10 cm od wskazanej w osi Z. Test nie mierzy zagłębienia czubka buta w stopniu. Testy jednostkowe obejmują profil 22 biegów i zmianę strony na półpiętrze.
 
 W pojedynczym przebiegu mobileRender.mjs w emulacji widok drzew osiągnął maksimum 23 ms przy pierwszym pokazaniu i 19 ms po powrocie. Na odcinku 7,99 m p95 wyniósł 19 ms, maksimum 21 ms, bez klatek powyżej 50 ms. Gotowość po 7147 ms. Wyniki dotyczą tej sesji Chrome i wymagają osobnego sprawdzenia na urządzeniach.
+
+### Trening Łysego i start
+
+Po kompilacji uruchom node tools/coach.mjs. Test emuluje dotknięcie ruchomej postaci, dojście, otwarcie gestów, machanie, krótkie kucnięcie i odbiór dyplomu. Testy sąsiadów sprawdzają kolejność ćwiczeń, pojedynczą wypłatę i lekcję Bruna.
+
+Polecenie node tools/boot.mjs 3 otwiera trzy nowe konteksty w tym samym procesie Chrome i wypisuje znaczniki czasu od nawigacji w ms. Podczas prac nad współdzieleniem geometrii uzyskano 7140, 4310 i 4744 ms do game-ready. W końcowym mobileRender.mjs zmierzono 7398 ms, pierwsze drzewa 26 ms, powrót 19 ms, marsz p95 19 ms. Nie wykazano skrócenia zimnego startu. Kolejne konteksty korzystają z rozgrzanego procesu przeglądarki.

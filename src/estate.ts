@@ -527,9 +527,21 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     for(const y of [0,s-4])for(let i=0;i<80;i++){
       c.fillStyle='#977a5980';c.fillRect(next()*s,y-next()*9,3+next()*33,3+next()*14)
     }
-    for(const x of [61,451]){
-      c.fillStyle='#413d34';c.fillRect(x-2,226,5,60)
-      c.fillStyle='#c8c0ab';c.fillRect(x-1,232,3,44)
+    // UVs span 2.09 m by 12 cm. Paint at plank scale so knots and
+    // recessed washers remain round once stretched over the boards.
+    c.scale(1,2.09/.12)
+    for(let i=0;i<4;i++){
+      const x=94+next()*320,y=4+next()*21
+      for(let j=3;j>=1;j--){
+        c.beginPath();c.ellipse(x,y,5*j,j*.91,0,0,tau)
+        c.strokeStyle='#59492f4d';c.lineWidth=.48;c.stroke()
+      }
+      c.fillStyle='#59492f70';c.fillRect(x-3,y-.75,6,1.5)
+    }
+    for(const x of [60,452]){
+      for(const [dy,r,color] of [[.7,4.7,'#76421c77'],[0,3.8,'#39362d'],[0,2.9,'#a8a496'],[.25,2.2,'#514c40'],[-.45,1.7,'#d9d3be']] as const){
+        c.fillStyle=color;c.beginPath();c.arc(x,14.7+dy,r,0,tau);c.fill()
+      }
     }
   })})
   const plank=cube.clone()
@@ -538,6 +550,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(let i=0;i<grainUV.count;i++){
     const p=plank.attributes.position,n=plank.attributes.normal
     if(!n.getZ(i))grainUV.setXY(i,p.getZ(i)+.5,(n.getY(i)?p.getX(i):p.getY(i))+.5)
+    else grainUV.setXY(i,.05+p.getX(i)*.055,p.getY(i)+.5)
   }
   function bench(x:number,z:number){
     const sign=Math.sign(x),wood=pick([0x48705a,0x9f4f2f,0x467368])
@@ -547,8 +560,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       box(x,.2,z+s*.8,.52,.4,.14,0xb5b0a7,0,stone)
       box(x+sign*.25,.62,z+s*.8,.05,.69,.07,0x404039)
     }
-    for(let i=0;i<4;i++)part(plank,slat,x+(i-1.5)*.136,.433,z,.119,.067,2.09,wood)
-    for(let i=0;i<3;i++)part(plank,slat,x+sign*.218,.65+i*.135,z,.055,.116,2.09,wood)
+    const tint=new THREE.Color(wood)
+    for(let i=0;i<4;i++)part(plank,slat,x+(i-1.5)*.136,.433,z,.119,.067,2.09,tint.set(wood).multiplyScalar(1.11-.035*i),i%2*Math.PI)
+    for(let i=0;i<3;i++)part(plank,slat,x+sign*.218,.65+i*.135,z,.055,.116,2.09,tint.set(wood).multiplyScalar(.93+.062*i),i%2*Math.PI)
   }
   for(const sign of [-1,1]){
     for(const z of benchRows)bench(20*sign,z)
@@ -819,7 +833,6 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     for(const z of benchRows){
       const x=side*20
       for(const end of [-1,1]){
-        for(let i=0;i<3;i++)box(x+side*.183,.65+i*.135,z+end*.8,.012,.026,.026,0x423e32)
         shadow(x,z+end*.8,1.08,.56)
       }
     }

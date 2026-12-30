@@ -167,3 +167,7 @@ Po kompilacji polecenie `node tools/estate.mjs` zapisuje kadry i raportuje liczb
 ### Elewacje i zieleń
 
 Na Łuczniczej 43 odbicia w szybach zmieniają się wraz z położeniem kamery. Korzystają z uproszczonej panoramy. Pozostałe bloki mają osobne układy okien, zacienione cokoły i spoiny płyt. Mapa przyciemnienia podłoża powstaje raz podczas wczytywania na podstawie brył kolizji. Trawa i liście reagują na wspólne pole wiatru w shaderze wierzchołków. W deszczu ruch jest silniejszy, zimą kępki trawy znikają pod śniegiem. Na obrzeżu boiska shader łączy teksturę murawy z teksturą trawnika według współrzędnych świata.
+
+### Łysy · Szef Niebuszewa
+
+Szukaj go na chodniku przy boisku, między wejściem na plac a połową boiska. Wybierz Łysego w celach lub dotknij jego sylwetki z odległości do 24 m. Poczeka, aż podejdziesz. Porozmawiaj z nim, wybierz „Gesty” i „Pomachaj”, kucnij i ponownie zagadaj. Nagroda to 5 zł raz w trakcie sesji. Na spacerze Łysy udziela też rad Brunowi.

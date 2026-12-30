@@ -51,15 +51,20 @@ function el(s:string){
 const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent=t}
 const params=new URLSearchParams(location.search)
 async function init(){
+ performance.mark('boot-init')
  const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
- await Promise.all([R.init(),renderer.init()])
+ const engines=Promise.all([R.init(),renderer.init()])
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
+ // Build the sky and start the bicycle request while WASM and GPU initialise.
+ const environmentReady=environment(scene,touch)
+ await engines
+ performance.mark('boot-engines')
  const backend='isWebGPUBackend' in renderer.backend?'WebGPU':'WebGL 2'
  const canvas=renderer.domElement as HTMLCanvasElement
  document.body.prepend(canvas)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.09
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
  const world=new R.World({x:0,y:-9.81,z:0})
  const routes=new Routes()
  routes.pitch()
@@ -73,7 +78,10 @@ async function init(){
  }
  solid(0,-.5,0,50000,1,50000)
 
- const environmentReady=environment(scene,touch)
+ // Fetch OSM in parallel with synchronous estate geometry and materials.
+ const district=street(scene,solid)
+ const town=metropolis(scene,world,district.doors)
+ const firstSector=town.load(0,0)
  const {lawn,wind,updateDetail,paths}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
@@ -82,9 +90,10 @@ async function init(){
 
  const updateClub=pub(scene,solid)
  const updateShop=places(scene,solid)
- const district=street(scene,solid),fleet=vehicles(scene,Math.atan2(26.1,.8)),climate=weather(scene,solid,lawn)
- const town=metropolis(scene,world,district.doors)
- const [env]=await Promise.all([environmentReady,town.load(0,0)])
+ const fleet=vehicles(scene,Math.atan2(26.1,.8)),climate=weather(scene,solid,lawn)
+ performance.mark('boot-estate')
+ const [env]=await Promise.all([environmentReady,firstSector])
+ performance.mark('boot-sector')
  const streetHeight=(x:number,z:number)=>Math.max(paths.at(x,z),town.streetHeight(x,z))
  const renderCrowd=crowdRenderer(scene,streetHeight)
  function supportModel(p:T.Vector3,grounded:boolean){
@@ -113,7 +122,7 @@ async function init(){
  controller.setSlideEnabled(true)
  const feet=new T.Vector3(),last=new T.Vector3(),forward=new T.Vector3(),move=new T.Vector3(),eye=new T.Vector3()
  let yaw=0,pitch=0,vy=0,ground=false,open=false,torch=false,playing=false,started=false
- let elapsed=0,charge=-1,clock=0,chirp=4,low=touch,crouch=false,stats=false
+ let crouchUntil=0,elapsed=0,charge=-1,clock=0,chirp=4,low=touch,crouch=false,stats=false
  const keys=new Set<string>()
  let leaving=false,hints=true,eyeHeight=1.63,gait=0,lastGait=0,twist=0,lastYaw=0
  const motor=motion()
@@ -466,6 +475,7 @@ async function init(){
    gesture=1;gestureUntil=clock+1.6
    return
   }
+  if(!sport.playing&&!climate.active&&yard.neighbours96.action==='Gesty'){gestureMenu();return}
   if(!sport.playing&&city.action()==='Usiądź'&&yard.neighbours96.talk())return
   if(!sport.playing&&city.interact()){
    if(city.sitting&&insideFlat())pitch=-.08
@@ -518,7 +528,7 @@ async function init(){
    ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active||party.active)
   }
   walkingTarget.stop()
-  playing=!on;keys.clear();charge=-1;city.play(!on);stick.reset()
+  playing=!on;crouchUntil=0;keys.clear();charge=-1;city.play(!on);stick.reset()
   pauseAudio(on)
   if(on)yard.silence()
   msg('#subtitle',leaving?'Opuszczasz boisko. Zakończyć mecz?':sport.playing?'Mecz do trzech goli · '+sport.score:'Łucznicza 43')
@@ -546,6 +556,7 @@ async function init(){
   if(e.code==='Escape'&&playing)menu(true)
   if(!playing||e.repeat)return
   if(e.code==='Space')e.preventDefault()
+  if(touch&&e.code==='ControlLeft')crouchUntil=clock+.16
   keys.add(e.code)
   switch(e.code){
    case 'KeyL':lockMouse();break
@@ -599,7 +610,7 @@ async function init(){
   if(!start||start.id!==e.pointerId||e.timeStamp-start.time>400||!canWalkToPoint())return
   if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)return
   const locked=!!document.pointerLockElement
-  walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY)
+  walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY,!entry&&!sport.playing&&feet.z>0?yard.neighbours96.approach:undefined)
  })
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
@@ -641,7 +652,7 @@ async function init(){
    body.setNextKinematicTranslation({x:feet.x,y:feet.y+center,z:feet.z})
    world.step();return
   }
-  posture(!fleet.moving&&keys.has('ControlLeft')&&!city.riding&&!city.sitting)
+  posture(!fleet.moving&&(keys.has('ControlLeft')||clock<crouchUntil)&&!city.riding&&!city.sitting)
   const intensity=Math.hypot(stick.x,stick.z)
   const sprint=keys.has('ShiftLeft')?1:stick.autoSprint?T.MathUtils.smoothstep(intensity,.71,1):0
   const speed=city.riding?10:stairSpeed(feet.x,feet.y,feet.z,crouch?1.8:4+sprint*(3.2+city.boost))
@@ -740,7 +751,8 @@ async function init(){
   updateShop(feet,delta)
   city.update(rig.heading)
   updateFlat(feet,city.antenna===2,clock)
-  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat())
+  yard.neighbours96.waitFor(walkingTarget.resident)
+  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   const ball=sport.sync(lobby.guest?1:alpha)
@@ -868,6 +880,7 @@ async function init(){
  // Queue programs before the very first WebGL draw, otherwise the driver
  // synchronously links the menu's materials one at a time.
  world.step();seasonUI();draw(0,true)
+ performance.mark('boot-scene')
  // WebGL links new material variants synchronously on first sight. Warm the
  // whole visible district before play, including objects behind the camera.
  if(backend==='WebGL 2'){
@@ -886,6 +899,7 @@ async function init(){
    for(const o of hidden)o.visible=false
   }
  }
+ performance.mark('boot-shaders')
  // compileAsync links shaders but does not exercise every instance buffer.
  // Draw a small overview from the pitch before showing the menu. Keep the
  // same camera and target so the driver can reuse the render pipelines.
@@ -912,8 +926,16 @@ async function init(){
  // Warm the actual player view too. The menu camera faces a different
  // direction, and the physics controller's first sweep allocates scratch space.
  started=true
- tick();draw(0)
- started=false
+ const preview=low?renderer.getViewport(new T.Vector4()):undefined
+ try{
+  // This view is immediately covered by the menu. Exercise its buffers and
+  // pipelines without shading the entire mobile screen twice.
+  if(preview)renderer.setViewport(0,0,96,48)
+  tick();draw(0)
+ }finally{
+  if(preview)renderer.setViewport(preview)
+  started=false
+ }
  draw(0)
  performance.mark('game-ready')
  el('#go').addEventListener('pointerdown',()=>{

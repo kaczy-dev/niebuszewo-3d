@@ -100,3 +100,45 @@ it('Rudzik cancels on departure and pays once after a five second count',()=>{
   expect(reward).toHaveBeenCalledTimes(1)
  }finally{vi.unstubAllGlobals()}
 })
+
+it('Łysy waits for the visitor, teaches the sequence and pays only once',()=>{
+ vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
+ try{
+  const scene=new Scene(),feet=new Vector3(17.54,0,9),reward=vi.fn()
+  const yard=neighbours(scene,feet,vi.fn(),reward)
+  const coach=yard.approach.find(a=>a.name==='Łysy')!
+  yard.waitFor(coach);yard.update(.1,true,false)
+  expect(coach.position.z).toBe(16)
+  feet.z=15
+  yard.waitFor();yard.talk()
+  expect(yard.action).toBe('Gesty')
+  yard.update(.1,true,false,false,true)
+  expect(yard.state.lesson).toBe(1)
+  yard.update(.1,true,false,true)
+  expect(coach.userData.teach).toBe(true)
+  yard.update(.1,true,false,false,true)
+  expect(yard.state.lesson).toBe(3)
+  yard.talk();yard.talk()
+  expect(reward).toHaveBeenCalledTimes(1)
+  feet.z=8;yard.update(.2,true,false)
+  expect(coach.position.z).toBeGreaterThan(16)
+ }finally{vi.unstubAllGlobals()}
+})
+
+it('Łysy stops to coach Bruno, then yields to the player',()=>{
+ vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
+ try{
+  const scene=new Scene(),feet=new Vector3(12,0,16),say=vi.fn()
+  const yard=neighbours(scene,feet,say,vi.fn())
+  const coach=scene.getObjectByName('Łysy')!
+  const bruno=yard.approach[2]
+  bruno.position.set(18.35,.023,17)
+  yard.update(.016,true,true)
+  expect(coach.userData.teach).toBe(true)
+  expect(say).toHaveBeenCalledWith('Łysy · Szef Niebuszewa',expect.stringContaining('Bruno'))
+  feet.x=16.5
+  yard.update(.016,true,true)
+  expect(coach.userData.teach).toBe(false)
+  expect(yard.action).toBe('Łysy')
+ }finally{vi.unstubAllGlobals()}
+})

@@ -21,15 +21,43 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   if(offset.lengthSq()<.0001)return true
   return !world.castShape(origin,rot,offset,probe,0,1,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
  }
+ let resident:T.Group|undefined
  function stop(){
+  resident=undefined
   marker.visible=false;search=undefined;path=[];index=0;best=Infinity;stall=0
  }
- function select(x:number,y:number){
+ function select(x:number,y:number,locals?:T.Group[]){
   camera.updateMatrixWorld()
   picker.setFromCamera(uv.set(x/innerWidth*2-1,1-y/innerHeight*2),camera)
   const {origin,direction}=picker.ray
   const ray=new R.Ray(origin,direction)
   const hit=world.castRayAndGetNormal(ray,90,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
+  if(locals){
+   const low=new T.Vector3(),high=new T.Vector3(),point=new T.Vector3()
+   let selected:T.Group|undefined,limit=Math.min(24,hit?.timeOfImpact??90)
+   for(const actor of locals){
+    if(!actor.visible||Math.abs(actor.position.y-feet.y)>.6)continue
+    low.copy(actor.position);low.y+=.32
+    high.copy(actor.position);high.y+=1.55*actor.scale.y
+    if(picker.ray.distanceSqToSegment(low,high,point)>.34**2)continue
+    const d=point.distanceTo(origin)
+    if(d<limit){limit=d;selected=actor}
+   }
+   if(selected){
+    const cancel=resident===selected
+    stop()
+    if(cancel)return
+    const pos=selected.position
+    if(feet.distanceTo(pos)<2.1){notice('Wybierz rozmowę');return}
+    const target=feet.clone().sub(pos).setY(0).setLength(1.38).add(pos)
+    base=0;resident=selected
+    marker.position.copy(target);marker.position.y+=.065
+    marker.quaternion.setFromUnitVectors(up,new T.Vector3(0,1,0))
+    marker.visible=true
+    search=detour({x:feet.x,z:feet.z},target,clear)
+    return
+   }
+  }
   if(!hit||hit.normal.y<.68){notice('Wskaż podłoże');return}
   const dest=ray.pointAt(hit.timeOfImpact)
   const distance=Math.hypot(dest.x-feet.x,dest.z-feet.z)
@@ -74,5 +102,5 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   const pace=Math.min(speed,Math.sqrt(2*18*grip*Math.max(.01,d-.09)),last?speed:2.9)
   wish.set(dx*pace/d,0,dz*pace/d)
  }
- return {select,stop,drive,get active(){return marker.visible},get target(){return marker.visible?marker.position.toArray():null}}
+ return {select,stop,drive,get resident(){return resident},get active(){return marker.visible},get target(){return marker.visible?marker.position.toArray():null}}
 }
