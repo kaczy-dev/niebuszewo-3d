@@ -20,7 +20,7 @@ try{
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
 
  await p.locator('#go').tap()
- for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32]]){
+ for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',-9,33,1.57,-.09]]){
   await warp(x,z,yaw)
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)
@@ -36,7 +36,7 @@ try{
    return {ms:Math.round((performance.now()-start)/18),calls:Math.round(calls/18),triangles:Math.round(triangles/18)}
   },pitch)
   console.log(name,result)
-  if(name==='trees'){
+  if(['trees','neighbour','players'].includes(name)){
    await p.evaluate(()=>document.querySelector('#hud').hidden=true)
    await shot('profile-'+name)
   }

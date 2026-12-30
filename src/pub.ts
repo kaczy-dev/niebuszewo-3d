@@ -94,7 +94,7 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const dancers=[person(0x487990),person(0xb72d4b)]
  dancers.forEach(p=>{p.userData.dance=true;club.add(p)})
  const color=new T.Color()
- return (feet:T.Vector3,t:number,hidden:number,yaw:number)=>{
+ return (feet:T.Vector3,t:number,hidden:number,yaw:number,dt:number)=>{
   const near=feet.distanceToSquared(ball.position)<70*70
   club.visible=near||feet.distanceToSquared(ball.position)<130*130
   if(near){
@@ -107,7 +107,14 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
    if(i===2){const [x,z]=hidden<0?[locals[i][1],locals[i][2]]:spots[hidden];p.position.set(x,.02,z)}
    const d=p.position.distanceTo(feet)
    p.visible=d<54
-   if(d<9)p.rotation.y=Math.atan2(feet.x-p.position.x,feet.z-p.position.z)
+   const aim=Math.atan2(feet.x-p.position.x,feet.z-p.position.z)
+   const error=Math.atan2(Math.sin(aim-p.rotation.y),Math.cos(aim-p.rotation.y))
+   if(d<9&&d>.45){
+    const step=T.MathUtils.clamp(error*(1-Math.exp(-4.2*dt)),-2.8*dt,2.8*dt)
+    p.rotation.y+=step
+   }
+   const glance=d<7&&d>.45?T.MathUtils.clamp(error,-.54,.54):0
+   p.userData.lookYaw=T.MathUtils.damp(p.userData.lookYaw??0,glance,13,dt)
    const m=labels[i];m.position.x=p.position.x;m.position.z=p.position.z;m.visible=d<(hidden>=0&&i===2?3:9);m.rotation.y=yaw
    m.scale.setScalar(T.MathUtils.clamp(d*.21,.29,1))
   })

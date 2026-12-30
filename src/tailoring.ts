@@ -90,7 +90,10 @@ export function fabric(color:number,style:string){
  for(let i=0;i<image.data.length;i+=4){
   const x=(i/4)%512,y=Math.floor(i/2048)
   const thread=denim?(x+y*2)%5===0:((x^y)&1)===1
-  const grain=(thread?8:-4)+5*Math.sin(x*5.13+y*4.28)
+  const seam=Math.sin(x*Math.PI/128)
+  const fold=seam*seam*(.5+.5*Math.cos(y*.028))*
+    (10*Math.sin(x*.17+y*.041)+6*Math.sin(x*.31-y*.095))
+  const grain=(thread?8:-4)+5*Math.sin(x*5.13+y*4.28)+fold
   for(let j=0;j<3;j++)image.data[i+j]+=grain
  }
  c.putImageData(image,0,0)

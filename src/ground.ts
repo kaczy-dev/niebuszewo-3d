@@ -46,6 +46,24 @@ export function groundShade(){
  ctx.fillStyle='#fff';ctx.fillRect(0,0,1024,1024)
  ctx.translate(512,512);ctx.scale(1024/360,1024/360)
  return {
+  canopy(x:number,z:number,width:number,angle:number){
+   // Static ambient occlusion under the crown. The directional shadow
+   // remains independent so it can move with the sun.
+   ctx.save()
+   ctx.translate(x,z);ctx.rotate(angle)
+   const blot=(u:number,v:number,r:number,strength:number)=>{
+    const g=ctx.createRadialGradient(u,v,0,u,v,r)
+    g.addColorStop(0,'rgba(0,0,0,'+strength+')')
+    g.addColorStop(1,'rgba(0,0,0,0)')
+    ctx.fillStyle=g;ctx.fillRect(u-r,v-r,r*2,r*2)
+   }
+   blot(0,0,width*.82,.42)
+   for(let i=0;i<6;i++){
+    const a=2.4*i,r=width*(.23+.085*Math.cos(a*3+angle))
+    blot(Math.cos(a)*r,Math.sin(a)*r,width*(.29+.08*Math.sin(a)),.21)
+   }
+   ctx.restore()
+  },
   footprint(x:number,y:number,z:number,w:number,h:number,d:number){
    // Ignore roads, fences, upper storeys and movable props.
    if(h<2.1||y-h/2>.12||Math.max(w,d)<3||Math.min(w,d)<.1)return

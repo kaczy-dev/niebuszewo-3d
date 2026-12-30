@@ -1,5 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {mix,positionWorld,texture,vec2,vec3} from 'three/tsl'
+import {chaseVelocity} from './locomotion'
 import {rigidParts} from './rigidParts'
 import {groundLayer} from './ground'
 import * as THREE from 'three'
@@ -176,7 +177,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   const bots=[1,1,-1,-1,-1].map((side,i)=>{
     const group=person(side===1?0x2864c0:0xc03126)
     scene.add(group)
-    return {group,side,index:i<2?i:i-2,p:group.position}
+    return {group,side,velocity:new THREE.Vector3(),index:i<2?i:i-2,p:group.position}
   })
   const occupied=new Set<number>()
   function seats(entries:number[]){
@@ -213,7 +214,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     sync()
   }
   function formation(){
-    bots.forEach(({group,p,side,index},i)=>{
+    bots.forEach(({group,p,side,index,velocity},i)=>{
+      velocity.setScalar(0)
       if(playing) p.set([0,5,-4][index]!,0,30-side*[12,3,5][index]!)
       else p.set(-11.5,0,25+i*2)
       group.rotation.y=playing?(side===1?0:Math.PI):Math.PI/2
@@ -291,6 +293,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     const gap=(b:typeof bots[number])=>Math.hypot(b.p.x-p.x,b.p.z-p.z)
     const receiver=mates.reduce((a,b)=>gap(a)<gap(b)?a:b)
     taker=receiver
+    receiver.velocity.setScalar(0)
     receiver.group.userData.speed=0
     receiver.p.set(p.x,0,p.z-side*.77)
     receiver.group.rotation.y=side>0?0:Math.PI
@@ -344,7 +347,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
       if(b.side>0 && dist>3 && dist<18 && Math.abs(hero.x)<10 && hero.z>14 && hero.z<46) targets.unshift(hero)
       const target=targets.find(a=>near(a)>3 && near(a)<18) ?? targets[0]
       b.group.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
-      for(const other of bots) other.group.userData.speed=0
+      for(const other of bots){other.group.userData.speed=0;other.velocity.setScalar(0)}
       if(lock===0){
         taker=undefined
         b.group.userData.kick=.3
@@ -393,13 +396,10 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
           }
         }
         const distance=Math.hypot(dx,dz)
-        const speed=Math.min(distance*4,pursuing?4.25:3.3)
+        const speed=chaseVelocity(b.velocity,dx,dz,pursuing?4.25:3.3,1/60)
         group.userData.speed=speed
-        if(distance>.03) {
-          a.x+=dx*speed/distance/60
-          a.z+=dz*speed/distance/60
-        }
-        const face=distance>.2?Math.atan2(dx,dz):Math.atan2(p.x-a.x,p.z-a.z)
+        a.addScaledVector(b.velocity,1/60)
+        const face=speed>.4?Math.atan2(b.velocity.x,b.velocity.z):distance>.2?Math.atan2(dx,dz):Math.atan2(p.x-a.x,p.z-a.z)
         const turn=face-group.rotation.y
         group.rotation.y+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.2,.2)
         if(lock || near(a)>1.04 || p.y>1.4) continue
@@ -449,7 +449,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     taker=undefined;playing=match;blue=score[0];red=score[1]
     ball.setTranslation({x:pos[0],y:pos[1],z:pos[2]},true)
     ball.setLinvel({x:0,y:0,z:0},true)
-    bots.forEach(({group,p},i)=>{
+    bots.forEach(({group,p,velocity},i)=>{
+      velocity.setScalar(0)
       const [x,z,a,v]=others[i];p.set(x,0,z);group.rotation.y=a;group.userData.speed=v
     })
   }

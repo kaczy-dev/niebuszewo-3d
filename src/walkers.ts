@@ -1,4 +1,5 @@
 import {MathUtils, type Scene, type Vector3} from 'three'
+import {approachSpeed} from './locomotion'
 import {person} from './people'
 
 // Coordinates on the paved paths. A stop has a duration and a direction
@@ -87,8 +88,9 @@ export function pedestrians(scene:Scene){
    }
    const halted=w.pause>0||w.greeting>0
    const pace=w.pace*(rain?1.19:1)
-   w.speed=MathUtils.damp(w.speed,halted?0:pace*brake,halted?10:5,dt)
-   const sidestep=MathUtils.clamp(avoid,-1,1)*pace
+   const target=approachSpeed(length,pace*brake,!!wait)
+   w.speed=MathUtils.damp(w.speed,halted?0:target,halted?10:5,dt)
+   const sidestep=MathUtils.clamp(avoid,-1,1)*w.speed
    const moveX=w.speed*forwardX+sidestep*forwardZ
    const moveZ=w.speed*forwardZ-sidestep*forwardX
    const speed=Math.hypot(moveX,moveZ)
@@ -97,6 +99,8 @@ export function pedestrians(scene:Scene){
    const stride=halted?1:MathUtils.clamp(Math.cos(turn(model.rotation.y,yaw)),0,1)
    pos.x+=moveX*dt*stride;pos.z+=moveZ*dt*stride
    model.userData.speed=speed*stride
+   const banking=MathUtils.clamp(turn(model.rotation.y,yaw),-.65,.65)
+   model.userData.lean=MathUtils.damp(model.userData.lean??0,-banking*speed*.16,8,dt)
    const glance=canSee?MathUtils.clamp(turn(model.rotation.y,playerYaw),-.65,.65):0
    model.userData.lookYaw=MathUtils.damp(model.userData.lookYaw||0,glance,7,dt)
    const tilt=canSee?MathUtils.clamp((1.63*(model.scale.y-1)-feet.y)/Math.max(1,Math.sqrt(distance)),-.24,.24):0

@@ -56,7 +56,7 @@ async function init(){
  }
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
- const {lawn,wind,updateDetail}=estate(scene,solid)
+ const {lawn,wind,updateDetail}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
@@ -566,7 +566,7 @@ async function init(){
    if(city.riding)bike.position.copy(avatar.position)
    else bike.position.set(city.bike[1],.03,city.bike[2])
   }
-  updateClub(feet,clock,city.hidden,yaw)
+  updateClub(feet,clock,city.hidden,yaw,delta)
   updateShop(feet,delta)
   city.update()
   updateFlat(feet,city.antenna===2,clock)

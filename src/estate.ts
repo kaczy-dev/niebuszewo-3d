@@ -1,13 +1,14 @@
 import {elevation} from './panels'
 import {breeze} from './breeze'
 import {spatialBatches} from './visibility'
+import {streetIronwork} from './ironwork'
 import {groundLayer} from './ground'
 import {streets,streetName} from './west'
 import * as THREE from 'three'
 
 type Pen = CanvasRenderingContext2D
 type Tint = number | string | THREE.Color
-export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){
+export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void,canopy:(x:number,z:number,width:number,angle:number)=>void){
   // Keep the existing tree and car layout after retiring three generated ground textures.
   let seed=1885356232
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
@@ -154,6 +155,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
     box(x,.02,z,3.8,.01,.09,0xd5cfaf)
   shadow(0,0,72,5)
+  streetIronwork(scene,streets)
   const facade=texture(1024,(c,s)=>{
     mottled(c,s,'#d3cabb')
     for(let y=0;y<s;y+=256)for(let x=0;x<s;x+=256){
@@ -488,8 +490,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const distant=Math.hypot(x,z-20)>62
     const spin=lean*3.1
     part(distant?pole:bole,bark,x,h*.31,z,trunk,h*.62,trunk,barkTint,spin)
-    shadow(x,z,breadth*1.35,breadth*1.22);shadow(x,z,2.4,2.4)
-    shadow(x-breadth*.27,z-breadth*.17,breadth*1.48,breadth*1.3)
+    canopy(x,z,breadth,spin)
+    shadow(x,z,2.4,2.4)
     if(distant){
       crown(x,h*.61,z,breadth,h*(upright?.84:.68),tint)
       crown(x+lean*.17*breadth,h*.78,z+.09*breadth,breadth*.74,h*.54,tint)

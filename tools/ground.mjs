@@ -25,6 +25,7 @@ for(const mobile of [true,false]){
  }
  await press('go')
  await frame('road',-119,57,0,-.076)
+ await frame('drain',-119,57.6,0,-.52)
  await frame('walk',-31,3,-Math.PI/2,-.08)
  await p.keyboard.down('KeyW')
  await p.waitForFunction(()=>qa.state().x>-29)

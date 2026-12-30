@@ -1,3 +1,4 @@
+import {gaitAdvance} from './motion'
 import {jacketMesh,fabric} from './tailoring'
 import clips from './moves.json'
 import * as THREE from 'three'
@@ -11,6 +12,16 @@ type Actor={
   phase:number,time:number,pace:number,wave:number,blink:number[],blinkPeriod:number,older:boolean
 }
 const actors:Actor[]=[]
+
+// Shared indexed templates keep the silhouette budget for large surfaces.
+// Clone before transforming because the parts are merged in joint space.
+const tinyOval=new THREE.SphereGeometry(1,7,5)
+const smallOval=new THREE.SphereGeometry(1,9,6)
+const largeOval=new THREE.SphereGeometry(1,12,9)
+function ovalShape(w:number,h:number,d:number){
+  const radius=Math.max(w,h,d)
+  return (radius<.035?tinyOval:radius<.09?smallOval:largeOval).clone().scale(w,h,d)
+}
 
 function joint(parent:THREE.Group,x:number,y:number,z=0) {
   const part=new THREE.Group()
@@ -36,7 +47,22 @@ function tailor(target:THREE.Group,material=cloth){
     const n=geometry.getAttribute('position').count
     count+=n
     const colors=new Float32Array(n*3)
-    for(let i=0;i<n;i++)rgb.toArray(colors,3*i)
+    const normal=geometry.getAttribute('normal')
+    const position=geometry.getAttribute('position')
+    for(let i=0;i<n;i++){
+      const light=.9+.1*normal.getY(i)
+      let shade=light,warmth=0
+      if(geometry.userData.skin){
+        const px=Math.abs(position.getX(i)),py=position.getY(i)
+        const front=THREE.MathUtils.smoothstep(position.getZ(i),.03,.115)
+        const socket=Math.exp(-((px-.047)**2/.0012+(py-.039)**2/.00033))
+        warmth=front*Math.exp(-((px-.063)**2/.0014+(py+.002)**2/.00083))
+        shade*=1-.32*front*socket-.18*THREE.MathUtils.smoothstep(py,.055,.105)
+      }
+      colors[i*3]=rgb.r*shade*(1+.085*warmth)
+      colors[i*3+1]=rgb.g*shade*(1-.12*warmth)
+      colors[i*3+2]=rgb.b*shade*(1-.1*warmth)
+    }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
     pieces.push(geometry)
   }
@@ -48,7 +74,7 @@ function tailor(target:THREE.Group,material=cloth){
     },
     custom:(geometry:THREE.BufferGeometry,color:number)=>part(geometry,color,0,0,0),
     oval:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
-      part(new THREE.SphereGeometry(1,12,9).scale(w,h,d),color,x,y,z,rx,rz),
+      part(ovalShape(w,h,d),color,x,y,z,rx,rz),
     taper:(color:number,x:number,y:number,z:number,top:number,bottom:number,h:number,depth=1,rx=0,rz=0)=>
       part(new THREE.CylinderGeometry(top,bottom,h,12).scale(1,1,depth),color,x,y,z,rx,rz),
     strip:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
@@ -169,6 +195,7 @@ export function person(shirt:number,identity?:number){
     if(y<0)vertices.setX(i,vertices.getX(i)*jaw)
     vertices.setZ(i,vertices.getZ(i)*d/r+Math.max(0,.01-y)*.34)
   }
+  skull.userData.skin=true
   skull.computeVertexNormals()
   face.custom(skull,skin)
   const lip=older?0x8c4e42:0xa75e50
@@ -181,6 +208,8 @@ export function person(shirt:number,identity?:number){
     face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
     face.oval(skin,s*.012,-.011,.14,.011,.008,.01)
     face.oval(lip,s*.122,.01,.008,.011,.024,.008)
+    face.oval(0x56372e,s*.009,-.016,.148,.004,.0024,.003)
+    if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{
       face.oval(0xece3d6,s*.046,.037,.119,.02,.008,.008)
       face.oval(iris,s*.045,.037,.126,.007,.007,.004)
@@ -310,7 +339,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const {air=0,squat=0,land=0,lean=0,brake=0,pose,dance}=root.userData
     const speed=Math.abs(root.userData.speed||0)
     actor.time+=dt
-    actor.phase+=dt*Math.min(2.05,.48+speed*.26)*(actor.older?1.06:1)
+    // Walking follows distance; pedalling and idle breathing have their own clocks.
+    actor.phase+=pose==='ride'?dt*Math.min(2.05,.48+speed*.26):
+      gaitAdvance(speed*dt,speed,squat>.5)*(actor.older?1.06:1)
     actor.pace=THREE.MathUtils.damp(actor.pace,speed,13,dt)
     const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
     root.userData.kick=Math.max(0,root.userData.kick-dt)
@@ -331,7 +362,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       if(pace<4.2)blend(clips.Walk,phase,Math.min(1,pace/1.5))
       if(pace<7.2)blend(clips.Jog_Fwd,phase,THREE.MathUtils.smoothstep(pace,1.7,4.2))
       blend(clips.Sprint,phase,THREE.MathUtils.smoothstep(pace,4.2,7.2))
-      blend(tempoCrouch(pace),phase,squat)
+      blend(tempoCrouch(pace),pace>.22?phase:time*.4,squat)
       blend(clips.Jump,root===hero?(root.userData.jumpPhase??0):time*.8,air)
     }
     const ride=pose==='ride'
@@ -346,6 +377,11 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const twist=root===hero&&!pose&&!dance?(root.userData.twist??0):0
     hips.rotation.y=twist
     upper.rotation.y-=twist*.84
+    if(!pose&&!dance&&!root.userData.window){
+      const shift=idle*(1-air)*(1-squat)
+      upper.rotation.z+=.021*shift*Math.sin(time*1.35)
+      upper.rotation.y+=.028*shift*Math.sin(time*.89)
+    }
     const skid=root.userData.skid??0
     upper.rotation.x-=.33*skid
     upper.rotation.z+=.18*skid
