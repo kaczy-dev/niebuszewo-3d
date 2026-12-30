@@ -1,5 +1,5 @@
 import * as pitchFrame from './pitchFrame'
-import {hillSurface,treadSurface} from './support'
+import {hillSurface,treadSurface,stairSpeed} from './support'
 import {onRoof as aboveBlock,roofHeight,deckHeight} from './roofSpace'
 import {roofParty} from './roofParty'
 import {pierzyna} from './pierzyna'
@@ -644,7 +644,7 @@ async function init(){
   posture(!fleet.moving&&keys.has('ControlLeft')&&!city.riding&&!city.sitting)
   const intensity=Math.hypot(stick.x,stick.z)
   const sprint=keys.has('ShiftLeft')?1:stick.autoSprint?T.MathUtils.smoothstep(intensity,.71,1):0
-  const speed=city.riding?10:crouch?1.8:4+sprint*(3.2+city.boost)
+  const speed=city.riding?10:stairSpeed(feet.x,feet.y,feet.z,crouch?1.8:4+sprint*(3.2+city.boost))
   move.set(turn,0,k('KeyS')-k('KeyW')+stick.z).clampLength(0,1).multiplyScalar(speed).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw)
   const grip=inside()||atPitch()?1:climate.season===2?.62:climate.rain?.83:1
   if(walkingTarget.active){
@@ -683,7 +683,7 @@ async function init(){
   if(ground&&walking&&avatar.userData.speed>.04&&!fleet.moving&&!city.riding&&!motor.sliding){
    const direction=stepDirection(m.x,m.z,motor.facing)
    twist=T.MathUtils.damp(twist,direction.twist,13,dt)
-   gait+=direction.sign*gaitAdvance(avatar.userData.speed*dt,avatar.userData.speed,crouch)
+   gait+=direction.sign*gaitAdvance(avatar.userData.speed*dt,avatar.userData.speed,crouch,Math.abs(feet.x)<1.8&&feet.z<=-3.4&&feet.z>=-6.28?m.y:0)
    if(Math.floor(gait*2)!==Math.floor(lastGait*2))sound('step',inside())
   }else twist=T.MathUtils.damp(twist,0,14,dt)
   const match=sport.playing
@@ -925,7 +925,7 @@ async function init(){
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  const probe=params.has('qa')?soleProbe():undefined
- if(params.has('qa'))Object.assign(window,{qa:{soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

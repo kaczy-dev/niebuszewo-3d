@@ -2,8 +2,14 @@ import {MathUtils,Vector3} from 'three'
 
 const {damp,clamp}=MathUtils
 // Full left-right cycle, calibrated to the walk, jog and sprint poses.
-export function gaitAdvance(distance:number,speed:number,crouched:boolean){
+export function gaitAdvance(distance:number,speed:number,crouched:boolean,rise=0){
  const stride=crouched?1.18:1.43+1.12*MathUtils.smoothstep(speed,1.35,4.2)+1.08*MathUtils.smoothstep(speed,4.2,7.2)
+ if(rise&&distance>0){
+  // One footfall per tread while walking, two treads per running step.
+  const stairStride=.72*(1+MathUtils.smoothstep(speed,1.12,2.22))
+  const grade=MathUtils.smoothstep(Math.abs(rise)/distance,.12,.48)
+  return distance/MathUtils.lerp(stride,stairStride,grade)
+ }
  return distance/stride
 }
 // Project the resolved displacement into the character's local frame.

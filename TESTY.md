@@ -83,3 +83,9 @@ W teście drogi najniższy punkt podeszwy w 35 próbkach marszu był 3,69 mm pon
 ### Marsz do celu i wspólne wnętrza
 
 Po zbudowaniu gry ustaw EDGE_PATH na plik wykonywalny Chromium. Uruchom node tools/tapWalk.mjs dla dotyku i myszy. Test obejmuje dojście do znacznika, ominięcie ławki, anulowanie ruchem ręcznym i zoom. Test node tools/online.mjs wymaga połączenia z PeerJS. Sprawdza m.in. porę dnia, rozdzielenie klatek i spotkanie na ulicy.
+
+### Schody i korony drzew
+
+W Chrome z emulacją dotyku 390 × 844 test tapWalk.mjs sprawdził cztery oddzielne odcinki schodów, dwa w górę i dwa w dół. Pozycja końcowa różniła się o około 10 cm od wskazanej w osi Z. Test nie mierzy zagłębienia czubka buta w stopniu. Testy jednostkowe obejmują profil 22 biegów i zmianę strony na półpiętrze.
+
+W pojedynczym przebiegu mobileRender.mjs w emulacji widok drzew osiągnął maksimum 23 ms przy pierwszym pokazaniu i 19 ms po powrocie. Na odcinku 7,99 m p95 wyniósł 19 ms, maksimum 21 ms, bez klatek powyżej 50 ms. Gotowość po 7147 ms. Wyniki dotyczą tej sesji Chrome i wymagają osobnego sprawdzenia na urządzeniach.

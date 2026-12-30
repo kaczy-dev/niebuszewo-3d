@@ -38,14 +38,33 @@ export function hillSurface(x:number,z:number){
  return .025+hillHeight(z)*Math.min(1,(10-Math.abs(x-56))/5)
 }
 
+// Slow before the first riser at either end of a flight. Match the ramp
+// rather than just its footprint so the roof and adjacent flats stay free.
+export function stairSpeed(x:number,y:number,z:number,speed:number){
+ if(Math.abs(x)>1.78||Math.abs(x)<.14||z< -7.28||z> -2.4)return speed
+ const run=(x<0?-1:1)*(z+4.84)+1.44
+ const ramp=(x<0?0:1.44)+Math.max(0,Math.min(2.88,run))*.5
+ const floor=Math.round((y-ramp)/2.88)
+ if(floor<0||floor>=11||Math.abs(y-floor*2.88-ramp)>.31)return speed
+ const gap=Math.max(0,-run,run-2.88)
+ const limit=speed<=1.8?1.05:Math.min(2.45,1.68+Math.max(0,speed-4)*.24)
+ return speed-Math.max(0,speed-limit)*(1-gap*gap*(3-2*gap))
+}
+
 // The controller climbs a smooth ramp while the shoes meet individual treads.
 export function treadSurface(x:number,y:number,z:number){
- if(Math.abs(x)<.14||Math.abs(x)>1.78||z< -6.28||z> -3.4)return y
+ if(Math.abs(x)<.14||Math.abs(x)>1.78||z< -6.44||z> -3.24)return y
  const left=x<0
  const offset=left?0:1.44
- const i=Math.min(8,Math.floor(((left?-1:1)*(z+4.84)+1.44)/.36)+1)
- const top=offset+i*.18
- const floor=Math.round((y-top)/2.88)
- const step=floor*2.88+top
- return floor>=0&&floor<11&&step>y&&step-y<.2?step:y
+ const run=(left?-1:1)*(z+4.84)+1.44
+ if(run<-.16||run>2.88)return y
+ const i=Math.min(8,Math.floor(run/.36)+1)
+ const base=offset+i*.18
+ const floor=Math.round((y-base)/2.88)
+ const step=floor*2.88+base
+ if(floor<0||floor>=11||step-y>=.2||y-step>.24)return y
+ // Lift the model across the last 16 cm before a riser. Descending uses
+ // the same curve in reverse and stopping midway never changes the pose.
+ const lift=i===8?0:Math.max(0,1-(i*.36-run)/.16)
+ return Math.max(y,step+.18*lift*lift*(3-2*lift))
 }

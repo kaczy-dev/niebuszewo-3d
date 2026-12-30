@@ -1,3 +1,4 @@
+import {stairRoute} from './stairRoute'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {detour,type Point} from './detour'
@@ -29,20 +30,22 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   const {origin,direction}=picker.ray
   const ray=new R.Ray(origin,direction)
   const hit=world.castRayAndGetNormal(ray,90,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
-  stop()
   if(!hit||hit.normal.y<.68){notice('Wskaż podłoże');return}
   const dest=ray.pointAt(hit.timeOfImpact)
   const distance=Math.hypot(dest.x-feet.x,dest.z-feet.z)
-  if(distance<.28)return
+  if(distance<.28||(marker.visible&&marker.position.distanceTo(dest)<.42)){stop();return}
   if(distance>55){notice('Wybierz bliższe miejsce');return}
   const slope=hillSurface(dest.x,dest.z)||hillSurface(feet.x,feet.z)
-  if(!slope&&Math.abs(dest.y-feet.y)>1.55){notice('Wskaż miejsce na tym piętrze');return}
+  const stairs=stairRoute(feet,dest)
+  if(!stairs&&!slope&&Math.abs(dest.y-feet.y)>1.55){notice('Wskaż miejsce na tym piętrze');return}
+  stop()
   marker.quaternion.setFromUnitVectors(up,new T.Vector3().copy(hit.normal))
   marker.position.copy(dest).addScaledVector(hit.normal,.066)
   marker.visible=true
   base=feet.y<.2||slope?0:feet.y
   const end={x:dest.x,z:dest.z}
-  if(slope||Math.abs(dest.y-feet.y)>.24)path=[end]
+  if(stairs)path=stairs
+  else if(slope||Math.abs(dest.y-feet.y)>.24)path=[end]
   else search=detour({x:feet.x,z:feet.z},end,clear)
  }
  function drive(dt:number,wish:T.Vector3,speed:number,grip:number){
@@ -60,13 +63,12 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
    }
    if(search)return
   }
+  while(index<path.length-1&&Math.hypot(path[index].x-feet.x,path[index].z-feet.z)<.32){
+   index++;stall=0;best=Infinity
+  }
   const p=path[index],dx=p.x-feet.x,dz=p.z-feet.z,d=Math.hypot(dx,dz)
   const last=index===path.length-1
-  if(d<(last?.15:.34)){
-   if(last)stop()
-   else{index++;stall=0;best=Infinity}
-   return
-  }
+  if(last&&d<.15){stop();return}
   if(d<best-.035){best=d;stall=0}
   else if((stall+=dt)>.85){stop();notice('Przejście zablokowane');return}
   const pace=Math.min(speed,Math.sqrt(2*18*grip*Math.max(.01,d-.09)),last?speed:2.9)

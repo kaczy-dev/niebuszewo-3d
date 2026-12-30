@@ -19,6 +19,24 @@ try{
    if(mobile)await p.locator('#go').tap()
    else await p.locator('#go').click()
    await p.waitForFunction(()=>qa.state().ground)
+   if(mobile){
+    for(const [x,y,z,angle,targetY,targetZ] of [[-.92,0,-2.16,0,1.44,-7.4],[.92,1.44,-7.45,Math.PI,2.88,-2.3],[.92,2.88,-2.15,0,1.44,-7.42],[-.92,1.44,-7.46,Math.PI,0,-2.21]]){
+     await p.evaluate(args=>qa.warp(...args),[x,y,z,angle])
+     await p.waitForFunction(()=>qa.state().ground)
+     if(targetY<y)await p.evaluate(()=>qa.look(-.55))
+     await p.waitForTimeout(500)
+     const [u,v]=await p.evaluate(args=>qa.project(...args),[x,targetY,targetZ])
+     console.log('stair tap',u,v)
+     await tap(width*(1+u)/2,height*(1-v)/2)
+     console.log('destination',await state())
+     await p.waitForFunction(()=>!qa.state().walkTarget&&qa.state().speed<.1)
+     const end=await p.evaluate(()=>{const {y,z}=qa.state();return {y,z}})
+     console.log('landing',end)
+     assert.ok(Math.abs(end.y-targetY)<.12&&Math.abs(end.z-targetZ)<.32)
+    }
+    await p.evaluate(()=>qa.warp(0,0,6))
+    await p.waitForTimeout(500)
+   }
    await tap(width*.5,height*.68)
    const {walkTarget:target}=await state()
    console.log('selected',mobile,target)

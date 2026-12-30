@@ -223,7 +223,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       for(let j=0;j<50;j++){
         const a=rand()*tau,r=rand()**.55*clusterRadius
         const l=19+depth*16+rim*8+(256-y)*.036-10*Math.sin(a)*r/36+rand()*14
-        const hue=86+rand()*19-l*.3,length=rand()*5+5,width=rand()*2.2+2,tilt=rand()-.5
+        // Cooler leaves near the shaded stem, yellow-green at shoot tips.
+        const hue=90+rand()*19-l*.3-9*rim+5*(.5-depth),length=rand()*5+5,width=rand()*2.2+2,tilt=rand()-.5
         const px=x+r*Math.cos(a),py=y+r*Math.sin(a),angle=arc+side+tilt*1.6+.47*Math.sin(a)
         const dx=length*Math.cos(angle),dy=length*Math.sin(angle)
         c.fillStyle='hsl('+Math.round(hue)+',32%,'+Math.round(l)+'%)'
@@ -235,6 +236,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     grit(c,s,19)
   })
+  // Leaf sprays are cutouts viewed from both sides. Edge-on fragments
+  // have little visible area but pay for all anisotropic samples.
+  leafMap.anisotropy=1
+  leafMap.wrapS=leafMap.wrapT=THREE.ClampToEdgeWrapping
   // Rounded clumps carry the volume. Smaller leaf sprays break up the silhouette.
   const foliage=new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.34,alphaToCoverage:true,side:THREE.DoubleSide})
   const coreMap=texture(256,(c,s)=>{
@@ -273,16 +278,20 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     geo.setAttribute('color',colors)
   }
-  // Let the lower pair of tips droop and round the sun-facing side.
-  // The asymmetry also breaks the straight edge seen from below.
+  // Fold a hexagon over a central ridge. The leaves reach at most
+  // 187 + 34 + 10 px from the centre. All six sides stay outside that
+  // radius, skipping 27% of the square UV area with the same four faces.
   const spray=new THREE.BufferGeometry()
   spray.setAttribute('position',new THREE.Float32BufferAttribute([
-    -.44,.46,-.09, .48,.5,-.07, -.5,-.5,-.13, .46,-.43,-.17, .024,.045,.089
+    -.25,.44,-.066, .28,.47,-.047, -.47,.006,.052, .47,.025,.048,
+    -.28,-.48,-.12, .26,-.42,-.15
   ],3))
-  spray.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,0,1,0,.5,.5],2))
-  spray.setIndex([0,2,4,2,3,4,3,1,4,1,0,4])
-  spray.computeVertexNormals()
-  for(let i=0;i<5;i++){
+  spray.setAttribute('uv',new THREE.Float32BufferAttribute([
+    .218,.966, .782,.966, 0,.5, 1,.5, .218,.034, .782,.034
+  ],2))
+  spray.setIndex([0,2,1,1,2,3,2,4,3,3,4,5])
+  spray.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(18),3))
+  for(let i=0;i<spray.attributes.position.count;i++){
     const p=spray.attributes.position
     const n=new THREE.Vector3(p.getX(i),.82+p.getY(i),.62).normalize()
     spray.attributes.normal.setXYZ(i,n.x,n.y,n.z)

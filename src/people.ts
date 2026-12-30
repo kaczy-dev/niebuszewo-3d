@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
+  shoulderYaw:number,
   cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
@@ -279,7 +280,7 @@ function tailor(target:THREE.Group,material=cloth){
         // vertex ranges instead, so all heads share the ordinary cloth pipeline.
         const pos=geometry.getAttribute('position') as THREE.BufferAttribute
         pos.setUsage(THREE.DynamicDrawUsage)
-        const state=[0,0]
+        const state=[0,0,0]
         const parts=lids.map(([a,b])=>{
           const base=pos.array.slice(a*3,b*3)
           const dy=new Float32Array(b-a)
@@ -289,20 +290,25 @@ function tailor(target:THREE.Group,material=cloth){
           }
           return {a,b,base,dy}
         })
-        let lastBlink=0,lastGaze=0
+        let lastBlink=0,lastGaze=0,lastTilt=0
         mesh.userData.blink=state
         mesh.userData.eyes=()=>{
           const blink=Math.round(state[0]*64)/64,gaze=Math.round(state[1]*64)/64
-          if(blink===lastBlink&&gaze===lastGaze)return
+          const tilt=Math.round(state[2]*32)/32
+          if(blink===lastBlink&&gaze===lastGaze&&tilt===lastTilt)return
           pos.clearUpdateRanges()
           for(const {a,b,base,dy} of parts){
-            for(let i=a;i<b;i++)pos.setY(i,base[(i-a)*3+1]+dy[i-a]*blink)
-            for(const [l,r] of irises)if(l>=a&&r<=b)
-              for(let i=l;i<r;i++)pos.setX(i,base[(i-a)*3]+.004*gaze)
-            pos.addUpdateRange(a*3,(b-a)*3)
+            if(blink!==lastBlink){
+              for(let i=a;i<b;i++)pos.setY(i,base[(i-a)*3+1]+dy[i-a]*blink)
+              pos.addUpdateRange(a*3,(b-a)*3)
+            }
+            for(const [l,r] of irises)if(l>=a&&r<=b){
+              for(let i=l;i<r;i++)pos.setXY(i,base[(i-a)*3]+.004*gaze,base[(i-a)*3+1]+dy[i-a]*blink-.003*tilt)
+              if(blink===lastBlink)pos.addUpdateRange(l*3,(r-l)*3)
+            }
           }
           pos.needsUpdate=true
-          lastBlink=blink;lastGaze=gaze
+          lastBlink=blink;lastGaze=gaze;lastTilt=tilt
         }
       }
       mesh.castShadow=true
@@ -627,7 +633,7 @@ export function person(shirt:number,identity?:number){
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
   actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
-    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older})
+    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0})
   return root
 }
 
@@ -673,8 +679,6 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const phase=root===hero?(root.userData.gait??actor.phase):actor.phase
     const idle=1-THREE.MathUtils.smoothstep(pace,.05,1.1)
     const breath=Math.sin(time*1.72+.16*Math.sin(time*.49))
-    const blinkTime=time%actor.blinkPeriod
-    actor.blink[0]=THREE.MathUtils.smoothstep(blinkTime,.6,.665)*(1-THREE.MathUtils.smoothstep(blinkTime,.69,.79))
     const ready=!pose&&!dance?(root.userData.windup??0):0
     const force=root.userData.force??.82
     const strike=Math.sin(kick*Math.PI)*1.27*force
@@ -730,14 +734,27 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     if(root.userData.window)upper.rotation.x=.4
     const lookYaw=THREE.MathUtils.clamp(root.userData.lookYaw??0,-.65,.65)
     const lookPitch=THREE.MathUtils.clamp(root.userData.lookPitch??0,-.3,.3)
+    // Let the eyes lead, then turn the neck and finally the shoulders.
+    // Keep feet planted and leave scripted poses in control.
+    const follow=root!==hero&&!pose&&!root.userData.window
+      ?lookYaw*.29*idle*(1-danceWeight)*(1-squat)*(1-air):0
+    actor.shoulderYaw=THREE.MathUtils.damp(actor.shoulderYaw,follow,actor.older?4:6,dt)
+    upper.rotation.y+=actor.shoulderYaw
     const wavePhase=actor.waveTime*(actor.older?6.6:8.1)
     const nod=actor.waveTime>0?.075*actor.wave*Math.sin(wavePhase)*Math.exp(-actor.waveTime*1.9):0
     const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod
-    const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
-    const fixation=THREE.MathUtils.clamp((lookYaw-head.rotation.y)*1.45+glance,-1,1)
-    actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
-    actor.eyes()
     const yaw=-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw
+    // The distant crowd batch has no eye geometry.
+    if(hips.visible&&upper.visible){
+      const blinkTime=time%actor.blinkPeriod
+      actor.blink[0]=THREE.MathUtils.smoothstep(blinkTime,.6,.665)*(1-THREE.MathUtils.smoothstep(blinkTime,.69,.79))
+      const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
+      const fixation=THREE.MathUtils.clamp((yaw-head.rotation.y)*1.45+glance,-1,1)
+      const tilt=THREE.MathUtils.clamp((pitch-head.rotation.x)*2.1+lookPitch,-1,1)
+      actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
+      actor.blink[2]=THREE.MathUtils.damp(actor.blink[2],tilt*(1-actor.blink[0]),26,dt)
+      actor.eyes()
+    }
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
     head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)

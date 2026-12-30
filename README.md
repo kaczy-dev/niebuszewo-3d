@@ -97,7 +97,7 @@ Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalo
 
 | Klawisz | Działanie |
 | --- | --- |
-| Kliknięcie lub stuknięcie podłoża | Marsz do złotego znacznika w promieniu 55 m. Na boisku kliknięcie myszą służy do strzału. |
+| Kliknięcie lub stuknięcie podłoża | Marsz do złotego znacznika w promieniu 55 m. Dotknij ponownie celu, żeby stanąć. Na schodach wskazuj widoczny stopień lub spocznik. Na boisku kliknięcie myszą służy do strzału. |
 | WASD lub drążek | Ruch i przerwanie automatycznego marszu |
 | Przeciąganie, L | Obrót kamery, L przechwytuje mysz i pozwala wskazywać cel środkiem ekranu |
 | Shift, Ctrl, spacja | Bieg, kucanie, skok |

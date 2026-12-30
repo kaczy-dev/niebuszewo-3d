@@ -1,0 +1,36 @@
+import {afterEach,expect,it,vi} from 'vitest'
+import * as T from 'three'
+import {crowdRenderer,person} from './people'
+
+afterEach(()=>{vi.unstubAllGlobals()})
+
+it('tracks a nearby face with eyes and shoulders, skipping eye uploads in the distant crowd',()=>{
+  const context={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>context})})
+  const scene=new T.Scene(),hero=new T.Group(),npc=person(0x2864c0)
+  scene.add(npc)
+  const update=crowdRenderer(scene,()=>0)
+  const camera=new T.PerspectiveCamera(70,1,.1,100),ball=new T.Vector3()
+  camera.position.set(0,1.5,4)
+  const frame=()=>update(camera,hero,true,1/60,false,ball)
+  const chest=npc.getObjectByName('chest')!
+  let eyes:T.Mesh|undefined
+  chest.traverse(o=>{if(o instanceof T.Mesh&&o.userData.blink)eyes=o})
+  const vertices=eyes!.geometry.getAttribute('position') as T.BufferAttribute
+  npc.userData.lookPitch=.25
+  npc.userData.lookYaw=.6
+  frame()
+  const initial=chest.rotation.y
+  expect(eyes!.userData.blink[2]).toBeGreaterThan(0)
+  expect(vertices.updateRanges.reduce((n,r)=>n+r.count,0)).toBeLessThan(vertices.array.length)
+  for(let i=0;i<24;i++)frame()
+  expect(chest.rotation.y).toBeGreaterThan(initial+.06)
+  const version=vertices.version
+  camera.position.z=30
+  npc.userData.lookPitch=-.25
+  for(let i=0;i<30;i++)frame()
+  expect(vertices.version).toBe(version)
+  camera.position.z=4
+  for(let i=0;i<10;i++)frame()
+  expect(eyes!.userData.blink[2]).toBeLessThan(0)
+})
