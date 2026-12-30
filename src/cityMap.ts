@@ -1,5 +1,6 @@
 import './cityMap.css'
-import {drawPeerDots,type PeerDot} from './peerMarkers'
+import type {Meeting} from './room'
+import {drawPeerDots,peerBadge,type PeerDot} from './peerMarkers'
 import {toOSM} from './metropolis'
 
 type Row=[number,number[][],number,string]
@@ -31,7 +32,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
  const defaultHint=hint.textContent
  let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,lastGoalX=Infinity,lastGoalZ=Infinity
  let target:readonly [number,number]|undefined
- let peers:PeerDot[]|undefined
+ let peers:PeerDot[]|undefined,meeting:Meeting|undefined,expiry=0
  let x=0,z=0,yaw=0,cx=0,cz=0,zoom=1,last=-Infinity,queued=false
  // Rows are immutable. Let the cached extent disappear with an unloaded tile.
  const boxes=new WeakMap<Row,number[]>()
@@ -148,6 +149,30 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
    c.fillStyle='#ffae36';c.strokeStyle='#4b351c';c.lineWidth=2
    c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.strokeRect(-5,-5,10,10);c.restore()
   }
+  if(meeting&&meeting.until>performance.now()){
+   const [mx,mz]=meeting.hall?[x,z]:toOSM(meeting.x,meeting.z)
+   const dx=(mx-x)*scale,dz=(mz-z)*scale
+   const k=full?1:Math.min(1,(w/2-14)/Math.max(1,Math.hypot(dx,dz)))
+   const u=px+dx*k,v=py+dz*k
+   const badge=peerBadge(meeting.id)
+   const label=full?'Spotkanie · '+badge.number:badge.number
+   c.save()
+   c.font='bold '+(full?13:11)+'px Arial'
+   c.textAlign='center';c.textBaseline='middle'
+   const width=full?116:22,height=full?24:18
+   // Keep the flag above or below the tip, leaving the location itself clear.
+   const dir=v<height+14?1:-1
+   // Nearby player dots are offset from the arrow. Lift the flag past them.
+   const overlap=Math.max(0,(full?24:16)-Math.hypot(u-px,v-py))
+   const ideal=v+dir*(height/2+(full?19:11)+overlap)
+   const mid=full?ideal:Math.max(height/2+2,Math.min(h-height/2-2,ideal))
+   c.strokeStyle='#13292c';c.lineWidth=2
+   c.beginPath();c.moveTo(u,v);c.lineTo(u,mid);c.stroke()
+   c.fillStyle=badge.color
+   c.beginPath();c.roundRect(u-width/2,mid-height/2,width,height,4);c.fill();c.stroke()
+   c.fillStyle='#13292c';c.fillText(label,u,mid+.5)
+   c.restore()
+  }
   if(peers)drawPeerDots(c,peers,px,py,scale,full?Infinity:w/2-9,full)
   c.save();c.translate(px,py);c.rotate(-yaw)
   c.fillStyle='#143d42';c.strokeStyle='#fff4d3';c.lineWidth=2
@@ -244,8 +269,19 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   refresh()
  }
  window.addEventListener('resize',refresh)
- return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number],dots?:PeerDot[]){
+ return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number],dots?:PeerDot[],point?:Meeting){
   if(!!peers!==!!dots)last=-Infinity
+  if(meeting!==point){
+   clearTimeout(expiry)
+   meeting=point;last=-Infinity
+   // The full map pauses the animation loop, so expiry also needs a timer.
+   if(point)expiry=window.setTimeout(()=>{
+    if(meeting!==point)return
+    meeting=undefined;last=-Infinity
+    if(dialog.open)refresh()
+    else if(mini.clientWidth)draw(false)
+   },Math.max(0,point.until-performance.now()))
+  }
   peers=dots
   if(!!goal!==!!target)goalButton.hidden=!goal
   target=goal

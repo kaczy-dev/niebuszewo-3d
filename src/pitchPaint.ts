@@ -63,19 +63,27 @@ export function pitchPaint(ctx:CanvasRenderingContext2D|OffscreenCanvasRendering
     ctx.fillStyle = random()<.5?'#62483040':'#f9d89545'
     ctx.fillRect(random()*24-12,random()*36-18,.02+random()*.07,.04)
   }
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height)
-  for(let i=0;i<pixels.data.length;i+=4) {
+  const {width,height}=canvas
+  const pixels=ctx.getImageData(0,0,width,height)
+  const data=pixels.data
+  for(let i=0;i<data.length;i+=4) {
     const grain = (random()-.5)*36
-    for(let j=0;j<3;j++) pixels.data[i+j]! += grain
+    data[i]! += grain
+    data[i+1]! += grain
+    data[i+2]! += grain
   }
   if(lawn){
     // Store coverage in the existing map. The outside metre is unmarked.
     // Keep a full-strength strip around all white lines.
-    for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-      const edge=Math.min(x,y,canvas.width-1-x,canvas.height-1-y)
-      if(edge>44)continue
-      const rough=5*Math.sin(.073*(x+y))+4*Math.sin(.17*(x-y))+14*(random()-.5)
-      pixels.data[(y*canvas.width+x)*4+3]=255*smoothstep(edge+rough,3,33)
+    for(let y=0;y<height;y++){
+      const vertical=Math.min(y,height-1-y)
+      for(let x=0;x<width;x++){
+        // Skip the opaque centre without changing the order of seeded samples.
+        if(vertical>44 && x===45 && width>90)x=width-45
+        const edge=Math.min(x,vertical,width-1-x)
+        const rough=5*Math.sin(.073*(x+y))+4*Math.sin(.17*(x-y))+14*(random()-.5)
+        data[(y*width+x)*4+3]=255*smoothstep(edge+rough,3,33)
+      }
     }
   }
   return pixels

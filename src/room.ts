@@ -25,6 +25,22 @@ export function signalGate(){
  }
 }
 
+export type Meeting={id:number,x:number,z:number,hall:number,until:number}
+export function rendezvous(){
+ let current:Meeting|undefined
+ return {
+  mark(id:number,position:Pose,now:number){
+   if(!Number.isInteger(id)||id<0||id>=5||!pose(position))return
+   current={id,x:position[0],z:position[2],hall:position[9],until:now+30000}
+  },
+  at(hall:number,now:number){
+   if(current&&current.until<=now)current=undefined
+   return current?.hall===hall?current:undefined
+  },
+  clear(id?:number){if(id===undefined||current?.id===id)current=undefined}
+ }
+}
+
 type Packet={type:string,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
  action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void){
@@ -37,7 +53,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  const button=(id:string)=>document.querySelector<HTMLButtonElement>('#'+id)!
  const send=(c:DataConnection|undefined,data:object)=>{if(c?.open&&c.dataChannel.bufferedAmount<64000)c.send(data)}
  // Signals are separate one-shot packets. No extra data on the pose stream.
- const gate=signalGate()
+ const gate=signalGate(),meeting=rendezvous()
  const banner=document.createElement('div'),choices=document.createElement('div')
  banner.id='teamSignal';banner.setAttribute('role','status')
  choices.id='teamChoices';choices.hidden=true
@@ -52,16 +68,19 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   clearTimeout(hideTimer)
   hideTimer=window.setTimeout(()=>{banner.textContent=''},signalDuration)
  }
- function relay(id:number,index:number){
+ function relay(id:number,index:number,where?:Pose){
   if(!gate.accept(id,index,performance.now()))return false
   show(id,index)
-  for(const c of guests.values())send(c,{type:'signal',slot:id,signal:index})
+  // A single frozen pose travels with a call, never on every world frame.
+  const point=index===0?(id===0?read():pose(where)?where:players.get(id)):undefined
+  if(point)meeting.mark(id,point,performance.now())
+  for(const c of guests.values())send(c,{type:'signal',slot:id,signal:index,pose:point})
   return true
  }
  function signal(index:number){
   if(slot===0)return relay(0,index)
   if(slot<0||!link?.open||!gate.accept(slot,index,performance.now()))return false
-  send(link,{type:'signal',signal:index})
+  send(link,{type:'signal',signal:index,pose:index===0?read():undefined})
   return true
  }
  function closeChoices(){
@@ -94,7 +113,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function leave(message=''){
   ++attempt;clearInterval(timer);timer=0
-  closeChoices();gate.clear();clearTimeout(hideTimer);banner.textContent=''
+  closeChoices();gate.clear();meeting.clear();clearTimeout(hideTimer);banner.textContent=''
   const was=slot>=0
   for(const c of guests.values())send(c,{type:'end'})
   guests.clear();players.clear();ready.clear();slot=-1;link=undefined
@@ -117,7 +136,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function accept(c:DataConnection){
   let id=-1,previous=0
-  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);ready.delete(id);vehicleUpdate(id);ui()}}
+  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
   c.on('close',drop);c.on('error',drop)
   c.on('open',()=>{
    if(slot!==0){c.close();return}
@@ -130,7 +149,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    const m=data as Packet
    if(!m||guests.get(id)!==c)return
    // The connection determines the sender. Ignore any client-supplied slot.
-   if(m.type==='signal'){relay(id,m.signal);return}
+   if(m.type==='signal'){relay(id,m.signal,m.pose);return}
    if(!pose(m.pose))return
    if(m.type==='move'){
     players.set(id,m.pose)
@@ -153,7 +172,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
   }
   if(slot>0&&m.type==='signal'){
-   if(players.has(m.slot)&&Number.isInteger(m.signal)&&m.signal>=0&&m.signal<signals.length)show(m.slot,m.signal)
+   if(players.has(m.slot)&&Number.isInteger(m.signal)&&m.signal>=0&&m.signal<signals.length){
+    show(m.slot,m.signal)
+    if(m.signal===0)meeting.mark(m.slot,m.pose??players.get(m.slot)!,performance.now())
+   }
    return
   }
   if(slot<=0||m.type!=='frame'||!Array.isArray(m.players)||m.players.length>5)return
@@ -164,6 +186,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   ready.clear()
   if(Array.isArray(m.ready)&&m.ready.length<=4)for(const id of m.ready)if([1,2,3,4].includes(id))ready.add(id)
   for(const row of m.players)if(Array.isArray(row)&&[0,1,2,3,4].includes(row[0])&&pose(row[1]))players.set(row[0],row[1])
+  for(let i=0;i<5;i++)if(!players.has(i))meeting.clear(i)
   if(count!==players.size)ui()
   last=performance.now();apply(w,slot)
  }
@@ -221,6 +244,6 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  button('dismiss').onclick=()=>panel.close()
  addEventListener('pagehide',()=>leave())
  ui()
- return {players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
+ return {meetingAt:(hall:number)=>meeting.at(hall,performance.now()),players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
   send:(type:string,power=0)=>send(link,{type,power,pose:read()})}
 }

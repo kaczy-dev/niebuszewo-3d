@@ -931,6 +931,48 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(0,y-.106,z,.98,.088,.22,0xffefbf,glow)
     for(const a of [-1,1])box(a*.46,y-.11,z,.025,.096,.23,chrome)
   }
+  // One enamel atlas for all landings. Keep one mesh per three floors
+  // so the existing stair visibility test still removes distant floors.
+  const plates=document.createElement('canvas')
+  plates.width=2048;plates.height=1024
+  const pen=plates.getContext('2d',{willReadFrequently:true})!
+  const enamel=new THREE.CanvasTexture(plates)
+  enamel.colorSpace=THREE.SRGBColorSpace;enamel.anisotropy=2
+  const signMaterial=new THREE.MeshBasicMaterial({map:enamel})
+  const plateCells=new Map<string,number>()
+  const signs=new Map<THREE.Object3D,{p:number[],uv:number[],indices:number[]}>()
+  function enamelPlate(x:number,y:number,z:number,w:number,h:number,lines:string[],bg:string,fg:string,angle=0){
+    const key=[bg,fg,...lines].join('|')
+    const cell=plateCells.get(key)??plateCells.size
+    const u=(cell%8)*256,v=Math.floor(cell/8)*128
+    const width=Math.min(240,Math.round(112*w/h)),height=Math.min(112,Math.round(240*h/w))
+    if(!plateCells.has(key)){
+      plateCells.set(key,cell)
+      pen.save();pen.translate(u+8,v+8)
+      pen.fillStyle=bg;pen.fillRect(-8,-8,256,128)
+      const sheen=pen.createLinearGradient(0,0,0,height)
+      sheen.addColorStop(0,'#ffffff3b');sheen.addColorStop(.38,'#ffffff02');sheen.addColorStop(1,'#00000035')
+      pen.fillStyle=sheen;pen.fillRect(0,0,width,height)
+      pen.strokeStyle=fg;pen.lineWidth=1.6;pen.strokeRect(4,4,width-8,height-8)
+      for(const pin of [10,width-10]){
+        pen.fillStyle='#171916';pen.beginPath();pen.arc(pin,height/2,2.4,0,Math.PI*2);pen.fill()
+        pen.fillStyle='#ddd7b8';pen.fillRect(pin-1.6,height/2-1.6,3,1)
+      }
+      pen.textBaseline='middle';pen.textAlign='center';pen.fillStyle=fg
+      const lh=(height-10)/lines.length
+      pen.font='bold '+Math.round(lh*.88)+'px Arial'
+      lines.forEach((s,i)=>pen.fillText(s,width/2,5+lh*(i+.54),width-30))
+      pen.restore()
+    }
+    let buf=signs.get(parent)
+    if(!buf){buf={p:[],uv:[],indices:[]};signs.set(parent,buf)}
+    const i=buf.p.length/3,dx=Math.cos(angle)*w/2,dz=-Math.sin(angle)*w/2
+    for(const row of [0,1])for(const side of [-1,1]){
+      buf.p.push(x+side*dx,y+(.5-row)*h,z+side*dz)
+      buf.uv.push((u+8+(side>0?width:0))/plates.width,1-(v+8+row*height)/plates.height)
+    }
+    buf.indices.push(i,i+2,i+1,i+2,i+3,i+1)
+  }
   function flat(x:number,y:number,z:number,n:number){
     const a=Math.sign(x), col=pick([0x86593e,0x603e2e,0x7d5037,0x69523c])
     box(x,y+1.05,z,.14,2.1,1.1,0x362a23,paint)
@@ -945,7 +987,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x-.13*a,y+.02,z,.054,.03,.98,0xb29b70)
     for(const edge of [-1,1])box(x-.42*a,y+.026,z+edge*.35,.51,.006,.02,0xc3a475)
     box(x-.09*a,y+1.34,z-.64,.046,.09,.06,ivory)
-    plaque(x-.102*a,y+1.73,z,.188,.104,[String(n)],'#2e312d','#f3d9a1',-a*Math.PI/2)
+    enamelPlate(x-.102*a,y+1.73,z,.188,.104,[String(n)],'#2e312d','#f3d9a1',-a*Math.PI/2)
   }
   for(let f=0;f<12;f++){
     if(f%3===0){
@@ -999,10 +1041,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(1.807,y+1.235,-3.288,.123,.285,.134,chrome)
     box(1.807,y+1.228,-3.209,.077,.077,.036,0xffb655,glow)
     box(liftX,y+.021,-3.169,1.24,.04,.32,chrome)
-    plaque(liftX,y+2.406,-3.329,.96,.29,['WINDA   •   '+(f||'P')],'#243e39','#fff3d4')
-    if(f)plaque(-2.44,y+1.69,-3.32,.46,.49,[f?String(f):'P'],'#2d4d47','#fff2c8')
-    if(f===9)plaque(-2.44,y+1.15,-3.32,1.08,.291,['←  MIESZKANIE 37'],'#864032','#fff2dc')
-    if(f===11)plaque(-2.44,y+1.15,-3.32,1.08,.291,['POCZTA    45–46'],'#864032','#fff2dc')
+    enamelPlate(liftX,y+2.406,-3.329,.96,.29,['WINDA   •   '+(f||'P')],'#243e39','#fff3d4')
+    if(f)enamelPlate(-2.44,y+1.69,-3.32,.46,.49,[f?String(f):'P'],'#2d4d47','#fff2c8')
+    if(f===9)enamelPlate(-2.44,y+1.15,-3.32,1.08,.291,['←  MIESZKANIE 37'],'#864032','#fff2dc')
+    if(f===11)enamelPlate(-2.44,y+1.15,-3.32,1.08,.291,['POCZTA    45–46'],'#864032','#fff2dc')
     if(f===11) {
       box(-.91,y+.51,-3.4,1.82,1.02,.06,green,metal,true)
       break
@@ -1047,10 +1089,17 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(.32,mid+1.04,-8.375,.049,.46,.085,chrome)
     box(.78,mid+1.25,-8.63,.105,.23,.087,chrome)
     box(.78,mid+1.25,-8.58,.058,.058,.026,0x882919)
-    plaque(-.99,mid+1.58,-8.652,.53,.27,['POMIESZCZ.','TECHNICZNE'],'#f1e8c9','#272e2f')
+    enamelPlate(-.99,mid+1.58,-8.652,.53,.27,['POMIESZCZ.','TECHNICZNE'],'#f1e8c9','#272e2f')
     if(f%3===2)batch()
   }
   batch()
+  for(const [group,buf] of signs){
+    const geo=new THREE.BufferGeometry()
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(buf.p,3))
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(buf.uv,2))
+    geo.setIndex(buf.indices)
+    group.add(new THREE.Mesh(geo,signMaterial))
+  }
   scene.add(upperFloors)
   parent=scene
   // The terrain extends beneath the whole building at y=0.

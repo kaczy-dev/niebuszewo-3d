@@ -117,3 +117,10 @@ Mediana trzech uruchomień w oddzielnych procesach Chrome podczas prac wyniosła
 W tools/online.mjs gość wysyła „Chodź tu” z menu gestów, a gospodarz „Podaj” z panelu pokoju. Test sprawdza oznaczenia nadawcy i wygaśnięcie obu wiadomości. W tools/entrance43.mjs uruchomienie bez OffscreenCanvas sprawdza ścieżki zastępcze dla boiska i tekstur miasta.
 
 W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono 4601, 4559 i 4676 ms do game-ready. Po przeniesieniu generowania tekstur miejskich do osobnego wątku uzyskano 4508, 4412 i 4632 ms. Różnica median wyniosła 93 ms. Próby częściowo się pokrywają, więc wymagają powtórzenia na telefonach.
+
+### Klatka 43 i punkt spotkania
+
+- tools/lift.mjs w Chrome sprawdza wybór przejazdu, wysokość podczas jazdy, wejście na dach budynku i powrót na parter na dotyku i desktopie. Na dotyku sprawdza też zadanie Ireny.
+- tools/online.mjs potwierdza stałą pozycję znacznika po odejściu nadawcy, limit pięciu graczy, wspólne pojazdy i ponowne dołączenie.
+- tools/mobileRender.mjs przed ostatnią zmianą pętli tekstury murawy, emulacja mobilna w Chrome, marsz p95 20 ms, streaming p95 19 ms, pierwszy widok drzew maks. 24 ms.
+- tools/boot.mjs w trzech osobnych procesach Chrome, lokalny build WebGL, 390 × 844. Przed zmianą pętli murawy 5237, 6174, 4967 ms. Po zmianie 5017, 4737, 4670 ms. Mała próba nie rozstrzyga o wydajności na fizycznym telefonie.

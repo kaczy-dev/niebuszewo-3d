@@ -61,7 +61,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
   if(name==='Dach 43'){voice.pitch=1.07;voice.volume=1;voice.rate=1.05}
   speechSynthesis.speak(voice)
  }
- const halls=landing(scene,feet,say)
+ const halls=landing(scene,feet,say,reward)
  const neighbours96=neighbours(scene,feet,say,reward,galazka)
  const route=[[-7,5.7],[17,5.7],[17,54],[-17,54],[-17,5.7]]
  function follow(actor:T.Group,distance:number,speed:number){

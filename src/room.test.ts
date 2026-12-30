@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {signalGate,signals} from './room'
+import {signalGate,signals,rendezvous,type Pose} from './room'
 
 it('accepts known signals only from room slots, without consuming valid cooldowns',()=>{
  const gate=signalGate()
@@ -15,4 +15,30 @@ it('rate limits by sender across signals and resets when the room closes',()=>{
  expect(gate.accept(4,0,3100)).toBe(true)
  gate.clear()
  expect(gate.accept(4,1,3101)).toBe(true)
+})
+
+it('freezes the rendezvous for 30 seconds in the same hall',()=>{
+ const pin=rendezvous()
+ const position:Pose=[3,.02,6,0,0,0,0,0,0,39*32,-1]
+ pin.mark(2,position,100)
+ position[0]=18;position[2]=30
+ expect(pin.at(0,200)).toBeUndefined()
+ expect(pin.at(39*32,30099)).toEqual({id:2,x:3,z:6,hall:39*32,until:30100})
+ expect(pin.at(39*32,30100)).toBeUndefined()
+})
+
+it('only replaces a rendezvous with a valid signal and clears it on departure',()=>{
+ const pin=rendezvous()
+ const position:Pose=[9,.02,7,0,0,0,0,0,0,0,-1]
+ pin.mark(0,position,0)
+ pin.mark(3,[NaN,.02,8,0,0,0,0,0,0,0,-1],10)
+ pin.clear(2)
+ expect(pin.at(0,100)?.id).toBe(0)
+ pin.mark(1,position,200)
+ expect(pin.at(0,300)?.id).toBe(1)
+ pin.clear(1)
+ expect(pin.at(0,301)).toBeUndefined()
+ pin.mark(3,position,400)
+ pin.clear()
+ expect(pin.at(0,405)).toBeUndefined()
 })

@@ -378,7 +378,7 @@ async function init(){
   if(n===12)return enterRoof()
   warp(2.22,n*floorHeight,-2.03,Math.PI/2)
   notify(n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
- })
+ },height=>{feet.y=height})
  function buildingAction(use=false){
   if(onRoof()){
    if(Math.hypot(feet.x,feet.z+1.55)<2.95){
@@ -898,7 +898,7 @@ async function init(){
   const [east,south]=entry?toOSM(entry[1],entry[2]):toOSM(feet.x,feet.z)
   if(!travelling)town.update(east,south)
   const destination=climate.active?climate.goal:city.goal
-  gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?markers.dots:undefined)
+  gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?markers.dots:undefined,lobby.meetingAt(roomId()))
   if(performance.now()>nextStreet){
    nextStreet=performance.now()+600
    streetLabel=Math.hypot(feet.x,feet.z)<32?'Łucznicza 43':nearest(town.rows(),east,south,true).label
@@ -1074,7 +1074,7 @@ async function init(){
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  const probe=params.has('qa')?soleProbe():undefined
- if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

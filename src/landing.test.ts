@@ -1,0 +1,59 @@
+import {expect,it,vi} from 'vitest'
+import {Group,Scene,Vector3} from 'three'
+import {landing} from './landing'
+
+vi.mock('./people',()=>({person:()=>new Group()}))
+
+it('spreads new rigs across frames and reuses them when changing floors',()=>{
+ const scene=new Scene(),feet=new Vector3(0,7*2.88,-1)
+ const halls=landing(scene,feet,vi.fn())
+ halls.update(.016,true,false)
+ expect(scene.children).toHaveLength(1)
+ expect(halls.action).toBe('Witek')
+ for(let n=0;n<10;n++)halls.update(.016,true,false)
+ expect(scene.children).toHaveLength(7)
+ feet.set(-1.43,9*2.88,-.86)
+ halls.update(.016,true,false)
+ expect(halls.action).toBe('Pan Janek')
+ expect(scene.children.filter(o=>o.visible)).toHaveLength(4)
+ halls.update(.016,false,true)
+ expect(halls.action).toBe('')
+ expect(scene.children.some(o=>o.visible)).toBe(false)
+})
+
+it('only pays for an explicit round trip between Irena and Roman',()=>{
+ const feet=new Vector3(),say=vi.fn(),reward=vi.fn()
+ const halls=landing(new Scene(),feet,say,reward)
+ const visit=(floor:number,x:number)=>{
+  feet.set(x,floor*2.88,-1)
+  halls.update(.016,true,true)
+ }
+ visit(1,2.53);visit(6,-1.43);halls.talk()
+ expect(say).not.toHaveBeenCalledWith('Pan Roman',expect.stringContaining('Zanieś'))
+ visit(1,2.53);halls.talk();halls.talk()
+ expect(reward).not.toHaveBeenCalled()
+ visit(6,-1.43);halls.talk()
+ expect(say).toHaveBeenLastCalledWith('Pan Roman',expect.stringContaining('Zanieś'))
+ visit(1,2.53)
+ expect(reward).not.toHaveBeenCalled()
+ halls.talk();halls.talk()
+ expect(reward).toHaveBeenCalledTimes(1)
+})
+
+it('lets neighbours talk to each other, give way and stop when the player leaves',()=>{
+ const scene=new Scene(),feet=new Vector3(0,2*2.88,-3.3),say=vi.fn()
+ const halls=landing(scene,feet,say)
+ for(let n=0;n<110;n++)halls.update(.1,true,true)
+ expect(say.mock.calls.map(args=>args[0])).toEqual(['Pan Marian','Ewa'])
+ const marian=scene.getObjectByName('Pan Marian')!
+ feet.copy(marian.position)
+ feet.x+=.1
+ const x=marian.position.x
+ halls.update(.1,true,true)
+ expect(marian.position.x).toBeLessThan(x)
+ expect(halls.action).toBe('Pan Marian')
+ feet.z=6
+ halls.update(.1,true,true)
+ expect(halls.talk()).toBe(false)
+ expect(marian.visible).toBe(false)
+})

@@ -293,12 +293,17 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const geo of [volume,distantVolume]){
     const vertices=geo.attributes.position
     const colors=new THREE.BufferAttribute(new Float32Array(vertices.count*3),3)
+    const v=new THREE.Vector3()
     for(let i=0;i<vertices.count;i++){
-      const v=new THREE.Vector3().fromBufferAttribute(vertices,i)
+      v.fromBufferAttribute(vertices,i)
       const lobe=Math.sin(v.x*12+v.y*9)*Math.cos(v.z*22-v.x*7)
-      const brightness=.78+.67*v.y+.084*lobe
+      // Vary leaf density where smaller boughs meet the crown. An
+      // asymmetrical shoulder avoids the ball silhouette on distant trees.
+      const shoulder=Math.sin(6*v.x-4*v.z+v.y)*(.48-v.y)
+      const brightness=.78+.67*v.y+.084*lobe+.082*shoulder
       colors.setXYZ(i,brightness*.96,brightness,brightness+.07-.14*v.y)
-      v.multiplyScalar(.82+.074*lobe)
+      v.multiplyScalar(.82+.074*lobe+.047*shoulder)
+      v.x+=.22*v.y*v.y;v.z-=.069*v.y
       vertices.setXYZ(i,v.x,v.y,v.z)
       v.normalize()
       geo.attributes.normal.setXYZ(i,v.x,v.y,v.z)
@@ -387,9 +392,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   // the old single capped cylinder, with no end discs inside the joints.
   const twig=new THREE.CylinderGeometry(.235,.5,1,5,1,true)
   function limb(x:number,y:number,z:number,u:number,v:number,t:number,diameter:number,color:number){
-    const dx=u-x,dy=v-y,dz=t-z
+    const dx=u-x,dy=v-y,dz=t-z,horizontal=Math.hypot(dx,dz)
     part(twig,bark,(u+x)*.5,(v+y)*.5,(t+z)*.5,diameter,Math.hypot(dx,dy,dz)+diameter*.4,diameter,
-      color,Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy))
+      color,Math.atan2(dx,dz),Math.atan2(horizontal,dy))
   }
   // Bake canopy occlusion into the instance tint. Cooler lower branches
   // and warm young tips keep their depth with mobile shadow maps disabled.

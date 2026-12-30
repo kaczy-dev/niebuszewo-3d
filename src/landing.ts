@@ -16,6 +16,34 @@ const groups:Record<number,Neighbor[]> = {
     [4,'Irena','Szukam właściciela garnka z gołąbkami.','Sam garnek już do odbioru.'],
     [5,'Stefan','Liczyłem schody, ale mi przerwałeś.','Raz, dwa… No i znowu!']
   ],
+  2:[
+    [1,'Pan Marian','Zamówiłem rozmowę międzymiastową.','Do Polic. Tanio, bo z korytarza.'],
+    [3,'Ewa','Marian szuka dwóch złotych na telefon.','Nie mów Fiszowi, że znalazł.']
+  ],
+  3:[
+    [0,'Pani Zofia','Na dzisiaj mam pranie, na jutro deszcz.','A prognozę sprawdzam po kolanach.'],
+    [2,'Paweł','Niosę spinacze do suszarni.','Połowę zgubiłem w windzie.']
+  ],
+  5:[
+    [3,'Marek','Na kasetę nagrałem całą listę przebojów!','I mamę, jak woła na obiad.'],
+    [4,'Ola','Znalazłam ołówek do przewijania.','Gumka starta, ale napęd działa.']
+  ],
+  6:[
+    [1,'Pan Roman','Zgubiłem garnek. Ostatni raz był w nim obiad.','Jak znajdziesz, zapytaj Irenę na pierwszym.'],
+    [4,'Lidka','Znowu ktoś zostawił światło w piwnicy!','A nie, to Roman szuka garnka.']
+  ],
+  8:[
+    [0,'Pani Celina','Wysłałam syna po mleko.','Już trzeci raz doliczają mu dogrywkę.'],
+    [3,'Tomek','Zbieram naklejki piłkarzy.','Mam trzech bramkarzy i ani jednego napastnika.']
+  ],
+  10:[
+    [1,'Pan Władek','Pracuję nad anteną satelitarną.','Żona chce z powrotem pokrywkę.'],
+    [3,'Ula','Słyszysz? Tato odbiera już Niemcy.','Na razie tylko ciężarówki.']
+  ],
+  11:[
+    [0,'Pani Maria','Na dachu znowu tańczą!','Trzymam im rytm szczotką od spodu.'],
+    [4,'Jurek','Na dach? Winda, ostatni przycisk.','Jak nie działa, to po prostu zostań na imprezie.']
+  ],
   7:[
     [0,'Pani Halina','To zebranie w sprawie hałasu. CISZEJ TAM!','Głosujemy przez tupanie.'],
     [1,'Rysiek','Wszyscy przyszli pożyczyć wiertarkę.','A ja tylko chciałem powiesić kalendarz.'],
@@ -33,60 +61,123 @@ const groups:Record<number,Neighbor[]> = {
   ]
 }
 
-export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:string)=>void){
-  const pool = spots.map(()=>({model:null as ReturnType<typeof person>|null,waveUntil:0}))
-  let floor=0, time=0, nearest:Neighbor|undefined, greeted=false
+const chatter:Record<number,[string,string]> = {
+  1:['Heniek, kto tak dzwoni?', 'Ja! Sprawdzam, czy już nie dzwoni.'],
+  2:['Masz drobne do automatu?', 'Mam. Ale automat zjadł słuchawkę.'],
+  3:['Paweł, policzyłeś spinacze?', 'Tak, sześć. W trzech miejscach.'],
+  5:['Ola, co to za utwór?', 'To mama. Druga strona kasety.'],
+  6:['Lidka, zagotujesz mi wodę?', 'W czym, Romek?'],
+  7:['Rysiek, ta wiertarka to jeszcze długo?', 'Do niedzieli. Potem oddaję sąsiadowi.'],
+  8:['Tomek, która godzina?', 'Czterdziesta piąta. Zaraz przerwa!'],
+  9:['Janku, masz już obraz?', 'Mam. Tylko bramki poziomo uciekają.'],
+  10:['Ula, pokręć trochę w lewo!', 'Tato, teraz odbieram radio z taksówki.'],
+  11:['Jurek, a kto zmywa po imprezie?', 'Pani Mario, podobno ma padać.']
+}
+
+export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:string)=>void,reward?:()=>void){
+  const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveUntil:0,explainUntil:0}))
+  let floor=0,time=0,nearest:Neighbor|undefined,greeted=false
+  let nextChat=0,reply=false,focusUntil=0,delivery=0
   const replies=new Set<Neighbor>()
-  function speak(n:Neighbor){
+  function speak(n:Neighbor,manual=false){
     const [slot,name,first,second]=n
-    pool[slot].waveUntil=time+.95
-    if(replies.delete(n)) say(name,second)
-    else {replies.add(n);say(name,first)}
+    const actor=pool[slot]
+    actor.waveUntil=time+.95
+    focusUntil=time+3.8
+    nextChat=time+12;reply=false
     greeted=true
+    if(manual&&name==='Irena'&&delivery<3){
+      if(delivery===2){
+        delivery=3;reward?.()
+        say(name,'Garnek wrócił! '+(reward?'Masz piątaka. ':'')+'A pokrywka pewnie odbiera satelitę na dziesiątym.')
+      }else{
+        delivery=1
+        say(name,'Powiedz panu Romanowi na szóstym, że jego garnek czeka na pierwszym. Niech odda mój!')
+      }
+    }else if(manual&&name==='Pan Roman'&&(delivery===1||delivery===2)){
+      delivery=2
+      say(name,'A to ten z gołąbkami! Masz garnek Ireny. Zanieś go na pierwsze, tylko nie zaglądaj pod pokrywkę.')
+    }else if(replies.delete(n)) say(name,second)
+    else {replies.add(n);say(name,first)}
   }
   function update(dt:number,active:boolean,canSpeak:boolean){
     time+=dt
     nearest=undefined
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
       ? Math.floor((feet.y+1)/2.88) : 0
-    if(next!==floor){
-      for(const {model} of pool) if(model) model.visible=false
-      floor=next
-      greeted=false
-      for(const [i,name] of groups[floor]??[]){
-        const [color,x,z,yaw]=spots[i]
-        const actor=pool[i]
-        if(!actor.model){
-          actor.model=person(color)
-          scene.add(actor.model)
-        }
-        actor.waveUntil=0
-        actor.model.name=name
-        actor.model.position.set(x,floor*2.88+(z<-6?1.44:0),z)
-        actor.model.rotation.y=yaw
-        actor.model.visible=true
-      }
+    const changed=next!==floor
+    if(changed){
+      for(const {model} of pool)if(model)model.visible=false
+      floor=next;greeted=reply=false;focusUntil=0;nextChat=time+4.5
     }
-    if(!groups[floor]) return
+    const group=groups[floor]
+    if(!group)return
+    // Build at most one new rig per frame, prioritising the closest resident.
+    let pending=-1,min=Infinity
+    for(const [i] of group){
+      if(pool[i].model)continue
+      const [,x,z]=spots[i],d=(x-feet.x)**2+(z-feet.z)**2
+      if(d<min){pending=i;min=d}
+    }
+    if(pending>=0){
+      const model=person(spots[pending][0])
+      pool[pending].model=model
+      scene.add(model)
+    }
     let best=1.6
-    for(const n of groups[floor]){
-      const i=n[0],actor=pool[i],model=actor.model!
+    for(const n of group){
+      const [i,name]=n,actor=pool[i],model=actor.model
+      if(!model)continue
+      const [,x,z,rest]=spots[i]
+      if(changed||pending===i){
+        actor.waveUntil=actor.explainUntil=0
+        model.name=name
+        model.position.set(x,floor*2.88+(z<-6?1.44:0),z)
+        model.rotation.y=rest
+        model.visible=true
+        model.userData.speed=0
+      }
       const dx=feet.x-model.position.x,dz=feet.z-model.position.z
       const distance=Math.hypot(dx,dz)
       const same=Math.abs(feet.y-model.position.y)<.48
-      if(same && distance<best){nearest=n;best=distance}
-      const attentive=same && distance<1.85
-      const yaw=attentive?Math.atan2(dx,dz):spots[i][3]
+      if(same&&distance<best){nearest=n;best=distance}
+      const attentive=same&&distance<1.85
+      // Visit the window or look towards the lift, staying in a personal lane.
+      const period=13+(i+floor)%6,phase=(time+i*4+floor*3)%period
+      const pace=phase<4?1:0
+      const targetZ=z-(i<5?.65:.28)*pace
+      const yielding=same&&distance<.92
+      const targetX=yielding?x+(dx>0?-.31:.31):x
+      const step=Math.min(.09,dt)*.76
+      const mx=T.MathUtils.clamp(targetX-model.position.x,-step,step)
+      const mz=attentive?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
+      model.position.x+=mx;model.position.z+=mz
+      model.userData.speed=T.MathUtils.damp(model.userData.speed,dt>0?Math.hypot(mx,mz)/dt:0,10,dt)
+      const partner=n===group[0]?group[1]:group[0]
+      const chatting=i<5&&time<nextChat&&(reply||actor.explainUntil>time)&&time>=focusUntil
+      const yaw=attentive?Math.atan2(dx,dz):Math.abs(mz)>.001?Math.atan2(mx,mz):
+        chatting?Math.atan2(spots[partner[0]][1]-x,spots[partner[0]][2]-z):rest
       const delta=yaw-model.rotation.y
       model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-5*dt))
       model.userData.lookYaw=attentive?0:.32*Math.sin(time*1.6+i*2)
-      model.userData.wave=time<actor.waveUntil || (!attentive && (time+i*3)%14<.8)
+      model.userData.lookPitch=yielding?.16:0
+      model.userData.wave=time<actor.waveUntil
+      model.userData.teach=!attentive&&time<actor.explainUntil
     }
-    if(nearest && !greeted && canSpeak) speak(nearest)
+    if(!canSpeak)return
+    if(nearest&&!greeted){speak(nearest);return}
+    if(time>=nextChat&&Math.abs(feet.y-floor*2.88)<.48&&feet.z> -3.4){
+      const [slot,name]=group[Number(reply)]
+      if(!pool[slot].model)return
+      say(name,chatter[floor][Number(reply)])
+      pool[slot].explainUntil=time+2.6
+      nextChat=time+(reply?46:4.2)
+      reply=!reply
+    }
   }
   return {
     update,
     get action(){return nearest?.[1]??''},
-    talk(){if(!nearest) return false;speak(nearest);return true}
+    talk(){if(!nearest)return false;speak(nearest,true);return true}
   }
 }

@@ -187,3 +187,9 @@ W pokoju numer i kolor gracza odpowiadają oznaczeniu na mapie. Gospodarz ma num
 ### Sygnały w pokoju
 
 Dotknij plakietki pokoju ze stanem drużyny i wybierz „Chodź tu”, „Pomocy” albo „Podaj”. Każdy w pokoju widzi przez trzy sekundy wiadomość z numerem nadawcy. Każdy gracz może wysłać jeden sygnał co trzy sekundy. Na klawiaturze Z otwiera gesty, a podczas meczu lub wydarzenia od razu panel sygnałów. W tym panelu działają także cyfry 1–3 i Esc.
+
+### Sąsiedzi przy Łuczniczej 43
+
+Przy windzie wybierz „W kabinie” albo „Na dachu windy”, potem piętro. Drugi tryb pokazuje przejazd w szybie z pierwszej osoby. Przycisk „Dach” prowadzi na imprezę na budynku. Na pierwszym piętrze porozmawiaj z Ireną, odwiedź Romana na szóstym i wróć po 5 zł. Sąsiedzi reagują na bliskość gracza, przystają na rozmowę i ustępują miejsca.
+
+W multiplayerze sygnał „Chodź tu” zostawia na mapie numerowany punkt na 30 sekund. Możesz ruszyć dalej, a drużyna nadal widzi miejsce spotkania.
