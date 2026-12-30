@@ -1,3 +1,4 @@
+import {pitchArrival} from './pitchFrame'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {terrain,inside,nearest,lawn,type Row} from './cityGround'
@@ -146,7 +147,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
       walls.push(a,-.2,b,c,-.2,d,c,height,d,a,height,b)
       indices.push(n,n+1,n+2,n,n+2,n+3)
      }
-    }else if(kind===6&&(overlaps(path)||path.some(([a,b])=>Math.hypot(a-319.6,b-419.65)<21)))continue
+    }else if(kind===6&&overlaps(path))continue
     else if(kind===4&&path.every(([a,b])=>Math.abs(a)<175&&Math.abs(b)<175))continue
     else if(kind===2||kind===3){
      // Cut only segments that cross bespoke game geometry.
@@ -280,7 +281,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   arrival(x:number,z:number){
    const [a,b]=fromOSM(x,z)
    if(Math.hypot(a-22,b-15.5)<.1)return [22,15.5] as const
-   if(Math.hypot(a-319.6,b-419.65)<30||Math.hypot(a-187.7,b+332.3)<3)return [a,b] as const
+   if(pitchArrival(a,b)||Math.hypot(a-187.7,b+332.3)<3)return [a,b] as const
    const address=rows.find(([k,[[u,v]],,name])=>k===7&&name.startsWith('Łucznicza ')&&Math.hypot(x-u,z-v)<.4)
    const door=address&&doors.find(d=>d[0]===address[3])
    if(door)return [door[1],door[2]] as const

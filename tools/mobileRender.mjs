@@ -21,7 +21,7 @@ try{
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
 
  await p.locator('#go').tap()
- for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',314,433,0,-.09]]){
+ for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09]]){
   await warp(x,z,yaw)
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)

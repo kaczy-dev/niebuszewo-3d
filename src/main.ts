@@ -153,7 +153,7 @@ async function init(){
    const target=town.arrival(x,z)
    if(!target){await town.load(...toOSM(feet.x,feet.z));notify('Wybierz pobliską ulicę');return}
    city.release();dismount();entry=undefined
-   const onField=Math.hypot(target[0]-319.6,target[1]-419.65)<30
+   const onField=pitchFrame.pitchArrival(target[0],target[1])
    const arrival=town.arrivalYaw(target[0],target[1])
    warp(target[0],0,target[1],onField?rotation+Math.PI:arrival)
    pitch=onField?-.4:-.11;nextStreet=0;notice=0;msg('#notice','')
@@ -417,7 +417,7 @@ async function init(){
    if(lobby.guest){lobby.send('door');return}
    open=!open;sound('door',true)
   }else if(sport.playing){if(lobby.guest)lobby.send('tackle');else sport.tackle()}
-  else if(atPitch()&&!climate.active){if(lobby.guest){notify('Mecz rozpoczyna gospodarz.');return}sport.start();pitchWarp(0,28.5,Math.PI);pitch=touch?-.49:-.31}
+  else if(atPitch()&&!climate.active){if(lobby.guest){notify('Mecz rozpoczyna gospodarz.');return}sport.start();pitchWarp(0,28.5,Math.PI);pitch=touch&&innerHeight>innerWidth?-.61:touch?-.49:-.31}
   else if(!sport.playing)gestureMenu()
  }
  const socialAllowed=()=>!party.active&&!climate.active&&!sport.playing&&!fleet.moving&&!city.riding&&!city.sitting

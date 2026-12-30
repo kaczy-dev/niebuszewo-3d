@@ -46,7 +46,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#hud').dataset.coords==='22.0,15.5')
   await page.waitForTimeout(500)
   await shot('anka')
-  for(const [name,x] of [['Łucznicza 31',-57.85],['Łucznicza 33',-61.45],['Łucznicza 35',-64.45],['Łucznicza 41',-21.75],['Łucznicza 39',-42.55],['Łucznicza 37',-68.95],['SP 35 · brama',187.7],['Boisko 3×3',306]]){
+  for(const [name,x] of [['Łucznicza 31',-57.85],['Łucznicza 33',-61.45],['Łucznicza 35',-64.45],['Łucznicza 41',-21.75],['Łucznicza 39',-42.55],['Łucznicza 37',-68.95],['SP 35 · brama',187.7],['Boisko 3×3',0]]){
    await page.locator('#find').tap()
    await page.getByRole('button',{name,exact:true}).tap()
    await page.waitForFunction(x=>Math.abs(parseFloat(document.querySelector('#hud').dataset.coords)-x)<.8,x)

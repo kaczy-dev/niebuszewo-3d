@@ -1,5 +1,20 @@
 # Testy lokalne
 
+## P0. Osiedle po przywróceniu boiska pod blokiem
+
+Pojedynczy przebieg `node tools/mobileRender.mjs` w Chrome z WebGL 2 i emulacją widoku 390 × 844. Skrypt mierzył odstępy między wywołaniami `requestAnimationFrame`. Pomiar na fizycznych telefonach pozostaje do wykonania.
+
+| Próba | Klatki | 95. percentyl | Maksimum | Klatki powyżej 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Spacer 7,93 m | 120 | 19 ms | 20 ms | 0 |
+| Cztery przeskoki po 180 m między dwoma punktami | 360 | 19 ms | 24 ms | 0 |
+
+Po każdym przeskoku skrypt rejestrował 90 klatek. Od pierwszego do ostatniego odczytu licznik budowania geometrii pozostał na poziomie 2, a licznik ponownego użycia wzrósł z 0 do 3. Próba obejmowała powroty do już odwiedzonych miejsc. Koszt wczytywania kolejnych nowych sektorów wymaga osobnego pomiaru.
+
+Przy obrocie kamery o 360° średnio na klatkę przypadały 202 wywołania rysowania i 305 528 trójkątów. Szczyt wyniósł 518 481 trójkątów.
+
+## Wcześniejszy pomiar WebGPU na komputerze
+
 Środowisko testowe to Windows, Edge w trybie headless, NVIDIA Turing i akceleracja sprzętowa. Pomiary WebGPU wykonano przed ostatnimi zmianami roślinności, wykończenia klatki, widoku zza pleców i piłki. Wyniki opisują tę próbę i nie stanowią gwarancji dla wersji produkcyjnej.
 
 | Scena początkowa | Czas | Średnia FPS | 95. percentyl czasu klatki | Najdłuższa klatka |

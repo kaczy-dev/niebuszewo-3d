@@ -1,8 +1,12 @@
 import './cityMap.css'
+import {toOSM} from './metropolis'
 
 type Row=[number,number[][],number,string]
 type Pixel={x:number,y:number}
 const clamp=(zoom:number)=>Math.max(.006,Math.min(12,zoom))
+const [pitchX,pitchZ]=toOSM(0,30)
+const [acrossX,acrossZ]=toOSM(1,30)
+const pitchAngle=Math.atan2(acrossZ-pitchZ,acrossX-pitchX)
 
 export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:number,z:number)=>void){
  const mini=document.createElement('canvas')
@@ -97,6 +101,23 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
     c.strokeStyle=pass===3?'#fff5dc':pass===0?'#bfb49b':size>=10?'#f7cf80':'#fffdf3'
     c.stroke()
    }
+  }
+  // The courtyard pitch is part of the playable scene, absent from OSM rows.
+  if(scale>=.2&&pitchX+22>=left&&pitchX-22<=right&&pitchZ+22>=top&&pitchZ-22<=bottom){
+   c.save()
+   c.translate(ox+pitchX*scale,oy+pitchZ*scale)
+   c.rotate(pitchAngle);c.scale(scale,scale)
+   c.fillStyle='#508958';c.fillRect(-12,-18,24,36)
+   c.strokeStyle='#fffbea';c.lineWidth=Math.max(.16,.85/scale)
+   c.strokeRect(-11,-17,22,34)
+   if(scale>=.45){
+    c.beginPath();c.moveTo(-11,0);c.lineTo(11,0)
+    c.moveTo(3.2,0);c.arc(0,0,3.2,0,Math.PI*2);c.stroke()
+    if(scale>=1){
+     c.strokeRect(-6,-17,12,5);c.strokeRect(-6,12,12,5)
+    }
+   }
+   c.restore()
   }
   const px=ox+x*scale,py=oy+z*scale
   if(full){
