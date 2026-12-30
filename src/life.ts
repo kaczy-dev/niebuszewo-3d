@@ -1,3 +1,4 @@
+import {onRoof} from './roofSpace'
 import {field} from './pitchFrame'
 import {connectMusic} from './sound'
 import {broadcast} from './television'
@@ -10,16 +11,18 @@ import {resolveDeed,type Relations,type Deed} from './social'
 export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[]){
  const box=document.createElement('dialog');box.id='quest';document.body.append(box)
  const song=new Audio('/parkiet.wav');song.loop=true;song.volume=0
- let mix:ReturnType<typeof connectMusic>,nextMix=0,windowLevel=0
+ let mix:ReturnType<typeof connectMusic>,nextMix=0,roofLevel=0,windowLevel=0
  function updateMusic(yaw=0){
   const now=performance.now()
   if(now<nextMix)return
   nextMix=now+45
   const dx=8.5-feet.x,dz=.36-feet.z
   const range=Math.hypot(dx,dz,21.23-feet.y-1.6)
-  const club=Math.min(.48,Math.max(0,(22-dist(-24,17))*.028))
+  const roof=onRoof(feet)
+  roofLevel=roof?.82/(1+.012*Math.hypot(feet.x-13,feet.z+3.8)**2):0
+  const club=roof?roofLevel:Math.min(.48,Math.max(0,(22-dist(-24,17))*.028))
   const wall=feet.z<.3
-  windowLevel=Math.max(0,Math.min(1,(54-range)/40))**2*(wall?.24:1)
+  windowLevel=roof?0:Math.max(0,Math.min(1,(54-range)/40))**2*(wall?.24:1)
   if(mix)mix(club,windowLevel,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(5,Math.hypot(dx,dz)),
    wall?580:Math.max(1500,12500-range*245))
   else song.volume=muted?0:Math.max(club,windowLevel*.5)
@@ -365,6 +368,6 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},
   get boost(){return progress.xp[0]!* .25},get goal():[string,number,number]{return hidden>=0&&target===7?[dist(spots[hidden]![0],spots[hidden]![1])<7?'Gorąco!':dist(spots[hidden]![0],spots[hidden]![1])<16?'Ciepło…':'Szukaj Darka',Math.round(spots[hidden]![0]/20)*20,Math.round(spots[hidden]![1]/20)*20]:goals[target]!},get bike(){return goals[4]!},
   get musicTime(){return song.currentTime},
-  get musicState(){return {windowLevel,paused:song.paused,spatial:!!mix,time:song.currentTime}},
+  get musicState(){return {roofLevel,windowLevel,paused:song.paused,spatial:!!mix,time:song.currentTime}},
   update:updateMusic}
 }

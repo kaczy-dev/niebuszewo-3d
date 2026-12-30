@@ -116,9 +116,23 @@ function buildingMaterials(){
   const roof=sheet(256,c=>{
     c.fillStyle='#e2e0d9';c.fillRect(0,0,256,256)
     for(let i=0;i<256;i+=32){
-      c.fillStyle='#423b344a';c.fillRect(i,0,2,256)
-      c.fillStyle='#fffffcb3';c.fillRect(i+2,0,1,256)
-      c.fillStyle='#3d302a23';c.fillRect(0,i,256,2)
+      // Stagger the end laps and fade the strips independently.
+      c.fillStyle=random()<.5?'#52463812':'#fffdf422';c.fillRect(i,0,32,256)
+      const joint=14+Math.floor(random()*211)
+      c.fillStyle='#43372d31';c.fillRect(i,joint,32,2)
+      c.fillStyle='#fff9eb59';c.fillRect(i,joint+2,32,1)
+      c.fillStyle='#423b3445';c.fillRect(i,0,2,256)
+      c.fillStyle='#fffffc84';c.fillRect(i+2,0,1,256)
+      for(let j=0;j<16;j++){
+        c.fillStyle='#51473b12'
+        c.fillRect(i+random()*3,random()*218,1+random()*4,5+random()*33)
+      }
+    }
+    for(let i=0;i<54;i++){
+      const x=24+random()*208,y=24+random()*208
+      const weather=c.createRadialGradient(x,y,0,x,y,8+random()*16)
+      weather.addColorStop(0,'#53452d21');weather.addColorStop(1,'#53452d00')
+      c.fillStyle=weather;c.fillRect(x-24,y-24,48,48)
     }
   })
   return materials=[facade,roof]
@@ -191,10 +205,14 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
     const rise=Math.min(width*.29,height*.29,4.2),eave=height-rise
     const base=Math.min(.59,eave*.14),top=eave-Math.min(.17,eave*.05)
     const levels=Math.max(1,Math.round((top-base)/3))
-    const tile=new THREE.Color(pitched?[0x934f37,0x985e47,0x894637][key%3]:0x64615c)
+    const tile=new THREE.Color(pitched?[0x934f37,0x985e47,0x894637][key%3]:[0x64615c,0x626461,0x6a6862,0x585956][key%4])
+    let longest=0,axisX=1,axisZ=0
     for(let i=0;i<corners.length;i++){
       const a=corners[i],b=corners[(i+1)%corners.length],span=a.distanceTo(b)
       if(span<.001)continue
+      if(span>longest){
+        longest=span;axisX=(b.x-a.x)/span;axisZ=(b.y-a.y)/span
+      }
       const blank=span<1.95||eave<2.8
       wall.strip(a,b,-.32,base,.012,.2,.022,.033,plinth,.27,.87)
       // Match the 3.2 m panel rhythm of no. 43 on nearby slab blocks.
@@ -250,17 +268,25 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
         wall.point(b,eave,.03,.09,tint);wall.index.push(n,n+1,n+2)
       }
     }
+    // Anchor the roof to its longest wall, preserving continuity across
+    // triangles and both slopes even when a sector is rebuilt.
+    const repeat=pitched?4:6.4+.22*(key%6)
+    const roofVertex=(p:THREE.Vector2,h:number)=>{
+      const x=p.x-first.x,z=p.y-first.y
+      const u=(x*axisX+z*axisZ)/repeat,v=(z*axisX-x*axisZ)/repeat
+      roof.point(p,h,u+(key%11)/11,v+(key%17)/17,tile,h<height?.84:1)
+    }
     if(ridge<0){
       const triangles=THREE.ShapeUtils.triangulateShape(corners,[])
       const n=roof.count()
-      for(const a of corners)roof.point(a,height,a.x/5,a.y/5,tile)
+      for(const a of corners)roofVertex(a,height)
       for(const [a,b,c] of triangles)roof.index.push(n+a,n+c,n+b)
     }else{
       for(const i of [ridge,ridge+2]){
         const a=corners[i],b=corners[(i+1)%4],c=corners[(i+2)%4],d=corners[(i+3)%4]
         const n=roof.count()
         for(const [p,h] of [[a.clone().lerp(b,.5),height],[b,eave],[c,eave],[c.clone().lerp(d,.5),height]] as const)
-          roof.point(p,h,p.x/4,p.y/4,tile)
+          roofVertex(p,h)
         roof.index.push(n,n+2,n+1,n,n+3,n+2)
       }
     }

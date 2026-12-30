@@ -36,7 +36,7 @@ for(const mobile of [true,false]){
   await p.evaluate(([n,x,z,yaw])=>{qa.warp(x,n*2.88,z,yaw);qa.look(-.14)},[n,x,z,yaw])
   await p.waitForTimeout(500)
   await p.waitForFunction(()=>qa.state().ground)
-  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-n*2.88)<.15)
+  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-(n===12?34.855:n*2.88))<.15)
  }
  const use=async()=>{await hit('KeyE');await p.waitForTimeout(380)}
  const travel=async n=>{
@@ -44,7 +44,7 @@ for(const mobile of [true,false]){
   await click(p.locator('#lift [data-level="'+n+'"]'))
   await p.waitForFunction(()=>!document.querySelector('#lift').open)
   await p.waitForFunction(()=>qa.state().ground)
-  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-n*2.88)<.15)
+  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-(n===12?34.855:n*2.88))<.15)
  }
  await at(0,2.2,-2.03)
  await use();await shot('lift')
@@ -98,6 +98,21 @@ for(const mobile of [true,false]){
  await at(4,0,-1.86);await use()
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.osiedle96).letter),2)
  await at(4,2.2,-2.03);await travel(1);await travel(0)
+ await travel(12)
+ await p.waitForFunction(()=>qa.music().roofLevel>0&&!qa.music().paused)
+ await p.keyboard.down('w')
+ await p.waitForFunction(()=>qa.state().x>5)
+ await p.keyboard.up('w')
+ await p.waitForTimeout(600)
+ await use()
+ assert.equal(await p.evaluate(()=>qa.state().gesture),2)
+ await shot('partyRoof')
+ await use()
+ assert.equal(await p.evaluate(()=>qa.state().gesture),0)
+ await at(11,0,-1.7);await use()
+ await p.waitForFunction(()=>qa.state().y>34.8&&qa.state().ground)
+ await travel(0)
+ await p.waitForFunction(()=>qa.music().roofLevel===0)
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log(mobile?'lift touch OK':'lift desktop OK')
  }catch(e){await shot('liftIssue');console.log(await p.locator('body').innerText());throw e}

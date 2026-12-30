@@ -466,7 +466,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x,(H+base)/2,depth/2,5.16,H-base,depth,0x857c6e,render)
     box(x,base+.08,depth/2,5.32,.16,depth+.19,0x72685b,stone)
     box(x,H+.13,depth/2,5.41,.28,depth+.32,0xc0b29d,render)
-    box(x,H+.31,depth/2,5.52,.085,depth+.4,dark)
+    box(x,H+.26,depth/2,5.52,.07,depth+.4,dark)
     for(const a of [-1,1]){
       box(x+a*2.52,1.305,1.12,.15,2.61,2.14,0x9b9080,render)
       box(x+a*2.52,.18,1.12,.16,.36,2.16,dark,stone)
@@ -490,9 +490,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(x,y+.024,depth+.19,4.9,.05,.11,dark)
     }
     // Lift motor rooms and terrestrial TV aerials.
-    box(x,H+1.16,-4,4.24,2.1,4.8,peach,render)
-    box(x,H+2.27,-4,4.52,.17,5.08,dark)
-    for(let n=0;n<6;n++)box(x,H+1.16+n*.101,-1.56,1.72,.055,.12,dark)
+    box(x,H+1.37,-4,4.24,2.15,4.8,peach,render,true)
+    box(x,H+2.53,-4,4.52,.17,5.08,dark)
+    for(let n=0;n<6;n++)box(x+1.31,H+1.16+n*.101,-1.56,1.12,.055,.12,dark)
     box(x+1.3,H+3.82,-3,.061,3.2,.061,dark)
     box(x+1.3,H+5.25,-3,2.55,.041,.045,chrome)
     for(let n=-4;n<=4;n++)box(x+1.3+n*.29,H+5.25,-3,.032,.04,.84+n*.075,chrome)
@@ -533,8 +533,71 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   }
   box(0,H/2,-10.9,6.8,H,4.2,0x635e58,render,true)
   box(0,H+.12,-6.5,64.45,.24,13.45,0x787970,render,true)
-  box(0,H+.26,-6.5,64.55,.07,13.55,dark)
-  for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render)
+  box(0,H+.26,-6.5,64.55,.07,13.55,dark,metal,true)
+  for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render,true)
+  const roofY=H+.295
+  // Continuous guard around both projecting stair bays. Use a single collider
+  // per rail run so a jump cannot pass between posts or over a low handrail.
+  function rail(x:number,z:number,dx:number,dz:number){
+    const w=Math.abs(dx)+.08,d=Math.abs(dz)+.08
+    solid(x+dx/2,roofY+1.45,z+dz/2,w,2.9,d)
+    for(const level of [.19,.66,1.15])
+      box(x+dx/2,roofY+level,z+dz/2,w,level===.19?.32:.061,d,level===1.15?0x9d7060:0x626664)
+    const count=Math.ceil(Math.hypot(dx,dz)/2.1)
+    for(let i=0;i<count;i++)box(x+dx*i/count,roofY+.565,z+dz*i/count,.084,1.13,.084,0x626664)
+  }
+  rail(32.1,.1,0,-13.2);rail(32.1,-13.1,-64.2,0);rail(-32.1,-13.1,0,13.2)
+  let start=-32.1
+  for(const x of bays){
+    solid(x,roofY-.075,1.49,5.5,.15,2.47)
+    rail(start,.1,x-2.68-start,0)
+    rail(x-2.68,.1,0,2.52);rail(x-2.68,2.62,5.36,0);rail(x+2.68,2.62,0,-2.52)
+    start=x+2.68
+  }
+  rail(start,.1,32.1-start,0)
+  box(0,roofY+1.045,-1.566,1.31,2.09,.08,dark)
+  box(0,roofY+1.016,-1.51,1.19,2.032,.04,0x426357)
+  box(.44,roofY+.96,-1.444,.21,.045,.112,chrome)
+  plaque(0,roofY+1.59,-1.482,.96,.315,['WYJŚCIE'],'#146445','#fffada')
+  batch()
+  const roofDetails=new THREE.Group()
+  roofDetails.userData.warmup=true
+  scene.add(roofDetails)
+  parent=roofDetails
+  box(8.5,roofY+.011,-3.8,7.08,.022,4.48,0x302a31)
+  const tiles=[0xa97150,0x92573e,0xc0865d,0xb67e55]
+  for(let i=0;i<10;i++)for(let j=0;j<6;j++)
+    box(5.35+i*.7,roofY+.025,-6+(j+.5)*4.4/6,.692,.008,.725,tiles[(i*i+3*j+i*j)%4])
+  for(const side of [-1,1]){
+    const end=-3.8+side*2.22
+    box(8.5,roofY+.03,end,7.04,.022,.038,0xffb95d,glow)
+
+    const x=8.5+side*3.78
+    for(const z of [-6.32,-1.28])box(x,roofY+2.01,z,.086,4.02,.086,dark,metal,true)
+    for(let j=0;j<12;j++){
+      const z=-6.32+(j+.5)*.42
+      const y=roofY+3.21+.116*(z+3.8)**2
+      const incline=.232*(z+3.8)
+      box(x,y,z,.025,.025,.42*Math.hypot(1,incline)+.01,0x332a22,metal,false,-Math.atan(incline))
+      box(x,y-.07,z,.043,.14,.043,dark)
+      box(x,y-.19,z,.119,.135,.119,[0xffd692,0xffb55b,0xffedc1][j%3],glow)
+    }
+  }
+  solid(13.275,roofY+.68,-3.8,1.75,1.36,4)
+  box(13,roofY+.48,-3.8,.74,.96,2.52,0x262932)
+  box(13,roofY+1,-3.8,.84,.08,2.6,chrome)
+  for(const s of [-1,1]){
+    const z=-3.8+s*1.61
+    box(13,roofY+.72,z,.78,1.44,.68,0x1b1d22)
+    for(const h of [.38,1.04]){
+      box(12.59,roofY+h,z,.05,.52,.52,0x454451)
+      box(12.55,roofY+h,z,.04,.39,.39,0x12141a)
+    }
+    box(13,roofY+1.09,-3.8+s*.59,.54,.11,.68,dark)
+    for(let i=0;i<8;i++)box(12.61,roofY+.32+i*.06,-3.8+s*.55,.05,.03,1-i*.09,i<5?0x45ffb3:0xff8855,glow)
+  }
+  batch()
+  parent=scene
   function pierzynaWindow(x:number,y:number,frame:number){
     const sill=y-.779
     // Exposed jambs and dark recess instead of the usual reflective pane.
@@ -761,6 +824,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   function updateFacade(eye:THREE.Vector3){
     // world.ts switches stairwell lighting at the same time as the street lamps.
     reflectionStrength.value=stairFront.emissive.r<.5 ? 1 : (stairFront.emissiveIntensity>1 ? .16 : .53)
+    roofDetails.visible=eye.y>roofY-1
     const sheltered=Math.abs(eye.x)<31&&eye.y>=0&&eye.y<H-.2
     const inFlat=eye.x< -3.4&&eye.x> -16&&eye.y>8.8*floorHeight&&eye.y<10.2*floorHeight
     const inCore=(Math.abs(eye.x)<3.5||inFlat)&&eye.z<.5&&eye.z> -9.8

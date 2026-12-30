@@ -48,7 +48,7 @@ export function lift(pause:()=>void,resume:()=>void,arrive:(level:number)=>void)
  const display=new T.Mesh(new T.PlaneGeometry(.5,.17),new T.MeshBasicMaterial({map}))
  display.position.copy(plate.position);display.position.z+=.028;studio.add(display)
  let from=0,to=-1,time=0,duration=0,last=''
- const number=(n:number)=>n?String(n):'P'
+ const number=(n:number)=>n===12?'Dach':n?String(n):'P'
  function show(n:number){
   const text=(to<0?'':to>from?'▲  ':'▼  ')+number(n)
   if(text===last)return
@@ -70,9 +70,9 @@ export function lift(pause:()=>void,resume:()=>void,arrive:(level:number)=>void)
   panel.classList.add('travelling')
   show(from);sound('lift',true)
  }
- for(const n of [9,10,11,6,7,8,3,4,5,0,1,2]){
+ for(const n of [12,9,10,11,6,7,8,3,4,5,0,1,2]){
   const b=document.createElement('button');b.textContent=number(n)
-  b.setAttribute('aria-label',n?'Piętro '+n:'Parter')
+  b.setAttribute('aria-label',n===12?'Dach · impreza':n?'Piętro '+n:'Parter')
   b.dataset.level=String(n);b.onclick=()=>select(n);keys.append(b)
  }
  leave.onclick=()=>exit()

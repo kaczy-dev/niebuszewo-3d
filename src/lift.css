@@ -11,3 +11,5 @@
 #lift.travelling>:not(output){display:none}
 #lift.travelling::backdrop{background:none}
 @media(max-height:520px){#lift{width:min(510px,95vw);padding:11px}#lift .floors{grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:6px}#lift .floors button{width:44px;height:44px}#lift output,#lift .leave{margin:6px 0;padding:6px}}
+
+#lift .floors button[data-level="12"]{grid-column:1/-1;width:100%;height:38px;border-radius:8px;color:#ffcc74}

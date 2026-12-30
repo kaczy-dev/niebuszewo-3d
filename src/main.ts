@@ -1,4 +1,6 @@
 import * as pitchFrame from './pitchFrame'
+import {onRoof as aboveBlock,roofHeight} from './roofSpace'
+import {roofParty} from './roofParty'
 import {pierzyna} from './pierzyna'
 import {rotation,toWorld,toLocal} from './pitchFrame'
 import {metropolis,toOSM} from './metropolis'
@@ -73,6 +75,7 @@ async function init(){
  const {lawn,wind,updateDetail}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
+ const updateRoof=roofParty(scene)
  const updateWindow=pierzyna(scene)
  const renderCrowd=crowdRenderer(scene)
  const updateClub=pub(scene,solid)
@@ -119,7 +122,8 @@ async function init(){
  const updateFlat=flat37(scene,solid)
  const tv=scene.getObjectByName('telewizor37')!
  const insideFlat=()=>feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0&&feet.y>9*floorHeight-.5&&feet.y<10*floorHeight
- const inside=()=>insideFlat()||Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
+ const onRoof=()=>aboveBlock(feet)
+ const inside=()=>insideFlat()||!onRoof()&&Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
   motor.reset(a);ground=false;twist=0
@@ -271,11 +275,29 @@ async function init(){
  const bike=scene.getObjectByName('rower')
  let parkedYaw=0
  warp(0,0,6)
+ function enterRoof(){
+  warp(0,roofHeight,.38,-1.09)
+  notify('Impreza na dachu · wróć do zielonych drzwi, żeby zjechać')
+ }
  const elevator=lift(()=>{menu(true);el('#menu').hidden=true;pauseAudio(false)},run,n=>{
+  if(n===12)return enterRoof()
   warp(2.22,n*floorHeight,-2.03,Math.PI/2)
   notify(n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
  })
  function buildingAction(use=false){
+  if(onRoof()){
+   if(Math.hypot(feet.x,feet.z+1.55)<2.95){
+    if(use)elevator.open(12)
+    return 'Winda'
+   }
+   if(Math.hypot(feet.x-8.5,feet.z+3.8)>6)return ''
+   if(use){
+    gesture=gesture===2?0:2
+    gestureUntil=clock+120
+    if(gesture&&!rig.mode){rig.select(1);pitch=-.17}
+   }
+   return gesture===2?'Przestań':'Tańcz'
+  }
   if(entry||!inside())return ''
   const {x,y,z}=feet
   const near=(a:number,b:number,r:number)=>Math.hypot(x-a,z-b)<r
@@ -303,6 +325,10 @@ async function init(){
   if(Math.abs(y-9*floorHeight)<.3&&near(-3.23,-1.85,1.56)){
    if(use){sound('door',true);warp(-4.55,9*floorHeight,-1.85,Math.PI/2)}
    return 'Wejdź · 37'
+  }
+  if(Math.abs(y-11*floorHeight)<.3&&near(0,-1.7,1.15)){
+   if(use)enterRoof()
+   return 'Na dach'
   }
   const floor=liftFloor(x,y,z)
   if(floor>=0){if(use)elevator.open(floor);return 'Winda'}
@@ -652,6 +678,7 @@ async function init(){
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
+  updateRoof(city.musicTime,eye)
   updateWindow(city.musicTime,eye)
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
@@ -660,7 +687,7 @@ async function init(){
   const eyePos=camera.position
   // Only cull the street through opaque interior walls, never through the lobby door.
   const enclosed=insideFlat()&&eyePos.y>25.9&&eyePos.y<28.65&&eyePos.x< -3.4&&eyePos.x> -15.7&&eyePos.z<-.4&&eyePos.z> -9.45
-  const stairs=Math.abs(eyePos.x)<3.3&&eyePos.z<-.45&&eyePos.z> -8.3&&
+  const stairs=!onRoof()&&Math.abs(eyePos.x)<3.3&&eyePos.z<-.45&&eyePos.z> -8.3&&
    (eyePos.y>2.88||camera.matrixWorld.elements[10]>.85)
   town.occlude(enclosed||stairs)
   updateFacade(camera.position)
@@ -678,7 +705,7 @@ async function init(){
    const next=tour.find((_,i)=>!(visited&(1<<i)))
    msg('#roomBadge',(sport.playing?(red(lobby.slot)?'Czerwoni':'Niebiescy'):next?'Razem · '+next[0]:'Trasa ✓')+' · '+lobby.players.size+'/5')
   }
-  msg('#place',party.active?'SYLWESTER · 96/97':stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'ANKA':inClub?'PUB POD SUMEM':insideFlat()?'MIESZKANIE 37':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||(entrance()||undefined)?.[0]||streetLabel||streetName(feet.x,feet.z)|| (Math.hypot(feet.x-187.7,feet.z+332.3)<18?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
+  msg('#place',onRoof()?'DACH 43 · IMPREZA':party.active?'SYLWESTER · 96/97':stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'ANKA':inClub?'PUB POD SUMEM':insideFlat()?'MIESZKANIE 37':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||(entrance()||undefined)?.[0]||streetLabel||streetName(feet.x,feet.z)|| (Math.hypot(feet.x-187.7,feet.z+332.3)<18?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
   const doorGoal=entrance(),vehicle=fleet.near(feet)
   const act=party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||yard.neighbours96.action||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':''))
   if(touch){

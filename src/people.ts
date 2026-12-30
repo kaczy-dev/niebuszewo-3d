@@ -1,3 +1,4 @@
+import {onRoof,deckHeight} from './roofSpace'
 import {gaitAdvance} from './motion'
 import {jacketMesh,fabric} from './tailoring'
 import clips from './moves.json'
@@ -717,8 +718,8 @@ export function crowdRenderer(scene:THREE.Scene){
  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadows.frustumCulled=false;shadows.count=0
  scene.add(shadows)
  const temp=new THREE.Matrix4(),color=new THREE.Color(),foot=new THREE.Vector3()
- function contact(x:number,z:number,radius:number){
-  shadows.setMatrixAt(shadows.count++,temp.makeScale(radius,1,radius*.91).setPosition(x,.038,z))
+ function contact(x:number,z:number,radius:number,y=0){
+  shadows.setMatrixAt(shadows.count++,temp.makeScale(radius,1,radius*.91).setPosition(x,y+.038,z))
  }
  function segment(joint:THREE.Group,y:number,z:number,w:number,h:number,d:number,tint:number){
   temp.makeScale(w,h,d).setPosition(0,y,z).premultiply(joint.matrixWorld)
@@ -767,11 +768,12 @@ export function crowdRenderer(scene:THREE.Scene){
     }
    }
    animateActor(a,dt,hero,firstPerson,false)
-   if(shadows.count<=381&&distance<38**2&&pos.y>=-.025&&pos.y<.09&&!root.userData.pose&&!root.userData.window){
-    contact(pos.x,pos.z,1.08)
+   if(shadows.count<=381&&distance<38**2&&((pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
+    const surface=pos.y>1?deckHeight(pos.x,pos.z):0
+    contact(pos.x,pos.z,1.08,surface)
     if(distance<12**2)for(const knee of a.knees){
      knee.localToWorld(foot.set(0,-.485,.045))
-     if(foot.y<.15)contact(foot.x,foot.z,.35)
+     if(foot.y<surface+.15)contact(foot.x,foot.z,.35,surface)
     }
    }
    if(!far)continue
