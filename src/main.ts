@@ -36,7 +36,7 @@ import {person,crowdRenderer} from './people'
 import {newYear,partyGoal} from './newYear'
 import {groundShade} from './ground'
 import {environment} from './world'
-import {sound,mute,unlock,ambience,pauseAudio} from './sound'
+import {backgroundAudio,setBackgroundAudio,sound,mute,unlock,ambience,pauseAudio} from './sound'
 import {pitchRadar} from './radar'
 const hudNodes=new Map<string,HTMLElement>()
 function el(s:string){
@@ -453,6 +453,13 @@ async function init(){
   else if(!sport.playing)gestureMenu()
  }
  const socialAllowed=()=>!party.active&&!climate.active&&!sport.playing&&!fleet.moving&&!city.riding&&!city.sitting
+ const audioPref=el('#backgroundAudio') as HTMLInputElement
+ try{audioPref.checked=localStorage.getItem('background96')==='on'}catch{}
+ setBackgroundAudio(audioPref.checked)
+ audioPref.onchange=()=>{
+  setBackgroundAudio(audioPref.checked)
+  try{localStorage.setItem('background96',audioPref.checked?'on':'off')}catch{}
+ }
  const budget=frameBudget()
  let bufferWidth=0,bufferHeight=0,bufferScale=0
  function resize(){
@@ -552,7 +559,7 @@ async function init(){
  function tick(){
   lastYaw=yaw;lastGait=gait
   clock+=dt;notice-=dt;chirp-=dt
-  if(chirp<0){if(feet.z>0)sound('bird',false,Math.sin(clock));chirp=4+Math.random()*9}
+  if(chirp<0){if(backgroundAudio&&feet.z>0)sound('bird',false,Math.sin(clock));chirp=4+Math.random()*9}
   if(charge>=0)charge=Math.min(1,charge+dt*1.25)
   const angle=door.rotation.y=T.MathUtils.damp(door.rotation.y,open?-Math.PI/2:0,12,dt)
   panel.setTranslation({x:-.9+.9*Math.cos(angle),y:1.2,z:.026-.9*Math.sin(angle)})
@@ -683,8 +690,9 @@ async function init(){
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
-  updateRoof(city.musicTime,eye)
-  updateWindow(city.musicTime,eye)
+  const beatTime=city.musicTime??clock
+  updateRoof(beatTime,eye)
+  updateWindow(beatTime,eye)
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
@@ -772,7 +780,7 @@ async function init(){
   draw(delta)
   if(traceFrames){
    const end=performance.now()
-   if(end-start>40||diff>50)console.log('frame-ms', ...[diff,simulated-start,renderStart-simulated,end-renderStart].map(Math.round))
+   if(end-start>16||diff>50)console.log('frame-ms', ...[diff,simulated-start,renderStart-simulated,end-renderStart].map(Math.round))
   }
  }
  el('#online').addEventListener('close',()=>{seasonUI();el('#quit').hidden=!sport.playing||lobby.guest})
@@ -796,6 +804,29 @@ async function init(){
   finally{
    for(const o of culled)o.frustumCulled=true
    for(const o of hidden)o.visible=false
+  }
+ }
+ // compileAsync links shaders but does not exercise every instance buffer.
+ // Draw a small overview from the pitch before showing the menu. Keep the
+ // same camera and target so the driver can reuse the render pipelines.
+ if(low&&backend==='WebGL 2'){
+  const viewport=renderer.getViewport(new T.Vector4())
+  const fov=camera.fov,aspect=camera.aspect
+  const position=camera.position.clone(),orientation=camera.quaternion.clone()
+  try{
+   camera.position.set(-11,5,31)
+   camera.lookAt(-31,4,27)
+   camera.aspect=2;camera.fov=98;camera.updateProjectionMatrix()
+   updateDetail(camera.position,true,camera.fov)
+   env(0,camera,feet,false,0,climate.rain,climate.period,true)
+   renderCrowd(camera,avatar,true,0,rig.close,sport.sync(1))
+   renderer.setViewport(0,0,96,48)
+   renderer.render(scene,camera)
+  }finally{
+   renderer.setViewport(viewport)
+   camera.position.copy(position);camera.quaternion.copy(orientation)
+   camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+   updateDetail(camera.position,true,fov)
   }
  }
  // Warm the actual player view too. The menu camera faces a different

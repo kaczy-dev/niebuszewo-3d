@@ -3,7 +3,13 @@
 let context:AudioContext, master:GainNode, noise:AudioBuffer, room:ConvolverNode
 let muted=false, paused=false, indoors=false, paved=false, foot=1
 let ballPan=0, ballGain=1, elapsed=0, nextUpdate=0
+export let backgroundAudio=false
 const beds:GainNode[]=[]
+export function setBackgroundAudio(value:boolean){
+  backgroundAudio=value
+  if(!value)for(const gain of beds)gain.gain.setTargetAtTime(0,context.currentTime,.025)
+  if(value&&context&&!beds.length)startBeds(context)
+}
 const random=(a:number,b:number)=>a+(b-a)*Math.random()
 const clamp=(p:number)=>Math.max(-1,Math.min(1,p))
 
@@ -64,6 +70,12 @@ export function unlock(){
     damp.Q.value=-3
     room.connect(damp).connect(master)
 
+    if(backgroundAudio)startBeds(c)
+  }
+  if(context.state!=='running')void context.resume().catch(()=>{})
+}
+
+function startBeds(c:AudioContext){
     for(const [pan,frequency,rate] of [[-.36,220,.71],[.38,310,.82],[-.83,2900,1.03],[.84,3650,.91]]){
       const src=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain(),p=c.createStereoPanner()
       src.buffer=noise;src.loop=true;src.playbackRate.value=rate
@@ -73,8 +85,6 @@ export function unlock(){
       src.start(0,random(0,4))
       beds.push(gain)
     }
-  }
-  if(context.state!=='running')void context.resume().catch(()=>{})
 }
 
 // Pavement and tarmac footprints in estate.ts, with grass and pitch dirt elsewhere.
@@ -97,6 +107,7 @@ export function ambience(dt:number,x:number,y:number,z:number,yaw:number,inside:
   if(elapsed<nextUpdate)return
   nextUpdate=elapsed+.095
   paved=hardGround(x,z)
+  if(!backgroundAudio)return
   const gust=.72+.19*Math.sin(.63*elapsed)+.09*Math.sin(1.7*elapsed)
   const shelter=inside?.046+.13*Math.exp(-y*.16):1
   const treeSide=Math.cos(yaw)*(x<0?-1:1)

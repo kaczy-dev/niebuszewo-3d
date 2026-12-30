@@ -32,16 +32,34 @@ function joint(parent:THREE.Group,x:number,y:number,z=0) {
   return part
 }
 
-// Bend the upper lash around the eyeball once, before merging the head.
-function upperLid(side:number){
+// Taper both corners into the socket. Bake the upper lid shadow into the
+// sclera so blinking and gaze changes still use the same head material.
+function eyeWhite(side:number){
+  const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
+  const dye=new Float32Array(p.count)
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i),v=p.getY(i)
+    const arch=1-u*u
+    p.setXYZ(i,
+      side*.046+.0205*u,
+      .037+.001*side*u+v*(.005+.003*arch),
+      .119-.004*side*u+.008*p.getZ(i))
+    dye[i]=.97-.31*THREE.MathUtils.smoothstep(v,.12,.96)-.17*u*u
+  }
+  mesh.userData.dye=dye
+  mesh.computeVertexNormals()
+  return mesh
+}
+
+function eyeLid(side:number,upper:boolean){
   const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
   for(let i=0;i<p.count;i++){
     const u=p.getY(i)
     const arch=1-u*u
     p.setXYZ(i,
       side*.046+.021*u,
-      .037+.0075*arch+side*.001*u-.0017*p.getX(i),
-      .118+.005*arch-.003*side*u+.0035*p.getZ(i))
+      .037+(upper?.0075:-.008)*arch+side*.001*u-(upper?.0017:.0025)*p.getX(i),
+      .118+.0058*arch-.004*side*u+.0035*p.getZ(i))
   }
   mesh.computeVertexNormals()
   return mesh
@@ -379,7 +397,10 @@ export function person(shirt:number,identity?:number){
     const relief=.006*cheek*Math.exp(-((x-.066)**2)/.0008)
       -.005*Math.exp(-((x-.045)**2/.00055+(y-.036)**2/.00018))
       +.003*Math.exp(-(x*x/.0004+(y-.034)**2/.001))
-    vertices.setZ(i,vertices.getZ(i)*d/r+Math.max(0,.01-y)*.34+front*relief)
+    // Form the chin in the jaw surface so its skin tone and normals blend.
+    const chin=.009*front**6*Math.exp(-((y+.065)**2)/.00065)
+    const hairline=1-.075*THREE.MathUtils.smoothstep(y,.117,.161)
+    vertices.setZ(i,vertices.getZ(i)*d/r*hairline+Math.max(0,.01-y)*.34+front*relief+chin)
   }
   skull.userData.skin=true
   skull.userData.beard=longHair||sport?0:older?.11:variant%3===1?.18:.04
@@ -388,14 +409,12 @@ export function person(shirt:number,identity?:number){
   const shadowTone=new THREE.Color(skin).multiplyScalar(older?.64:.78).getHex()
   const browTone=new THREE.Color(hair).multiplyScalar(.78).getHex()
   for(const s of [-1,1]){
-    face.oval(shadowTone,s*.046,.028,.118,.021,.002,.003,0,-s*.055)
+    face.custom(eyeLid(s,false),shadowTone)
     face.oval(browTone,s*.066,.055,.111,.014,.0035,.005,0,-s*.22)
     if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
   }
   const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
   const upperLip=lip.clone().multiplyScalar(.69).getHex()
-  const chin=new THREE.Color(skin).multiplyScalar(1-.8*skull.userData.beard).getHex()
-  face.oval(chin,0,-.054,.097,.06,.04,.038)
   const mouthWidth=.03+.002*Math.sin(variant*3.4)
   face.oval(lip.getHex(),0,-.041,.136,mouthWidth,.005,.004)
   for(const s of [-1,1])face.oval(upperLip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
@@ -407,10 +426,14 @@ export function person(shirt:number,identity?:number){
   ],9)
   const bridge=nose.getAttribute('position')
   const noseTone=new Float32Array(bridge.count)
-  const ridge=[.61,.78,1.02,1.035,.97,.94]
+  const ridge=[.56,.79,1.09,1.035,.97,.94]
+  const noseWidth=1+.1*Math.sin(variant*2.7)
+  const projection=.003*Math.cos(variant*4.1)
   for(let i=0;i<bridge.count;i++){
+    const y=bridge.getY(i),tip=1-THREE.MathUtils.smoothstep(y,-.005,.037)
+    bridge.setX(i,bridge.getX(i)*noseWidth)
     noseTone[i]=ridge[i%6]-.17*THREE.MathUtils.smoothstep(Math.abs(bridge.getX(i)),0,.014)
-    bridge.setZ(i,.136-.39*bridge.getY(i)+1.15*bridge.getZ(i))
+    bridge.setZ(i,.136-.39*y+1.15*bridge.getZ(i)+tip*projection)
   }
   nose.userData.dye=noseTone
   smoothLathe(nose,6)
@@ -418,18 +441,18 @@ export function person(shirt:number,identity?:number){
 
   for(const s of [-1,1]){
     face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
-    face.oval(skin,s*.012,-.011,.14,.011,.008,.01)
+    face.oval(skin,s*.012*noseWidth,-.011,.14+projection,.011,.008,.01)
     face.oval(upperLip,s*.122,.01,.008,.011,.024,.008)
-    face.oval(0x56372e,s*.009,-.016,.148,.004,.0024,.003)
+    face.oval(0x56372e,s*.01*noseWidth,-.016,.148+projection,.004,.0021,.003,0,s*.18)
     if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{
-      face.oval(0xece3d6,s*.046,.037,.119,.02,.008,.008)
+      face.custom(eyeWhite(s),0xebe1d6)
       face.iris(()=>{
-      face.oval(iris,s*.045,.037,.126,.007,.007,.004)
-      face.oval(0x181618,s*.045,.037,.129,.004,.005,.002)
-      face.oval(white,s*.044,.041,.131,.0016,.0016,.0016)
+        face.oval(iris,s*.045,.037,.126,.0075,.0075,.004)
+        face.oval(0x181618,s*.045,.037,.129,.004,.004,.002)
+        face.oval(white,s*.045-.002,.04,.131,.00145,.00145,.00145)
       })
-      face.custom(upperLid(s),0x684b3e)
+      face.custom(eyeLid(s,true),upperLip)
     })
     if(longHair&&!headphones)face.oval(0xd4ac61,s*.122,-.024,.008,.007,.009,.009)
     if(glasses){

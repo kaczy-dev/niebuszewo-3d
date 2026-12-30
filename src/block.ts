@@ -270,8 +270,26 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         lining.addColorStop(0,'#e2d4b8');lining.addColorStop(.52,'#b1a286')
         lining.addColorStop(1,'#655747')
         c.fillStyle=lining;c.fillRect(0,0,256,192)
-        c.fillStyle='#847457';c.fillRect(95,50,53,68)
-        c.fillStyle='#50483d';c.fillRect(101,56,41,56)
+        // A light landscape print and a darker wall unit behind the lace.
+        if(variant===1){
+          c.fillStyle='#71573d';c.fillRect(98,58,87,56)
+          c.fillStyle='#e7daba';c.fillRect(101,61,81,50)
+          c.fillStyle='#9aa8a6';c.fillRect(105,65,73,42)
+          c.fillStyle='#566453';c.beginPath();c.moveTo(105,83)
+          c.quadraticCurveTo(121,98,143,84);c.lineTo(178,79)
+          c.lineTo(178,107);c.lineTo(105,107);c.fill()
+        }else{
+          c.fillStyle='#705238';c.fillRect(33,50,97,142)
+          c.fillStyle='#453931';c.fillRect(39,56,85,77)
+          for(const y of [81,107,133]){
+            for(let i=0;i<8;i++){
+              const h=12+((i*17+y)%11)
+              c.fillStyle=['#7b5541','#816a50','#584a40','#665f4e'][(i+y)%4]
+              c.fillRect(41+i*7,y-h,6,h)
+            }
+            c.fillStyle='#957151';c.fillRect(39,y,85,3)
+          }
+        }
         const x=variant===1?73:153
         c.fillStyle='#332923';c.fillRect(x-16,162,32,30)
         for(let n=0;n<14;n++){
@@ -670,9 +688,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const glazing=stair?(s>0?stairFront:frosted):windows[style%4]
     box(x,y,z+s*.106,w-.04,h-.04,.022,pane,glazing)
     const side=!stair&&(style&4)?-1:1
-    const transom=!stair&&(style&8) ? .16 : .22
-    box(x+side*w*.14,y,z+s*.133,.066,h,.063,frame)
-    box(x+side*w*.319,y+h*transom,z+s*.133,w*.36,.048,.045,frame)
+    // Replacement sashes vary by flat. Keep the meeting rail flush with
+    // both the mullion and the jamb using the original two frame instances.
+    const split=stair ? .14 : [.095,.14,.14,.18][(style>>10)&3]
+    const transom=stair ? .22 : [.16,.22,.26,.2][(style>>12)&3]
+    const mullion=!stair&&(style&16) ? .079 : .066
+    box(x+side*w*split,y,z+s*.133,mullion,h,.063,frame)
+    box(x+side*w*(.5+split)*.5,y+h*transom,z+s*.133,w*(.5-split),.048,.045,frame)
     box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
     if(y<9&&!stair){
       box(x,y-h/2-.115,z+s*.305,w+.28,.045,.02,0x645f57)
@@ -745,7 +767,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         const balcony=(i%5===2||i===8||i===9)&&f>0
         // Slightly uneven weathering without breaking the vertical colour bands.
         const plaster=new THREE.Color(balcony?0xcbbd91:elevationColor(x,f))
-        plaster.multiplyScalar(.94+.006*(flatStyle(x,y,z)%16))
+        const finishSeed=flatStyle(x,y,z)
+        const damp=f<2 ? .04*(2-f) : 0
+        plaster.multiplyScalar(.94+.006*(finishSeed%16)-damp)
+        // Patches of old, more porous render pick up dust near the base.
+        if((finishSeed&112)===32){
+          plaster.r*=.976
+          plaster.g*=.946
+          plaster.b*=.905
+        }
         box(x,y+1.44,z,3.17,2.85,.115,plaster,panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49,false,s===1&&i===10&&f===7)
         if(balcony){

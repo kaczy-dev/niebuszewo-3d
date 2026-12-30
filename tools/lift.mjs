@@ -112,7 +112,7 @@ for(const mobile of [true,false]){
  await at(11,0,-1.7);await use()
  await p.waitForFunction(()=>qa.state().y>34.8&&qa.state().ground)
  await travel(0)
- await p.waitForFunction(()=>qa.music().roofLevel===0)
+ await p.waitForFunction(()=>qa.music().roofLevel===0&&qa.music().paused)
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log(mobile?'lift touch OK':'lift desktop OK')
  }catch(e){await shot('liftIssue');console.log(await p.locator('body').innerText());throw e}

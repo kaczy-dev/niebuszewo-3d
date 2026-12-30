@@ -1,4 +1,4 @@
-import {readStick} from './stick'
+import {readStick,stickOrigin} from './stick'
 import {streets} from './west'
 import type {Routes} from './routes'
 import type {Vector3} from 'three'
@@ -28,20 +28,28 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  grip.onchange=sprint.onchange=saveLayout
  const stick=pad.querySelector('#stick') as HTMLElement
  const nub=stick.firstChild as HTMLElement
- let rect:DOMRect
+ const origin={x:0,z:0}
+ let owner=-1,centerX=0,centerY=0,radius=0,travel=0
  const move=(e:PointerEvent)=>{
-  readStick(input,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,rect.width*.36)
-  nub.style.transform='translate('+input.x*34+'px,'+input.z*34+'px)'
+  if(e.pointerId!==owner)return
+  readStick(input,e.clientX-centerX-origin.x,e.clientY-centerY-origin.z,radius)
+  nub.style.transform='translate('+input.x*travel+'px,'+input.z*travel+'px)'
  }
- let owner=-1
- stick.onpointerdown=e=>{if(owner>=0)return;owner=e.pointerId;rect=stick.getBoundingClientRect();stick.setPointerCapture(owner);move(e)}
- stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e)}
+ stick.onpointerdown=e=>{
+  if(owner>=0)return
+  const rect=stick.getBoundingClientRect()
+  centerX=rect.left+rect.width/2;centerY=rect.top+rect.height/2
+  radius=rect.width*.36;travel=(stick.clientWidth-nub.offsetWidth)/2
+  stickOrigin(origin,e.clientX-centerX,e.clientY-centerY,radius)
+  owner=e.pointerId;stick.setPointerCapture(owner);move(e)
+ }
+ stick.onpointermove=move
  const releaseStick=(e:PointerEvent)=>{
   if(e.pointerId!==owner)return
   owner=-1;input.x=input.z=0;nub.style.transform=''
  }
  stick.onpointercancel=stick.onpointerup=stick.onlostpointercapture=releaseStick
- window.addEventListener('resize',()=>{if(owner>=0)rect=stick.getBoundingClientRect()})
+ const cancelButtons:Array<()=>void>=[]
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
  for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['KeyY','Sąsiad'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
   const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'||code==='KeyY'
@@ -57,13 +65,16 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
    if(pressed!==e.pointerId)return
    look((e.clientX-lastX)*.76,0);lastX=e.clientX
   }
-  const release=(e:PointerEvent)=>{
-   if(pressed!==e.pointerId)return
+  const release=(e?:PointerEvent)=>{
+   if(pressed===-1||e&&pressed!==e.pointerId)return
+   const id=pressed
    pressed=-1
+   if(!e&&b.hasPointerCapture(id))b.releasePointerCapture(id)
    if(code==='L'){
-    window.dispatchEvent(e.type==='pointerup'?new MouseEvent('mouseup',{button:0}):new Event('cancel-shot'))
+    window.dispatchEvent(e?.type==='pointerup'?new MouseEvent('mouseup',{button:0}):new Event('cancel-shot'))
    }else if(code!=='R')key(code,false)
   }
+  cancelButtons.push(release)
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
   b.onclick=e=>{
    if(e.detail!==0)return
@@ -74,7 +85,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
    }else{key(code,true);key(code,false)}
   }
  }
- const fingers=new Map<number,{x:number,z:number}>()
+ const fingers=new Map<number,{x:number,z:number,dragging:boolean}>()
  const canvas=document.querySelector('canvas')!
  function span(){
   const [a,b]=fingers.values()
@@ -82,24 +93,41 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  }
  canvas.onpointerdown=e=>{
   if(e.pointerType==='mouse'||fingers.size>=2)return
-  fingers.set(e.pointerId,{x:e.clientX,z:e.clientY});canvas.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,{x:e.clientX,z:e.clientY,dragging:false});canvas.setPointerCapture(e.pointerId)
  }
  canvas.onpointermove=e=>{
   const last=fingers.get(e.pointerId)
   if(!last)return
   const old=fingers.size===2?span():0
-  if(!old)look(e.clientX-last.x,e.clientY-last.z)
+  if(!old){
+   const dx=e.clientX-last.x,dy=e.clientY-last.z
+   // Accumulate small movements until a drag starts. Preserve subpixel
+   // adjustments once aiming, even on high refresh rate displays.
+   if(!last.dragging&&dx*dx+dy*dy<4)return
+   last.dragging=true
+   look(dx,dy)
+  }
   last.x=e.clientX;last.z=e.clientY
   if(old)zoom(Math.log(span()/old))
  }
- canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId)}
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(fingers.delete(e.pointerId))for(const finger of fingers.values())finger.dragging=false
+ }
  function resetTouches(){
+  for(const cancel of cancelButtons)cancel()
   input.x=input.z=0;nub.style.transform=''
   if(owner>=0&&stick.hasPointerCapture(owner))stick.releasePointerCapture(owner)
   owner=-1
   for(const id of fingers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
   fingers.clear()
  }
+ let width=innerWidth,height=innerHeight
+ window.addEventListener('resize',()=>{
+  if(width===innerWidth&&height===innerHeight)return
+  width=innerWidth;height=innerHeight
+  resetTouches()
+ })
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouches()})
  layout()
  if(touch)document.body.classList.add('mobile')
  return input

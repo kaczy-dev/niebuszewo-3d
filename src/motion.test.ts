@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest'
 import {Vector3} from 'three'
-import {readStick} from './stick'
+import {readStick,stickOrigin} from './stick'
 import {motion,gaitAdvance,stepDirection} from './motion'
 
 const dt=1/60
@@ -68,6 +68,21 @@ it('slides along diagonal walls without rebuilding blocked momentum',()=>{
  m.resolve({x:1,z:0},dt,0)
  m.update(dt,v.setScalar(0),0,true,true,1,false,false)
  expect(v.length()).toBe(0)
+})
+
+it('anchors off-centre thumb landings and preserves immediate edge presses',()=>{
+ const origin={x:0,z:0},input={x:0,z:0}
+ for(const r of [34,42,49]){
+  stickOrigin(origin,6,-5,r)
+  readStick(input,6-origin.x,-5-origin.z,r)
+  expect(input).toEqual({x:0,z:0})
+  readStick(input,6-origin.x,-5-r-origin.z,r)
+  expect(input.x).toBe(0)
+  expect(input.z).toBeCloseTo(-1)
+  stickOrigin(origin,r,0,r)
+  readStick(input,r-origin.x,0-origin.z,r)
+  expect(input.x).toBeCloseTo(1)
+ }
 })
 
 it('keeps straight sprints steady but allows diagonal runs and small adjustments',()=>{

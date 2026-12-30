@@ -24,6 +24,9 @@ for(const mobile of [true,false]){
  await p.evaluate(()=>document.querySelector('#hud').hidden=true)
  for(const [name,x,z,yaw,pitch] of [
   ['facade',2,9,.7,.36],['trees',-21,32,1.63,.32],['streetview',-18,14,-.47,.37],
+  ['front43',0,29,0,.47],['rear43',0,-43,Math.PI,.47],
+  ['north43',-49,-6.5,-Math.PI/2,.61],['south43',49,-6.5,Math.PI/2,.61],
+  ['portrait43',6,4.59,0,.01],
   ['notices',-4.9,3.8,0,-.08],['garden',4.6,4.97,2.54,-.48],
   ['pavement',4.1,3,-1.57,-.41],['rug',23.5,35,-1.31,-.1],
   ['estate',-8,6,-.74,.06],['courts',-17,7,-2.62,-.06],['hill',40,20,-1.13,-.02],['panorama',-15,11,-2.02,.08]

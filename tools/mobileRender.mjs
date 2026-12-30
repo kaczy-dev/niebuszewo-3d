@@ -38,18 +38,20 @@ try{
  await p.locator('#go').tap()
  await p.waitForFunction(()=>qa.state().frames.length>=12)
  console.log('startup',await p.evaluate(()=>({ready:Math.round(performance.getEntriesByName('game-ready')[0]?.startTime||0),first:qa.state().frames.slice(0,12).map(Math.round),song:qa.music()})))
- for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09]]){
-  const firstPeak=await p.evaluate(async ([x,z,yaw,pitch])=>{
+ for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09],['returnCourts',-17,7,-2.62,-.06],['returnTrees',-21,32,1.63,.32]]){
+  const {firstPeak,peakFrame}=await p.evaluate(async ([x,z,yaw,pitch])=>{
    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
    await next()
    let last=performance.now(),peak=0
+   let peakFrame=0
    qa.warp(x,0,z,yaw);qa.look(pitch)
    for(let i=0;i<20;i++){
     await next()
     const now=performance.now()
-    peak=Math.max(peak,now-last);last=now
+    if(now-last>peak){peak=now-last;peakFrame=i}
+    last=now
    }
-   return Math.round(peak)
+   return {firstPeak:Math.round(peak),peakFrame}
   },[x,z,yaw,pitch])
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)
@@ -64,7 +66,7 @@ try{
    }
    return {ms:Math.round((performance.now()-start)/18),calls:Math.round(calls/18),triangles:Math.round(triangles/18)}
   },pitch)
-  console.log(name,{firstPeak,...result})
+  console.log(name,{firstPeak,peakFrame,...result})
   if(['trees','neighbour','players'].includes(name)){
    await p.evaluate(()=>document.querySelector('#hud').hidden=true)
    await shot('profile-'+name)
@@ -158,6 +160,14 @@ try{
  await p.evaluate(()=>{qa.warp(8,20.1,4.6,0);qa.look(-.055)})
  await p.waitForTimeout(500)
  await shot('pierzyna')
+ const quiet=await p.evaluate(()=>qa.music())
+ assert.ok(quiet.paused&&quiet.windowLevel===0,'Window music must be off by default')
+ await p.keyboard.press('Escape')
+ await p.locator('#help').tap()
+ await p.locator('#backgroundAudio').check()
+ await p.locator('#back').tap()
+ await p.locator('#go').tap()
+ await p.waitForFunction(()=>qa.music().time>0&&qa.music().windowLevel>.9)
  const stereo=await p.evaluate(()=>qa.music())
  assert.ok(stereo.spatial&&!stereo.paused&&stereo.time>0&&stereo.windowLevel>.9)
  await p.keyboard.press('m')

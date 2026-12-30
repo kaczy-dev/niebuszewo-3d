@@ -64,3 +64,11 @@ Dwa przebiegi `tools/mobileRender.mjs` w Chrome z WebGL 2, lokalny podgląd 390 
 | Zmiana sektorów, p95 / maksimum | 19 / 23 | 19 / 23 |
 
 Przy pierwszym widoku drzew nadal wypadają klatki. Powtórzyć na fizycznym telefonie z pomiarem czasu GPU. Test dotyku sprawdza ponadto zachowanie bufora przy powtórzeniu zdarzenia zmiany rozmiaru okna i jazdę z parkingu przy (-51, 11.4).
+
+## Pierwszy widok drzew, portrety i cisza na ulicy
+
+W Chrome WebGL 2 przy 390 × 844 po przygotowaniu widoku z boiska pierwszy widok drzew osiągnął w kolejnych próbach 32, 33 i 38 ms, a ponowne spojrzenie w ostatniej próbie 23 ms. To obserwacja z lokalnych przebiegów. Pozostaje sprawdzić pierwszą aktualizację cieni na telefonie. Wariant przygotowujący wszystkie korony jednocześnie osiągnął 55 ms i został odrzucony.
+
+Skrypt `tools/estate.mjs` zapisuje cztery strony bloku i portret Pana Romka. Tył i część północnej ściany zasłaniają drzewa. Kadr z boiska pokazuje wejście przez siatkę bramki.
+
+Skrypt `tools/touch.mjs` sprawdza obrót telefonu z przytrzymanym drążkiem. Test mobilny grafiki sprawdza ciszę przy oknie przed włączeniem tła, a potem zmianę głośności i klawisz M. Test windy wymaga zatrzymania muzyki po opuszczeniu dachu przy ustawieniach domyślnych.

@@ -1,3 +1,11 @@
+// A slightly off-centre thumb landing should not make a stationary player
+// walk. Fade out this offset outside the thumb pad for a direct edge press.
+export function stickOrigin(origin:{x:number,z:number},dx:number,dz:number,radius:number){
+ const distance=Math.hypot(dx,dz)/radius
+ const follow=Math.max(0,Math.min(1,(.54-distance)/.27))
+ origin.x=dx*follow;origin.z=dz*follow
+}
+
 // Damp small cross-axis errors during a straight run, leaving diagonals
 // and low-speed precision movement untouched. Preserve radial speed.
 export function readStick(input:{x:number,z:number},dx:number,dz:number,radius:number){

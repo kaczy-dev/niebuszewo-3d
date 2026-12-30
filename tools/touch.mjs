@@ -49,6 +49,17 @@ for(const mobile of [true]){
  assert.ok(walk.speed>0&&walk.speed<3&&run.speed>5&&run.facing<-1,JSON.stringify([walk.speed,run.speed,run.facing]))
  await send('touchEnd');await p.waitForTimeout(500)
  assert.ok((await state()).speed<.1)
+ // Landing slightly off centre should not move the player. A screen
+ // rotation must release the stick even before the finger lifts.
+ await send('touchStart',[{...center,x:center.x+7}])
+ await p.waitForTimeout(200)
+ assert.ok((await state()).speed<.1)
+ await send('touchMove',[{...center,x:center.x+45}])
+ await p.waitForFunction(()=>qa.state().speed>2)
+ await screen(844,390)
+ await p.waitForFunction(()=>qa.state().speed<.1)
+ await send('touchEnd')
+ await screen(390,844)
  await hit('Space')
  await p.waitForFunction(()=>qa.state().y>.28,null,{timeout:3500})
  await p.waitForFunction(()=>qa.state().ground)
