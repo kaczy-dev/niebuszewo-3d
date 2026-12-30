@@ -6,8 +6,8 @@ Stan początkowy dla [planu grafiki](PLAN-GRAFIKI.md). Każdy wiersz to osobna k
 
 | Kod | Materiał i autor | Data wykonania | Publikacja i licencja |
 | --- | --- | --- | --- |
-| A | [Łucznicza 37–43](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), Szczecinolog | kwiecień 2022 | Data publikacji i licencja do sprawdzenia na stronie pliku |
-| B | [Okolica w zbiorach ZBC](https://zbc.ksiaznica.szczecin.pl/publication/55229), autor do ustalenia | Rok 2011 według opisu projektu, sprawdzić datę wykonania | Data publikacji i licencja do ustalenia |
+| A | [Łucznicza 37–43](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), Szczecinolog | 3 kwietnia 2022, godz. 13.34 | Publikacja 13 kwietnia 2022, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| B | [Okolica w zbiorach ZBC](https://zbc.ksiaznica.szczecin.pl/publication/55229), Marek Czasnojć | Zdjęcie lotnicze, rok 2011 według tytułu katalogowego | Data publikacji i licencja do ustalenia |
 | C | © OpenStreetMap contributors, [blok](https://www.openstreetmap.org/way/56447482), [Tarczowa](https://www.openstreetmap.org/way/56447335), [Sosnowa](https://www.openstreetmap.org/way/23459361) | Dane wektorowe, data wyciągu do zapisania | [ODbL](https://www.openstreetmap.org/copyright), wersję każdego obiektu zapisać przed pomiarem |
 
 W każdej karcie brakuje potwierdzonego zdjęcia z lat 1993–1999. Dla A i B pozostają do ustalenia miejsce i kierunek fotografowania, wysokość aparatu i kąt widzenia. Materiały służą do porównań. Przy zapisaniu pary kadrów dopisać do karty parametry obu kamer, daty, źródło drugiego zdjęcia oraz błąd położenia wybranego punktu kontrolnego.

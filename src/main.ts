@@ -454,9 +454,14 @@ async function init(){
  }
  const socialAllowed=()=>!party.active&&!climate.active&&!sport.playing&&!fleet.moving&&!city.riding&&!city.sitting
  const budget=frameBudget()
+ let bufferWidth=0,bufferHeight=0,bufferScale=0
  function resize(){
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.05,Math.sqrt(740000/(innerWidth*innerHeight))):budget.scale*Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
+  const scale=clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.05,Math.sqrt(740000/(innerWidth*innerHeight))):budget.scale*Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight)))
+  if(innerWidth===bufferWidth&&innerHeight===bufferHeight&&scale===bufferScale)return
+  bufferWidth=innerWidth;bufferHeight=innerHeight;bufferScale=scale
+  camera.aspect=bufferWidth/bufferHeight;camera.updateProjectionMatrix()
+  canvas.style.width=bufferWidth+'px';canvas.style.height=bufferHeight+'px'
+  renderer.setDrawingBufferSize(bufferWidth,bufferHeight,scale)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
@@ -735,6 +740,7 @@ async function init(){
  }
  const traceFrames=params.has('qa')&&params.has('profile')
  let renderStart=0
+ let missedFrames=0
  function frame(now:number){
   requestAnimationFrame(frame)
   const diff=now-prev;prev=now
@@ -750,11 +756,12 @@ async function init(){
   }
   if(!playing)return
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
-  if(diff>500){count=sec=0}
-  else{sec+=diff;count++}
+  if(diff>500){count=sec=missedFrames=0}
+  else{sec+=diff;count++;if(low&&diff>42)missedFrames++}
   if(sec>=1000){
    fps=Math.round(count*1000/sec);count=sec=0
-   if(budget.sample(fps))resize()
+   if(budget.sample(fps,missedFrames))resize()
+   missedFrames=0
   }
   const delta=Math.min(.12,diff*.001)
   // Bound catch-up work after a stall without changing the fixed physics step.

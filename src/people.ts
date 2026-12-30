@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
+  cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
@@ -287,6 +288,7 @@ export function person(shirt:number,identity?:number){
   const plaid=older&&!jacket&&!denim&&shirt!==0x345869
   const white=0xf5f2e6,ink=0x202534
   const shorts=sport||jacket?ink:denim?0x222531:[0x344c6b,0x554539,0x283544][variant%3]
+  const sneaker=sport?0x191c21:denim?0x76452c:0x263344
   const trim=sport?white:ink
   if(!sport&&identity===undefined){
     const width=older?1.13:longHair?.93:1
@@ -519,7 +521,6 @@ export function person(shirt:number,identity?:number){
       calf.oval(sock,0,-.156,-.023,.064,.125,.063)
       for(const y of [-.069,-.101])calf.taper(shirt,0,y,-.008,.066,.066,.017,1.11)
     }
-    const sneaker=sport?0x191c21:denim?0x76452c:0x263344
     calf.oval(sneaker,0,-.439,.042,.071,.061,.14,.12)
     calf.oval(sneaker,0,-.423,-.012,.07,.069,.083)
     calf.oval(sport?ink:0xd9d3be,0,-.46,.136,.065,.03,.063)
@@ -557,7 +558,7 @@ export function person(shirt:number,identity?:number){
   root.userData.kick=0
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
-  actors.push({casters,casting:true,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
+  actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
     blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
   return root
 }
@@ -704,7 +705,20 @@ export function crowdRenderer(scene:THREE.Scene){
  const shell=new THREE.LatheGeometry([
   new THREE.Vector2(0,-.5),new THREE.Vector2(.41,-.38),new THREE.Vector2(.5,.32),new THREE.Vector2(0,.5)
  ],7)
- const batch=new THREE.InstancedMesh(shell,new THREE.MeshLambertMaterial(),128*16)
+ // Bake the same falloff as the full figure into the shared silhouette.
+ // Use position coordinates so the wrapped seam gets identical colours.
+ const points=shell.getAttribute('position'),tones=new Float32Array(points.count*3)
+ for(let i=0;i<points.count;i++){
+  const shade=.91+.23*points.getY(i)-.23*Math.abs(points.getX(i))
+  tones.set([shade,shade,shade],3*i)
+ }
+ shell.setAttribute('color',new THREE.BufferAttribute(tones,3))
+ const maxParts=17
+ const batch=new THREE.InstancedMesh(shell,new THREE.MeshLambertMaterial({vertexColors:true}),128*maxParts)
+ // Prepare the colour attribute before the first distant pedestrian appears.
+ batch.setColorAt(0,new THREE.Color())
+ batch.instanceColor!.setUsage(THREE.DynamicDrawUsage)
+ batch.userData.warmup=true
  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
  batch.frustumCulled=false;batch.count=0;batch.castShadow=batch.receiveShadow=true
  scene.add(batch)
@@ -716,6 +730,7 @@ export function crowdRenderer(scene:THREE.Scene){
  const shadows=new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
   new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false}),384)
  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadows.frustumCulled=false;shadows.count=0
+ shadows.userData.warmup=true
  scene.add(shadows)
  const temp=new THREE.Matrix4(),color=new THREE.Color(),foot=new THREE.Vector3()
  function contact(x:number,z:number,radius:number,y=0){
@@ -755,7 +770,7 @@ export function crowdRenderer(scene:THREE.Scene){
     for(const mesh of a.casters)mesh.castShadow=casting
     a.casting=casting
    }
-   const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+16<=batch.instanceMatrix.count
+   const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+maxParts<=batch.instanceMatrix.count
    // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
    // raised interiors, riders and airborne players.
    const pos=root.position
@@ -787,6 +802,8 @@ export function crowdRenderer(scene:THREE.Scene){
    segment(upper,.23,0,.51,.64,.34,shirt)
    segment(head,0,0,.258,.39,.255,skin)
    segment(head,.113,-.028,.29,.232,.28,hair)
+   if(a.cap)segment(head,.115,.124,.28,.036,.219,hair)
+   else if(a.longHair)segment(head,-.028,-.106,.296,.36,.176,hair)
    for(let i=0;i<2;i++){
     a.legs[i].updateWorldMatrix(false,false)
     a.knees[i].updateWorldMatrix(false,false)
@@ -794,7 +811,7 @@ export function crowdRenderer(scene:THREE.Scene){
     a.elbows[i].updateWorldMatrix(false,false)
     segment(a.legs[i],-.2,0,.22,.52,.245,shorts)
     segment(a.knees[i],-.205,0,.156,.54,.161,sport?0xf0f0eb:shorts)
-    segment(a.knees[i],-.45,.05,.16,.135,.32,0x263344)
+    segment(a.knees[i],-.45,.05,.16,.135,.32,a.sneaker)
     segment(a.arms[i],-.123,0,.145,.388,.169,shirt)
     segment(a.elbows[i],-.161,0,.105,.421,.11,sport?skin:shirt)
     segment(a.elbows[i],-.31,0,.089,.136,.096,skin)

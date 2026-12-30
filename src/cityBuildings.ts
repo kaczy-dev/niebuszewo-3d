@@ -54,7 +54,11 @@ function buildingMaterials(){
       const fall=c.createLinearGradient(0,185,0,256)
       fall.addColorStop(0,'#34221383');fall.addColorStop(.19,'#523c272b');fall.addColorStop(1,'#49352800')
       c.fillStyle=fall;c.fillRect(44,185,170,71)
-      c.fillStyle='#574f48';c.fillRect(47,45,162,143)
+      // Recessed reveals, with a brighter return on the exposed side.
+      c.fillStyle='#574f48';c.fillRect(44,42,168,146)
+      c.fillStyle='#a8a398';c.beginPath()
+      c.moveTo(212,42);c.lineTo(205,51);c.lineTo(205,184);c.lineTo(212,187);c.fill()
+      c.fillStyle='#302c2996';c.fillRect(47,45,158,9)
       // Mirror the opening sash on selected panels, keeping the balcony axis.
       c.save()
       if((row*3+col)%5<2){c.translate(256,0);c.scale(-1,1)}
@@ -76,14 +80,24 @@ function buildingMaterials(){
             c.fillRect(x+j,56,Math.min(3,w-j),end-56)
           }
         }
-        c.fillStyle='#141e2455';c.fillRect(x,56,w,10);c.fillRect(x,56,4,125)
+        const reveal=c.createLinearGradient(0,56,0,85)
+        reveal.addColorStop(0,'#10171eba');reveal.addColorStop(1,'#141e2400')
+        c.fillStyle=reveal;c.fillRect(x,56,w,29)
+        c.fillStyle='#141e2455';c.fillRect(x,56,4,125)
+        c.fillStyle='#faf9ee77';c.fillRect(x-3,55,1,125)
         if(col===3&&row!==1){
           c.fillStyle='#d2c9b9';c.fillRect(x,56,w,45+row*12)
           c.fillStyle='#34271977'
           for(let y=60;y<101+row*12;y+=5)c.fillRect(x,y,w,1.3)
         }
         c.strokeStyle='#282c2e9c';c.lineWidth=1.5;c.strokeRect(x,56,w,125)
-        if(w===44){
+        if(w===44&&balcony){
+          // A glazed door behind the railing instead of a second sill.
+          c.fillStyle=frame;c.fillRect(x-5,144,w+10,31)
+          c.fillStyle='#353f3f';c.fillRect(x,151,w,24)
+          c.fillStyle='#392d27';c.fillRect(x+w+1,129,3,13)
+          c.fillStyle='#d7c6a9';c.fillRect(x+w-6,130,10,3)
+        }else if(w===44){
           const crossbar=row%2?97:90
           c.fillStyle='#24201d88';c.fillRect(x,crossbar+3,w,3)
           c.fillStyle=frame;c.fillRect(x,crossbar,w,4)
@@ -94,12 +108,27 @@ function buildingMaterials(){
       c.fillStyle='#605c52';c.fillRect(43,187,172,6)
       c.fillStyle='#f8f2e1';c.fillRect(43,184,172,5)
       if(balcony){
+        const recess=c.createLinearGradient(0,112,0,176)
+        recess.addColorStop(0,'#211d1900');recess.addColorStop(1,'#211d196e')
+        c.fillStyle=recess;c.fillRect(14,112,228,64)
         c.fillStyle='#373e3b';c.fillRect(14,150,228,5)
+        c.fillStyle='#b8b4a2';c.fillRect(14,150,228,1)
         for(let i=15;i<246;i+=32)c.fillRect(i,153,3,88)
         c.fillStyle=['#a4a773','#a9afa4','#9b9e72','#979e91'][row];c.fillRect(14,174,228,69)
-        for(let i=15;i<240;i+=6){c.fillStyle='#2928273a';c.fillRect(i,174,1.7,69)}
+        for(let i=15;i<240;i+=6){
+          c.fillStyle='#2928273a';c.fillRect(i,174,1.7,69)
+          c.fillStyle='#fff7dd3c';c.fillRect(i+2,174,1,69)
+        }
+        const patina=c.createLinearGradient(0,174,0,240)
+        patina.addColorStop(0,'#322b2455');patina.addColorStop(.21,'#fff6dc12')
+        patina.addColorStop(.8,'#312a2108');patina.addColorStop(1,'#412c1e49')
+        c.fillStyle=patina;c.fillRect(14,174,228,66)
         c.fillStyle='#575b51';c.fillRect(14,172,228,3)
         for(const post of [18,127,235])c.fillRect(post,151,3,89)
+        for(const post of [18,127,235]){
+          c.fillStyle='#35292084';c.fillRect(post+1,182,2,2);c.fillRect(post+1,230,2,2)
+          c.fillStyle='#88432168';c.fillRect(post+2,232,1.6,8)
+        }
         c.fillStyle='#cecabd';c.fillRect(9,240,238,11)
         c.fillStyle='#514c46';c.fillRect(9,251,238,5)
         if(row!==1){

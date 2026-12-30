@@ -32,7 +32,7 @@ for(const mobile of [true,false]){
  await hit('KeyG');assert.equal((await state()).mode,0)
  await hit('KeyV');await warp(0,-1.7)
  assert.ok((await state()).arm<1.8)
- await warp(-42,4);await hit('KeyE');await hit('KeyV');assert.equal((await state()).mode,2)
+ await warp(-51,11.4);await hit('KeyE');await hit('KeyV');assert.equal((await state()).mode,2)
  await p.keyboard.down('ArrowLeft')
  try{await p.waitForFunction(()=>Math.abs(qa.state().orbit)>.05)}
  finally{await p.keyboard.up('ArrowLeft')}

@@ -88,7 +88,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
   }
   fog.color.set(rain?0x9caeb9:0xb9cbd8)
   sun.intensity=rain?.82:[2.62,1.75,1.28,2.1][season]!
-  fog.density=rain?(season===2?.035:.021):[.0051,.008,.013,.0062][season]!
+  fog.density=rain?(season===2?.035:.021):[.0048,.0068,.012,.0056][season]!
   sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][season]!)
   if(period){
    const night=period===2

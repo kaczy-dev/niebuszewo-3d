@@ -50,3 +50,17 @@ Do ręcznej oceny pozostają historyczna zgodność widoków, komfort prowadzeni
 Po kompilacji uruchom `node tools/camera.mjs` i `node tools/online.mjs`. Oba skrypty przyjmują opcjonalny adres wdrożenia. Pierwszy testuje zoom myszą i gestem, pięć trybów, skrót G, kolizję przy drzwiach i niezależną kamerę w aucie. Drugi uruchamia dwie pełne instancje gry i cztery dodatkowe połączenia PeerJS, w tym próbę zajęcia szóstego miejsca. Sprawdza trasę, mecz, strzał, ponowne dołączenie i odejście gospodarza. Testy na jednej maszynie nie mierzą stabilności pomiędzy różnymi sieciami.
 
 Skrypt `node tools/touch.mjs` testuje drążek, kierunek obrotu, sprint, hamowanie, skok, kucanie, drzwi i pierwszy bieg schodów. Sprawdza też dostępność środków przycisków na boisku w rozmiarach 320 × 660, 390 × 844, 568 × 320 i 844 × 390. To emulacja w Edge.
+
+## Elewacje, drzewa i sylwetki NPC
+
+Dwa przebiegi `tools/mobileRender.mjs` w Chrome z WebGL 2, lokalny podgląd 390 × 844. Czasy w ms. Podwórko przed przygotowaniem materiału odległych NPC osiągnęło raz 132 ms. Przyczyna tego pojedynczego skoku pozostaje niepewna.
+
+| Pomiar | Próba 1 | Próba 2 |
+| --- | ---: | ---: |
+| Gotowość gry | 7380 | 7377 |
+| Pierwszy widok podwórka, maksimum | 24 | 23 |
+| Pierwszy widok drzew, maksimum | 38 | 44 |
+| Spacer, p95 / maksimum | 19 / 20 | 19 / 22 |
+| Zmiana sektorów, p95 / maksimum | 19 / 23 | 19 / 23 |
+
+Przy pierwszym widoku drzew nadal wypadają klatki. Powtórzyć na fizycznym telefonie z pomiarem czasu GPU. Test dotyku sprawdza ponadto zachowanie bufora przy powtórzeniu zdarzenia zmiany rozmiaru okna i jazdę z parkingu przy (-51, 11.4).

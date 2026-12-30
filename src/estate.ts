@@ -195,6 +195,13 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       c.quadraticCurveTo(256+60*Math.cos(a+.3),256+60*Math.sin(a+.3),256+136*Math.cos(a),256+136*Math.sin(a))
       c.strokeStyle='#55442d';c.lineWidth=4;c.stroke()
     }
+    // Compose the LCG once for skipped leaves. Keep the same seed for later
+    // trees, shrubs and parked vehicles without 126875 discarded samples.
+    let jumpA=1,jumpB=0
+    for(let i=0;i<125*7;i++){
+      jumpA=Math.imul(jumpA,1664525)
+      jumpB=Math.imul(jumpB,1664525)+1013904223
+    }
     for(const {x,y,u,v,depth,arc,side,i,rim} of clusters){
       c.strokeStyle='#54472c';c.lineWidth=1.6;c.beginPath();c.moveTo(u,v)
       c.quadraticCurveTo((u+x)/2,(y+v)/2+7,x,y);c.stroke()
@@ -210,8 +217,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         c.quadraticCurveTo(px-2*width*Math.sin(angle),py+2*width*Math.cos(angle),px+dx,py+dy)
         c.quadraticCurveTo(px+2*width*Math.sin(angle),py-2*width*Math.cos(angle),px-dx,py-dy);c.fill()
       }
-      // Preserve the following layout without computing 125 unused leaves.
-      for(let j=0;j<125*7;j++)rand()
+      seed=(Math.imul(seed,jumpA)+jumpB)>>>0
     }
     grit(c,s,19)
   })
@@ -330,6 +336,17 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     part(twig,bark,(u+x)*.5,(v+y)*.5,(t+z)*.5,diameter,Math.hypot(dx,dy,dz)+diameter*.4,diameter,
       color,Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy))
   }
+  // Bake canopy occlusion into the instance tint. Cooler lower branches
+  // and warm young tips keep their depth with mobile shadow maps disabled.
+  const sprayColor=new THREE.Color()
+  function leafTint(tint:Tint,dy:number,lobe:number){
+    const light=.93+.48*dy+.058*lobe
+    sprayColor.set(tint)
+    sprayColor.r*=light+.11*dy
+    sprayColor.g*=light
+    sprayColor.b*=light-.19*dy
+    return sprayColor
+  }
   function crown(x:number,y:number,z:number,w:number,h:number,tint:Tint){
     const a=rand()*tau
     const near=Math.hypot(x,z-25)<65&&w>1
@@ -343,8 +360,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     if((near||streetTree)&&w>2&&h>2){
       for(let j=0;j<(near?5:3);j++){
         const angle=a+2.4*j,lobe=Math.sin(angle*3),spread=(.28+.055*lobe)*w
-        part(spray,foliage,x+spread*Math.sin(angle),y+h*((j-3)*.06+.041*lobe),z+spread*Math.cos(angle),
-          w*.41,leafHeight*(.41+.094*Math.sin(angle)),w*.52,tint,angle+.42,(-.68+.21*lobe)*tilt,.61*lobe*tilt)
+        const dy=(j-3)*.06+.041*lobe
+        part(spray,foliage,x+spread*Math.sin(angle),y+h*dy,z+spread*Math.cos(angle),
+          w*.41,leafHeight*(.41+.094*Math.sin(angle)),w*.52,leafTint(tint,dy,lobe),angle+.42,(-.68+.21*lobe)*tilt,.61*lobe*tilt)
       }
     }
     const count=near?(w<2?20:18):streetTree?11:5
@@ -355,7 +373,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const roll=Math.cos(phi*3)
       const shortShrub=w<2&&h<=w
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.75,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll),w*.46,tint,
+        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll),w*.46,leafTint(tint,dy,lobe),
         phi+.34*roll,(-dy*1.85+.14*lobe)*tilt,.81*roll*tilt)
     }
   }

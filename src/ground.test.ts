@@ -57,3 +57,13 @@ it('aligns the ambient shade across transformed street and pavement sections',()
  expect(tile.geometry.attributes.uv1.getX(0)).toBeCloseTo(.5+10/360)
  expect(tile.geometry.attributes.uv1.getY(0)).toBeCloseTo(.5+19/360)
 })
+
+it('reacts to repeated long frames even when average FPS is high',()=>{
+ const b=frameBudget()
+ expect(b.sample(54,5)).toBe(false)
+ expect(b.sample(56,0)).toBe(false)
+ expect(b.sample(48,4)).toBe(false)
+ expect(b.sample(46,4)).toBe(true)
+ for(let i=0;i<8;i++)expect(b.sample(55,2)).toBe(false)
+ expect(b.scale).toBe(.88)
+})

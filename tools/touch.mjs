@@ -15,7 +15,23 @@ for(const mobile of [true]){
  await p.goto((process.argv[2]||'http://127.0.0.1:4193')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
  const state=()=>p.evaluate(()=>window.qa.state())
- const screen=async (width,height)=>{await p.setViewportSize({width,height});await p.waitForTimeout(420)}
+ const screen=async (width,height)=>{
+  await p.setViewportSize({width,height})
+  await p.waitForFunction(()=>{const canvas=document.querySelector('body > canvas')
+   return canvas.clientWidth===innerWidth&&canvas.clientHeight===innerHeight
+  })
+  const writes=await p.evaluate(async()=>{
+   const canvas=document.querySelector('body > canvas')
+   const observer=new MutationObserver(()=>{})
+   observer.observe(canvas,{attributes:true,attributeFilter:['width','height']})
+   window.dispatchEvent(new Event('resize'))
+   const count=observer.takeRecords().length
+   observer.disconnect()
+   return count
+  })
+  assert.equal(writes,0,'A repeated resize must preserve the drawing buffer')
+  await p.waitForTimeout(420)
+ }
  await screen(390,844);await shot('phoneMenu')
  await p.locator('#go').tap();await hit('KeyG')
  await p.waitForTimeout(480);await shot('phoneTop')
@@ -99,13 +115,14 @@ for(const mobile of [true]){
  await p.waitForFunction(()=>window.qa!==undefined)
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.controls96)),{leftHand:true,autoSprint:false})
  await p.locator('#go').tap()
- await warp(-42,4)
+ await warp(-51,11.4)
  await hit('KeyE')
  await p.waitForFunction(()=>qa.state().vehicle===0&&document.querySelector('#keySpace').textContent==='Hamuj')
+ const startCar=await state()
  const gas={...right,x:right.x+12,y:right.y-45}
  await send('touchStart',[right])
  await send('touchMove',[gas])
- await p.waitForFunction(()=>qa.state().z<2&&qa.state().yaw<-.01)
+ await p.waitForFunction(({x,z,yaw})=>{const car=qa.state();return Math.hypot(car.x-x,car.z-z)>2&&car.yaw<yaw-.01},startCar)
  await send('touchStart',[gas,await point('#keySpace',2)])
  await p.waitForFunction(()=>document.querySelector('#place').textContent.endsWith('· 0 km/h'))
  await send('touchEnd')

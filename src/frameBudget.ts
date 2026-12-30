@@ -5,9 +5,9 @@ export function frameBudget(){
  let level=0,slow=0,fast=0
  return {
   get scale(){return scales[level]!},
-  sample(fps:number){
-   slow=fps<32?slow+1:0
-   fast=fps>51?fast+1:0
+  sample(fps:number,missedFrames=0){
+   slow=fps<32||missedFrames>=4?slow+1:0
+   fast=fps>51&&missedFrames<2?fast+1:0
    if(slow>=2&&level<scales.length-1)level++
    else if(fast>=6&&level>0)level--
    else return false
