@@ -1,11 +1,11 @@
 import type {DataConnection,Peer} from 'peerjs'
-export type Pose=[number,number,number,number,number,number,number,number]
+export type Pose=[number,number,number,number,number,number,number,number,number]
 export type Snapshot={ball:number[],bots:number[][],match:boolean,score:number[],season:number,rain:boolean,door:boolean,visited:number}
 export const botSlots=[-1,3,1,4,0]
 export const red=(slot:number)=>slot===1||slot===3
 const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===size&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<10000)
 function pose(a:unknown):a is Pose{
- return valid(a,8)&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=151&&Math.abs(a[2])<=151&&a[1]>=-5&&a[1]<40
+ return valid(a,9)&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=151&&Math.abs(a[2])<=151&&a[1]>=-5&&a[1]<40
 }
 type Packet={type:string,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
@@ -57,7 +57,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    if(slot!==0){c.close();return}
    id=[1,2,3,4].find(i=>!guests.has(i))??-1
    if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
-   guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0]);ui()
+   guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0]);ui()
    send(c,{type:'welcome',slot:id})
   })
   c.on('data',data=>{
@@ -104,7 +104,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   try{
    const {Peer}=await import('peerjs')
    if(token!==attempt)return
-   const name='niebo96-v3-'+code
+   const name='niebo96-v4-'+code
    const node=peer=new Peer(host?name:name+'-'+crypto.randomUUID(),{secure:true})
    node.on('connection',accept)
    node.on('error',e=>{

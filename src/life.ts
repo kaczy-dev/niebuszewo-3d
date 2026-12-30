@@ -1,5 +1,6 @@
 import type {street,Goal} from './street'
 import type {Vector3} from 'three'
+import {cabinets,station} from './arcade'
 import {locals,spots} from './pub'
 
 export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[]){
@@ -8,10 +9,11 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
+ const progress={tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
  try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',0,16],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
- goals.push(...vehicles,['Tarczowa',-82,64],['Sosnowa',-119,45],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
+ const djGoal=goals.length
+ goals.push(['Oddaj kasetę DJ-owi',-24,18.75],['U Fisza · Irena',-100,45.45],['Neon 96',-104,44.5],['Siódemki',-96,44.5],...vehicles,['Tarczowa',-82,64],['Sosnowa',-119,45],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
  const intro=[
  'Postawiłem na stole dwa zera. To mój wynik i zawartość alkoholu. Trafiaj w złote pole szybciej ode mnie!',
  'Mam dwie kasety. Na jednej same hity, na drugiej komunia kuzyna. Sprawdźmy, co się wylosowało. Trafiaj w złote pole!',
@@ -27,11 +29,13 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  function nearby(){return locals.findIndex(([,x,z],i)=>i===2&&hidden>=0?dist(spots[hidden]![0],spots[hidden]![1])<2.6:dist(x,z)<2.45)}
  function bench(){return [14,27,37,48].find(z=>dist(Math.sign(feet.x)*20,z)<1.9)}
  const save=()=>{try{localStorage.setItem('osiedle96',JSON.stringify(progress))}catch{}}
- function close(){clearInterval(timer);box.close();resume()}
+ const machines=cabinets(box,page,close)
+ function close(){machines.cancel();clearInterval(timer);box.close();resume()}
  function page(title:string,body:string,buttons:[string,()=>void][]){
-  clearInterval(timer)
+  machines.cancel();clearInterval(timer)
   if(!box.open){pause();box.showModal()}
   song.pause()
+  box.scrollTop=0
   box.innerHTML='<small>NIEBUSZEWO  /  ROK 96</small><h2>'+title+'</h2><div class="copy">'+body+'</div><nav></nav>'
   const nav=box.querySelector('nav')!
   for(const [text,fn] of buttons){const b=document.createElement('button');b.textContent=text;b.onclick=fn;nav.append(b)}
@@ -140,14 +144,17 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  }
  function journal(){
   page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. Wybierz cel na mapie.',
-  goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}]))
+  goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1))
  }
  function action(){
   if(ride)return 'Zsiądź'
   if(seat)return 'Wstań'
   if(dist(goals[4]![1],goals[4]![2])<1.6)return 'Wsiądź na rower'
   if(dist(-9,.4)<2.05)return 'Graffiti'
+  const machine=station(feet.x,feet.y,feet.z)
+  if(machine)return machine
   const n=nearby()
+  if(n===1&&progress.tape===1)return 'Oddaj kasetę'
   if(n>=0)return n===2&&hidden>=0?'Złap Darka':'Rozmawiaj · '+locals[n]![0]
   if(bench())return 'Usiądź'
   return ''
@@ -158,6 +165,28 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(ride){ride=false;goals[4]![1]=feet.x;goals[4]![2]=feet.z}
   else if(seat)seat=false
   else if(s.startsWith('Wsiądź'))ride=true
+  else if(s==='Irena'){
+   const choices:[string,()=>void][]=[]
+   if(!progress.tape)choices.push(['Weź kasetę',()=>{
+    progress.tape=1;target=djGoal;save();close();toast('Zanieś kasetę DJ-owi w pubie')
+   }])
+   if(progress.tape===1)choices.push(['Prowadź do DJ-a',()=>{target=djGoal;close()}])
+   if(progress.cash>=2)choices.push(['Oranżada · 2 zł',()=>{
+    progress.cash-=2;save()
+    page('Irena','„Na zdrowie! Butelkę zostaw, bo znowu będą liczyć.”<br>Portfel · '+progress.cash+' zł',[['Dzięki',close]])
+   }])
+   choices.push(['Gdzie są gry?',()=>page('Za ladą','„Po lewej Neon, po prawej Siódemki. Jak ci pożre żeton, to stuknij w przycisk, nie w szybę.”',[['Neon 96',()=>{target=djGoal+2;close()}],['Siódemki',()=>{target=djGoal+3;close()}]])])
+   page('Irena · U Fisza',progress.tape===2?'„DJ już gra? Oby tym razem stronę A.”':progress.tape===1?'„Masz jeszcze tę kasetę? W pubie już trzeci raz puszczają prognozę pogody.”':'„DJ zapomniał składanki. Zaniesiesz mu ją do pubu? Na stronie B mam nagrany ostatni odcinek serialu!”',choices)
+  }
+  else if(s==='Oddaj kasetę'){
+   progress.tape=2;progress.cash+=5;progress.rep++;target=0;save()
+   page('DJ Kaseta','„Uratowałeś dyskotekę! Jeszcze chwila i musiałbym sam śpiewać.”<br><b>+5 zł · Reputacja +1</b>',[['Na parkiet',()=>{job=1;begin()}],['Dalej',close]])
+  }
+  else if(s==='Neon')machines.neon(()=>{
+   if(!progress.neon){progress.xp[2]=Math.min(5,progress.xp[2]!+1);progress.neon=true;save()}
+   page('Neon 96','Trzy rundy bez pomyłki!<br><b>Rytm · '+progress.xp[2]+'/5</b>',[['Dalej',close]])
+  })
+  else if(s==='Siódemki')machines.slots()
   else if(s==='Graffiti')paint()
   else if(s==='Usiądź')seat=true
   else{
@@ -172,7 +201,11 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(value&&!muted)void song.play().catch(()=>{})
   else song.pause()
  }
- return {action,interact,journal,play,
+ function gestures(select:(id:number)=>void){
+  page('Na osiedlu','Wybierz gest lub zmień sposób wyświetlania gry. W sprincie przytrzymaj kucanie, żeby zrobić wślizg.',
+   ['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i)=>[name,()=>{close();select(i+1)}]))
+ }
+ return {action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   reward(){progress.cash+=5;progress.xp[0]=Math.min(5,progress.xp[0]!+1);save()},
   release(){if(ride){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},

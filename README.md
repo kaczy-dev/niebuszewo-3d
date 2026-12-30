@@ -99,8 +99,18 @@ W menu głównym lub po pauzie przycisk „Pora dnia” przełącza dzień, zach
 
 Przebieg [Sosnowej](https://www.openstreetmap.org/way/23459361) z bocznymi odcinkami i [Tarczowej](https://www.openstreetmap.org/way/56447335) opracowano według © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Skrzyżowanie z ok. 205 m na zachód i 61 m na południe od punktu odniesienia przeniesiono na (-119, 64) w obrębie mapy. Odległości, budynki, detale ulic i szyldy są interpretacją. W Celach można wybrać obie ulice.
 
-## Plan lokalu „U Fisza”
+## U Fisza i mieszkańcy
 
-- Gotowa jest zewnętrzna bryła fikcyjnego sklepu przy Tarczowej z szyldami i witryną.
-- Zaplanowane są dostępne wnętrze sklepu monopolowego, lada, regały, sprzedawca i godziny otwarcia.
-- Dwa pokoje na zapleczu mają pomieścić automaty zręcznościowe oraz symulowane maszyny hazardowe z żetonami bez wartości pieniężnej. Osobne oświetlenie, animowane bębny i przyciski dotykowe.
+W **Celach** wybierz „U Fisza · Irena”. Sklep przy Tarczowej jest otwarty przez całą dobę. Godziny na szyldzie są dekoracją. Przed ladą porozmawiaj z Ireną i zanieś kasetę DJ-owi w pubie. Otrzymasz 5 zł i punkt reputacji tylko za pierwszą dostawę.
+
+W lewym pokoju „Neon 96” pokazuje kombinacje błysków. Powtórz trzy sekwencje, żeby zdobyć punkt rytmu. Po prawej „Siódemki” korzystają wyłącznie z darmowych żetonów, bez zakupu, wymiany ani wypłaty. Przyciski działają dotykowo i myszą.
+
+Wybierz w **Celach** imię, by śledzić ruch postaci na minimapie. Podejdź do niej i użyj żółtego przycisku lub E. Mazanowa goni hałasujące dzieci za boiskiem. Leon chodzi przed blokiem i pojawia się na czwartym piętrze klatki 43. Matan spaceruje od pubu z puszką w dłoni. Bruno okrąża boisko i chowa puszkę do kieszeni, gdy ktoś podchodzi. Scenki to lokalne, fikcyjne historie. Dialogi mają napisy, w tym wulgarną kwestię Leona. Głos wymaga polskiego głosu lokalnego na urządzeniu.
+
+## Sterowanie postacią i obraz
+
+- **Gesty** lub **Z** poza meczem otwierają wybór machania, tańca i trybu filmowego. Na telefonie przycisk pojawia się w miejscu akcji, gdy w pobliżu nie ma innej interakcji. Ruch kończy taniec. W pokoju online wszyscy gracze potrzebują nowej wersji do synchronizacji gestów.
+- **Wślizg** wykonasz na ziemi, przytrzymując kucanie w sprincie. Puść przycisk, aby go zakończyć wcześniej. Działa na piechotę.
+- **Tryb filmowy** ociepla obraz, zmienia kontrast, dodaje winietę i rozszerza kąt widzenia przy dużej prędkości. Powtórz wybór, aby powrócić do naturalnych kolorów. Ustawienie jest lokalne.
+
+Testy po zbudowaniu gry uruchom poleceniami `node tools/shop.mjs`, `node tools/neighbours.mjs` i `node tools/online.mjs`. Test online wymaga połączenia z PeerJS.

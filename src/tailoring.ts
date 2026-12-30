@@ -39,6 +39,18 @@ export function fabric(color:number,style:string){
  }
  const denim=style==='denim',track=style==='track'
  const stitching=denim?'#edc789':'#ffffff77'
+ if(style==='plaid'){
+  for(let n=0;n<512;n+=32){
+   c.fillStyle='#18202a77';c.fillRect(n,0,10,256);c.fillRect(0,n,512,10)
+   c.fillStyle='#f0d7b079';c.fillRect(n+15,0,2,256);c.fillRect(0,n+15,512,2)
+  }
+ }else if(style==='knit'){
+  for(let n=0;n<512;n+=12){
+   const y=86+n%24*.32
+   line([[n-6,y-5],[n,y],[n+6,y-5]],'#fbe5c1',4)
+  }
+  for(const y of [62,70,102,110])line([[0,y],[512,y]],'#eed7aa',3)
+ }
  if(style==='sailor'){
   c.fillStyle='#efe8d6'
   for(let y=42;y<224;y+=24)c.fillRect(0,y,512,10)

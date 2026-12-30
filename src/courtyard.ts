@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {neighbours} from './neighbours'
 import {person} from './people'
 
 export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
@@ -49,9 +50,10 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
   if(!polish.length)return
   voice=new SpeechSynthesisUtterance(text)
   voice.lang='pl-PL';voice.voice=polish[0];voice.rate=1.13
-  voice.pitch=name==='Pan Józek'?.83:1.16;voice.volume=.64
+  voice.pitch=name.startsWith('Leon')||name==='Pan Józek'?.83:1.16;voice.volume=.64
   speechSynthesis.speak(voice)
  }
+ const neighbours96=neighbours(scene,feet,say)
  const route=[[-7,5.7],[17,5.7],[17,54],[-17,54],[-17,5.7]]
  function follow(actor:T.Group,distance:number,speed:number){
   for(let i=1;i<route.length;i++){
@@ -92,8 +94,8 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
  function update(dt:number,free:boolean){
   time+=dt
   const audible=free&&feet.y<2&&feet.z>0
-  if(!audible||time>until){subtitle.textContent='';neighbour.userData.wave=false}
-  if(!audible&&voice)silence()
+  if(!free||time>until){subtitle.textContent='';neighbour.userData.wave=false}
+  if(!free&&voice)silence()
   neighbour.visible=feet.distanceTo(neighbour.position)<42
   neighbour.rotation.y=T.MathUtils.clamp(Math.atan2(feet.x-7.7,Math.max(1,feet.z)),-.62,.62)
   if(audible&&nearby()&&time>=call&&time>until&&stage==='waiting'){
@@ -104,6 +106,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
    stage='chase';elapsed=0;round++;purse.visible=true
    say('Pan Józek','Łapcie go! Zabrał mi portfel!')
   }
+  neighbours96.update(dt,free,time>until&&(!nearby()||time>10)&&stage!=='return')
   const active=stage!=='waiting'
   senior.visible=runner.visible=active
   if(!active)return
@@ -128,6 +131,6 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
   if(audible&&time>until&&stage==='return')subtitle.textContent='Pan Józek · '+Math.round(feet.distanceTo(senior.position))+' m · Oddaj portfel'
   if(audible&&time>until&&stage==='chase'&&feet.distanceTo(runner.position)<20)subtitle.textContent='Dogonisz Kubę? · '+Math.round(feet.distanceTo(runner.position))+' m'
  }
- return {action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
-  get state(){return {stage,runner:runner.position.toArray(),senior:senior.position.toArray()}}}
+ return {neighbours96,action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
+  get state(){return {locals:neighbours96.state,stage,runner:runner.position.toArray(),senior:senior.position.toArray()}}}
 }

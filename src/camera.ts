@@ -56,13 +56,13 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   }
   return {yaw:mounted?0:-dx*factor,pitch:dy*factor*(settings.inverted?1:-1)}
  }
- function update(eye:T.Vector3,yaw:number,pitch:number,dt:number,field:boolean,rear:boolean){
+ function update(eye:T.Vector3,yaw:number,pitch:number,dt:number,field:boolean,rear:boolean,motionFov=0){
   hold-=dt
   if(hold<=0)orbit=damp(orbit,0,5,dt)
   heading=yaw+(rear?Math.PI:orbit)
   const zoom=zooms[mode]
   const targetFov=mode===0?73/zoom:mode===2?62:mode===4?57:73
-  fov=damp(fov,targetFov,14,dt)
+  fov=damp(fov,targetFov+(mode!==4&&zoom<=1?motionFov:0),10,dt)
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.position.copy(eye)
   if(car)camera.position.y+=.23

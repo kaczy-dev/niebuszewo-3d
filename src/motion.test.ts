@@ -43,3 +43,15 @@ it('buffers one jump on landing and allows a short late jump',()=>{
  for(let i=0;i<15;i++)expect(drive(m,0,false)).toBe(false)
  expect(drive(m,0)).toBe(false)
 })
+
+it('slides from sprint with existing momentum until released',()=>{
+ const m=motion(),pose:Record<string,number>={}
+ for(let i=0;i<32;i++)drive(m,7)
+ const v=new Vector3(-1.8,0,0)
+ m.update(dt,v,0,true,true,1,true,false)
+ m.animate(pose,true)
+ expect(pose.skid).toBe(1)
+ expect(v.x).toBeGreaterThan(6*dt)
+ drive(m,0);m.animate(pose,true)
+ expect(pose.skid).toBe(0)
+})

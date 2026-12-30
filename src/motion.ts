@@ -3,8 +3,10 @@ import {MathUtils,Vector3} from 'three'
 const {damp,clamp}=MathUtils
 export function motion(){
  const velocity=new Vector3(),change=new Vector3()
+ let skid=0,lockout=0,lastCrouch=false
  let facing=0,grace=0,queued=0,air=0,compression=0,lean=0,brake=0,squat=0,slide=0
  function reset(yaw:number){
+  skid=lockout=0;lastCrouch=false
   facing=yaw;velocity.setScalar(0)
   grace=queued=air=compression=lean=brake=squat=slide=0
  }
@@ -15,11 +17,19 @@ export function motion(){
   queued=launch?0:Math.max(0,queued-delta)
   if(launch)grace=0
   const speed=velocity.length(),goal=wish.length()
+  lockout=Math.max(0,lockout-delta)
+  if(ground&&crouch&&!lastCrouch&&!bike&&!lockout&&speed>5.3){
+   skid=.43;lockout=1.15
+  }
+  lastCrouch=crouch
+  if(!ground||bike||!crouch||speed<1.6)skid=0
+  skid=Math.max(0,skid-delta)
+  if(skid>0)wish.setScalar(0)
   const decel=speed>goal||velocity.dot(wish)<0
-  const rate=ground?(bike?(decel?12:7):(decel?30:21))*grip:goal?6:1
+  const rate=skid>0?10*grip:ground?(bike?(decel?12:7):(decel?30:21))*grip:goal?6:1
   change.copy(wish).sub(velocity).clampLength(0,rate*delta)
   velocity.add(change)
-  const intended=free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
+  const intended=skid>0?facing:free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
   const difference=Math.atan2(Math.sin(intended-facing),Math.cos(intended-facing))
   const limit=delta*(bike?5:ground?12:7)
   facing+=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
@@ -39,6 +49,7 @@ export function motion(){
   slide=Math.hypot(actual.x,actual.z)/dt
  }
  function animate(data:Record<string,number>,onFoot:boolean){
+  data.skid=onFoot?Math.min(1,skid*9):0
   data.speed=onFoot?slide:0
   data.air=onFoot?air:0;data.land=onFoot?compression:0
   data.squat=onFoot?squat:0;data.lean=onFoot?lean:0;data.brake=onFoot?brake:0

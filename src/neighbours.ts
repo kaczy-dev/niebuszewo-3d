@@ -1,0 +1,164 @@
+import * as T from 'three'
+import {person} from './people'
+import type {Goal} from './street'
+
+type Point=[number,number]
+type Say=(name:string,text:string)=>void
+const {damp,clamp,smoothstep}=T.MathUtils
+const leonLine='Pić, jebać i nikogo się nie bać!'
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno']
+
+function stroll(actor:T.Group,points:Point[],pace:number){
+ let next=1
+ actor.position.set(points[0][0],.023,points[0][1])
+ actor.rotation.y=Math.atan2(points[1][0]-points[0][0],points[1][1]-points[0][1])
+ return (dt:number,stop:boolean,feet:T.Vector3)=>{
+  const p=actor.position,[x,z]=points[next],dx=x-p.x,dz=z-p.z
+  const d=Math.hypot(dx,dz)
+  const speed=damp(actor.userData.speed,stop?0:pace,8,dt)
+  if(d<.08)next=(next+1)%points.length
+  else{
+   const move=Math.min(d,dt*speed)/d
+   p.x+=move*dx;p.z+=move*dz
+  }
+  const angle=(stop?Math.atan2(feet.x-p.x,feet.z-p.z):Math.atan2(dx,dz))-actor.rotation.y
+  actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-7*dt))
+  actor.userData.speed=speed
+ }
+}
+
+export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say){
+ const residents=[0x863353,0x916944,0xa65a28,0x344c39].map(c=>person(c))
+ const [maz,leon,matan,bruno]=residents
+ const kids=[person(0x2887a0),person(0xe4c043)]
+ kids[0].scale.setScalar(.73);kids[1].scale.setScalar(.79)
+ scene.add(...residents,...kids)
+ const goals:Goal[]=names.map(name=>[name,0,0])
+ const walkLeon=stroll(leon,[[10,3.54],[15,3.54],[15,4.36],[-14,4.36],[-14,3.54]],1.04)
+ const walkMatan=stroll(matan,[[-23,3.4],[-22,3.4],[-18.45,3.4],[-18.45,53],[-17.6,53],[-17.6,4],[-26.5,4],[-26.5,10],[-27.48,10],[-27.48,3.4]],1.18)
+ const walkBruno=stroll(bruno,[[18.35,21],[18.35,55.55],[-17,55.55],[-17,54.7],[17.46,54.7],[17.46,4],[18.35,4]],1.26)
+ const labels=names.map((name,i)=>{
+  const c=document.createElement('canvas');c.width=384;c.height=76
+  const pen=c.getContext('2d')!
+  pen.fillStyle='#19282eec';pen.fillRect(0,0,384,76)
+  pen.fillStyle='#ffda91';pen.fillRect(0,70,384,6)
+  pen.font='bold 41px Arial';pen.textAlign='center';pen.fillText(name,192,50,360)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+  const sign=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+  sign.position.y=2.06;residents[i].add(sign);return sign
+ })
+ const cylinder=new T.CylinderGeometry(1,1,1,12)
+ const enamel=new Map<number,T.MeshStandardMaterial>()
+ function prop(group:T.Object3D,r:number,h:number,y:number,color:number){
+  if(!enamel.has(color))enamel.set(color,new T.MeshStandardMaterial({color,roughness:.36}))
+  const piece=new T.Mesh(cylinder,enamel.get(color))
+  piece.scale.set(r,h,r);piece.position.y=y;group.add(piece)
+ }
+ for(const man of [matan,bruno]){
+  man.userData.beer=true
+  const can=new T.Group()
+  man.getObjectByName('hand')!.add(can);can.position.set(-.022,-.34,.056)
+  can.rotation.x=1.26
+  prop(can,.042,.168,0,man===matan?0x337042:0x9b3226)
+  for(const s of [-1,1])prop(can,.043,.012,.08*s,0xd1d2c9)
+  prop(can,.043,.065,.005,0xf1c87d)
+  prop(can,.044,.017,.004,0x603827)
+  can.name='can'
+ }
+ bruno.userData.smoker=true
+ const cig=new T.Group()
+ bruno.getObjectByName('leftHand')!.add(cig)
+ cig.position.set(-.017,-.341,.021);cig.rotation.z=1.2
+ prop(cig,.006,.087,.044,0xf5ebd6);prop(cig,.0065,.027,.014,0xb27636)
+ prop(cig,.0065,.009,.087,0xff6824)
+ const can=bruno.getObjectByName('can')!
+ const pocket=bruno.getObjectByName('chest')!
+ const hand=bruno.getObjectByName('hand')!
+ let tucked=false,hide=0,clock=0,nextVoice=0,wasNear=false,scolded=false
+ let floor=false,landingTime=0
+ const outside=new T.Vector3(),held=new T.Vector3(-.022,-.34,.056)
+ const conversations=[
+  ['Ciszej tam! Ja ten mecz słyszę przez dwa zamknięte okna!','Do domu, bo zaraz będę sędziować!'],
+  [leonLine,'Czwarte piętro. Jak winda stoi, to mam trening.'],
+  ['Nie stoję pod sklepem. Robię rundę honorową.','Z pubu na boisko i z powrotem. Taka moja liga.'],
+  ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.']
+ ]
+ const visits=[0,0,0,0]
+ function nearest(){
+  let best=-1,limit=2.25
+  residents.forEach((m,i)=>{
+   const distance=m.position.distanceTo(feet)
+   if(distance<limit&&(feet.z>0||i===1&&floor)){limit=distance;best=i}
+  })
+  return best
+ }
+ function talk(){
+  const i=nearest()
+  if(i<0)return false
+  say(names[i],conversations[i][visits[i]++%2]);nextVoice=clock+7
+  return true
+ }
+ function update(dt:number,free:boolean,canSpeak:boolean){
+  clock+=dt
+  const upstairs=Math.abs(feet.x)<3.5&&feet.z<0&&feet.z> -9&&Math.abs(feet.y-11.52)<1.32
+  if(upstairs!==floor){
+   if(upstairs){outside.copy(leon.position);landingTime=0}
+   else leon.position.copy(outside)
+   floor=upstairs
+  }
+  const near=free?nearest():-1
+  if(floor){
+   if(near!==1)landingTime+=dt
+   leon.position.set(1.34*Math.sin(landingTime*.67),11.54,-1.16)
+   leon.rotation.y=near===1?Math.atan2(feet.x-leon.position.x,feet.z-leon.position.z):Math.cos(landingTime*.67)>0?Math.PI/2:-Math.PI/2
+   leon.userData.speed=near===1?0:Math.abs(.9*Math.cos(landingTime*.67))
+  }else walkLeon(dt,near===1,feet)
+  walkMatan(dt,near===2,feet);walkBruno(dt,near===3,feet)
+  const d=bruno.position.distanceTo(feet)
+  if(d<4)tucked=true
+  if(d>6)tucked=false
+  hide=damp(hide,tucked?1:0,5,dt)
+  bruno.userData.hide=hide
+  if(hide>.68&&can.parent===hand)pocket.attach(can)
+  if(hide<.68&&can.parent===pocket)hand.attach(can)
+  const stored=can.parent===pocket
+  can.position.lerp(stored?stash:held,1-Math.exp(-11*dt))
+  can.rotation.x=damp(can.rotation.x,stored?0:1.26,12,dt)
+  can.rotation.y=damp(can.rotation.y,0,12,dt);can.rotation.z=damp(can.rotation.z,0,12,dt)
+  const close=leon.position.distanceTo(feet)<5.4&&free&&(floor||feet.z>0)
+  if(!close)wasNear=false
+  if(close&&!wasNear&&clock>nextVoice&&canSpeak){
+   say(names[1],leonLine);wasNear=true;nextVoice=clock+22
+  }
+  // The children shout, dash along the back of the pitch and slow to a walk.
+  const phase=clock%28,dir=Math.floor(clock/28)%2? -1:1
+  const loud=phase<4,run=phase>=4&&phase<12
+  for(const [i,child] of kids.entries()){
+   const t=clamp((phase-4-i*.28)/7,0,1)
+   child.position.set(dir*(-13+26*t),.02,55.35+i*.84)
+   child.rotation.y=dir*Math.PI/2+(loud?Math.sin(phase*4+i)*.45:0)
+   child.userData.speed=t>0&&t<1?26/7:0
+   child.userData.wave=loud;child.visible=child.position.distanceToSquared(feet)<2500
+  }
+  const t=clamp((phase-4.65)/8.45,0,1)
+  maz.position.set(dir*(-10+20*t-2.85*Math.sin(Math.PI*t)),.02,56.67)
+  maz.rotation.y=dir*Math.PI/2;maz.userData.speed=t>0&&t<1?(20-8.95*Math.cos(Math.PI*t))/8.45:0
+  maz.userData.wave=phase>3.1&&phase<5||phase>=13&&phase<15
+  if(phase<1)scolded=false
+  if(free&&feet.z>43&&canSpeak&&clock>nextVoice&&!scolded){
+   if(loud&&phase<2&&feet.distanceTo(kids[0].position)<14)say('Dzieci','GOOOL! Jeszcze raz, jeszcze głośniej!')
+   if(run&&feet.distanceTo(maz.position)<14){say(names[0],conversations[0][0]);scolded=true}
+  }
+  residents.forEach((m,i)=>{
+   const dist=m.position.distanceTo(feet)
+   m.visible=dist<54
+   labels[i].visible=dist<8&&dist>2.25;labels[i].scale.set(1.52,.3,1).multiplyScalar(clamp(dist*.22,.43,1))
+   goals[i][1]=m.position.x;goals[i][2]=m.position.z
+   const diff=Math.atan2(feet.x-m.position.x,feet.z-m.position.z)-m.rotation.y
+   m.userData.lookYaw=(1-smoothstep(dist,2,6))*Math.atan2(Math.sin(diff),Math.cos(diff))
+  })
+ }
+ const stash=new T.Vector3(.13,.104,.116)
+ return {goals,update,talk,get action(){const i=nearest();return i<0?'':names[i].split(' · ')[0]},
+  get state(){return {goals,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
+}

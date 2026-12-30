@@ -12,6 +12,7 @@ for(const mobile of [true,false]){
  const hit=async key=>mobile?p.locator('#key'+key).tap():p.keyboard.press(key)
  const shot=async n=>p.screenshot({path:'../../work/'+n+(mobile?'m':'d')+'.png'})
  try{
+ p.setDefaultNavigationTimeout(60000)
  await p.goto((process.argv[2]||'http://127.0.0.1:4194')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
  const press=id=>mobile?p.locator('#'+id).tap():p.locator('#'+id).click()

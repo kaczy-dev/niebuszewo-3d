@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fisz} from './fisz'
 import {person} from './people'
 export type Solid=(x:number,y:number,z:number,w:number,h:number,d:number)=>void
 export function places(scene:T.Scene,solid:Solid){
@@ -72,8 +73,12 @@ export function places(scene:T.Scene,solid:Solid){
  const shopX=-100
  const shop=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,stop=false)=>
    box(shopX+x,y,50+z,w,h,d,c,stop)
- shop(0,1.78,-4,13.8,3.56,8,0xc3ac84,true)
- shop(0,.27,-4,13.94,.54,8.12,0x645c54)
+ const updateShop=fisz(scene,solid)
+ shop(0,3.04,-.11,13.8,1.04,.22,0xc3ac84,true)
+ for(const s of [-1,1]){
+  shop(3.95*s,1.26,-.1,5.9,2.52,.2,0xc3ac84,true)
+  shop(3.95*s,.27,-.1,6,.54,.32,0x645c54)
+ }
  shop(0,3.66,-3.65,14.4,.22,9.3,0x3d4746)
  shop(0,3.82,-3.65,14.5,.11,9.4,0x989385)
  shop(0,3.07,.15,13.7,.89,.26,0x702d28)
@@ -98,9 +103,10 @@ export function places(scene:T.Scene,solid:Solid){
   }
   for(let j=0;j<=4;j++)shop(s*(1.27+j*1.29),1.58,.29,.074,2.02,.08,teal)
   shop(s*1.01,1.28,.14,.12,2.56,.22,teal)
-  shop(s*.47,1.28,.11,.91,2.55,.18,teal)
-  shop(s*.47,1.51,.213,.77,1.76,.04,0x42565b)
-  shop(s*.15,1.12,.29,.044,.46,.092,0xcbb277)
+  // Both doors open outwards along the entrance.
+  shop(s*1.01,1.3,.73,.067,2.42,1.03,teal)
+  shop(s*.97,1.5,.73,.025,1.74,.81,0x42565b)
+  shop(s*.91,1.14,1.12,.061,.41,.057,0xcbb277)
   shop(s*6.7,1.77,.68,.096,3.54,.096,iron)
  }
  for(let i=0;i<34;i++){
@@ -117,7 +123,7 @@ export function places(scene:T.Scene,solid:Solid){
    shop(s*5.65,.33+.34*i,.65,.87,.046,.64,0x637953)
   }
  }
- sign('10 – 22',-99.5,1.75,50.25,.69,.32,0)
+ sign('OTWARTE',-98.975,1.72,51.26,.78,.28,0,'#1b493d')
  shop(0,.054,.78,2.86,.108,1.56,0xa9a292)
  box(-123.32,1,27,.08,2,.08,iron)
  box(-124,.023,24,2.5,.04,56,0x999788)
@@ -168,4 +174,5 @@ export function places(scene:T.Scene,solid:Solid){
   const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
   arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;scene.add(m)
  }
+ return updateShop
 }

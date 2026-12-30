@@ -1,3 +1,4 @@
+import {venue} from './arcade'
 import {frameBudget} from './frameBudget'
 import {streetName} from './west'
 import './style.css'
@@ -54,7 +55,7 @@ async function init(){
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const env=await environment(scene)
  const updateClub=pub(scene,solid)
- places(scene,solid)
+ const updateShop=places(scene,solid)
  const district=street(scene,solid),fleet=vehicles(scene),climate=weather(scene,solid)
  const profile=climate.profile
  world.createCollider(R.ColliderDesc.trimesh(new Float32Array(profile.attributes.position!.array),new Uint32Array(profile.index!.array)))
@@ -103,6 +104,7 @@ async function init(){
  }
  const city=life(feet,()=>{menu(true);el('#menu').hidden=true},run,notify,district,fleet.goals)
  const yard=courtyard(scene,feet,city.reward)
+ city.addGoals(yard.neighbours96.goals)
  const map=mapView(el('#hud'),routes)
  function look(dx:number,dy:number){
   if(!playing)return
@@ -123,7 +125,25 @@ async function init(){
  const tour:Goal[]=[['Pub',-27,14],['Balkon',-124,33],['Szkoła',82,74]]
  let visited=0,previousVisit=0
  let networkBall:number[]|undefined
- const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0,clothes.selected],()=>{
+ let gesture=0,gestureUntil=0,film=false
+ const lens=document.createElement('div')
+ lens.id='filmLens';canvas.after(lens)
+ function setFilm(enabled:boolean){
+  film=enabled;document.body.classList.toggle('cinematic',film)
+  try{localStorage.setItem('film96',film?'1':'0')}catch{}
+ }
+ try{setFilm(localStorage.getItem('film96')==='1')}catch{}
+ function gestureMenu(){
+  if(sport.playing||climate.active)return
+  city.gestures(id=>{
+   if(id===4){setFilm(!film);notify(film?'Tryb filmowy':'Naturalne kolory');return}
+   if(id===3){gesture=0;return}
+   if(fleet.moving||city.sitting||city.riding||!ground){notify('Stań na ziemi');return}
+   if(!rig.mode){rig.select(1);pitch=-.17}
+   gesture=id;gestureUntil=clock+(id===1?2:11)
+  })
+ }
+ const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0,clothes.selected,gesture],()=>{
   const b=sport.ball.translation()
   return {ball:[b.x,b.y,b.z],bots:team.map(m=>[m.position.x,m.position.z,m.rotation.y,m.userData.speed||0]),
    match:sport.playing,score:sport.score.split(':').map(Number),season:climate.season,rain:climate.rain,door:open,visited}
@@ -177,6 +197,7 @@ async function init(){
      peers[i]=m=outfit
     }
     const t=m.visible?1-Math.exp(-delta*17):1
+    m.userData.wave=p[8]===1;m.userData.dance=p[8]===2
     m.position.x+=(p[0]-m.position.x)*t;m.position.y+=(p[1]-m.position.y)*t;m.position.z+=(p[2]-m.position.z)*t
     const angle=p[3]+Math.PI-m.rotation.y
     m.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*t;m.userData.speed=p[4];m.userData.air=p[5];m.userData.squat=p[6]
@@ -258,9 +279,7 @@ async function init(){
    }
   }
   if(!sport.playing&&!city.riding&&!city.sitting&&yard.interact()){
-   const actor=avatar
-   actor.userData.wave=true
-   setTimeout(()=>{actor.userData.wave=false},1600)
+   gesture=1;gestureUntil=clock+1.6
    return
   }
   if(!sport.playing&&city.interact()){
@@ -268,12 +287,14 @@ async function init(){
    if(city.sitting)yaw=feet.x>0?Math.PI/2:-Math.PI/2
    return
   }
+  if(!sport.playing&&yard.neighbours96.talk())return
   if(atDoor()){
    if(inReach()){notify('Cofnij się o krok, żeby poruszyć drzwi.');return}
    if(lobby.guest){lobby.send('door');return}
    open=!open;sound('door',true)
   }else if(sport.playing){if(lobby.guest)lobby.send('tackle');else sport.tackle()}
   else if(atPitch()&&!climate.active){if(lobby.guest){notify('Mecz rozpoczyna gospodarz.');return}sport.start();warp(0,0,28.5,Math.PI);pitch=-.31}
+  else if(!sport.playing)gestureMenu()
  }
  const budget=frameBudget()
  function resize(){
@@ -317,6 +338,7 @@ async function init(){
   switch(e.code){
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
    case 'KeyE':interact();break
+   case 'KeyZ':gestureMenu();break
    case 'KeyF':torch=!torch;break
    case 'KeyM':city.toggle();const muted=mute();yard.mute(muted);notify(muted?'Dźwięk wyłączony':'Dźwięk włączony');break
    case 'KeyV':notify(rig.select(rig.mode+(e.shiftKey?-1:1)));break
@@ -428,6 +450,8 @@ async function init(){
   avatar.position.lerpVectors(last,feet,alpha)
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
   motor.animate(avatar.userData,standing)
+  if(clock>=gestureUntil||sport.playing||!standing||city.riding||crouch||!ground||gesture===2&&motor.speed>.5)gesture=0
+  avatar.userData.wave=gesture===1;avatar.userData.dance=gesture===2
   avatar.rotation.y=(standing&&!rig.close?motor.facing:viewYaw)+Math.PI
   fleet.sync(avatar.position,viewYaw)
   if(fleet.index===1)avatar.position.y+=.16
@@ -443,6 +467,7 @@ async function init(){
    else bike.position.set(city.bike[1],.03,city.bike[2])
   }
   updateClub(feet,clock,city.hidden,yaw)
+  updateShop(feet,delta)
   city.update()
   yard.update(delta,playing&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting)
   avatar.visible=started&&fleet.index!==0
@@ -456,7 +481,8 @@ async function init(){
   eyeHeight=T.MathUtils.damp(eyeHeight,head,ground?19:42,delta)
   eye.y=eyeHeight
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
-  rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'))
+  const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
+  rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints,lobby.players,lobby.slot)
   animatePeople(delta,avatar,rig.close)
@@ -467,31 +493,33 @@ async function init(){
   msg('#score',lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
   const inClub=feet.z>12&&feet.z<22&&feet.x< -21&&feet.x> -33
   const shop=feet.x>22&&feet.x<32&&feet.z>42&&feet.z<50
-  climate.update(feet,clock,delta,inside()||inClub||shop)
+  const roomName=venue(feet.x,feet.y,feet.z)
+  climate.update(feet,clock,delta,inside()||inClub||shop||!!roomName)
   const address=entry?.[0]??'Łucznicza 43'
   if(lobby.active){
    const next=tour.find((_,i)=>!(visited&(1<<i)))
    msg('#roomBadge',(sport.playing?(red(lobby.slot)?'Czerwoni':'Niebiescy'):next?'Razem · '+next[0]:'Trasa ✓')+' · '+lobby.players.size+'/5')
   }
-  msg('#place',stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'SPOŻYWCZY':inClub?'PUB POD SUMEM':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):streetName(feet.x,feet.z)|| (feet.x>50&&feet.z>69?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
+  msg('#place',stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'SPOŻYWCZY':inClub?'PUB POD SUMEM':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||streetName(feet.x,feet.z)|| (feet.x>50&&feet.z>69?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
   const doorGoal=entrance(),vehicle=fleet.near(feet)
-  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
+  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||yard.neighbours96.action||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
    el('#keyControlLeft').hidden=fleet.moving||climate.sledding
    el('#keyKeyG').setAttribute('aria-pressed',String(rig.mode===4))
    msg('#keyKeyG',rig.mode===4?'Wróć':'Z góry')
+   msg('#keyControlLeft',motor.speed>5.3&&!city.riding?'Wślizg':'Kucnij')
    msg('#keySpace',fleet.moving?'Hamuj':'Skok')
    el('#keyKeyE').hidden=climate.sledding
-   msg('#keyKeyE',lobby.guest&&act==='Mecz 3×3'?'Czekaj na start':act.replace('Rozmawiaj · ','').replace('Wsiądź na rower','Rower')||'Akcja')
+   msg('#keyKeyE',lobby.guest&&act==='Mecz 3×3'?'Czekaj na start':act.replace('Rozmawiaj · ','').replace('Wsiądź na rower','Rower')||(climate.active?'Akcja':'Gesty'))
    for(const id of ['#keyL','#keyR','#keyKeyR'])el(id).hidden=fleet.moving||climate.active||!atPitch()||city.riding||((sport.playing||lobby.guest)&&id==='#keyKeyR')
   }
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
     :clock<9&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko za plecami':''
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt:'')
-  msg('#guide',fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
+  msg('#guide',fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
   renderer.render(scene,camera)
  }
@@ -522,7 +550,7 @@ async function init(){
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
- if(params.has('qa'))Object.assign(window,{qa:{warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

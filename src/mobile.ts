@@ -120,6 +120,8 @@ export function mapView(hud:HTMLElement,routes:Routes){
   for(const x of [-135,-80,80,135])rect(x,21,13,64,'#83908b')
   rect(82,88,51,13,'#c07648')
   for(const x of [60,104])rect(x,95,11,20,'#c07648')
+  rect(-100,46,13.8,8,'#da9365')
+  rect(-100,50,2,1.4,'#ffe7b6')
   rect(-127,33,3,7,'#ffb770');rect(56,9,20,54,'#829b78');rect(27,46,10,8,'#d99c57')
   rect(0,-6.5,64,13,'#d4c7a6')
   for(const z of [3,56])rect(0,z,150,1.9,'#818979')

@@ -3,7 +3,7 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {positionLocal, mix, color, float, mx_noise_float, uniform, vec3} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {person} from './people'
+import {pedestrians} from './walkers'
 
 export async function environment(scene:T.Scene){
  scene.fog=new T.FogExp2(0xdce6e6,.008)
@@ -44,10 +44,7 @@ export async function environment(scene:T.Scene){
  await new GLTFLoader().loadAsync('/bike.glb').then(g=>{
    g.scene.name="rower";g.scene.position.set(2.4,.03,.64);g.scene.traverse(m=>m.castShadow=true);scene.add(g.scene)
  }).catch(()=>console.warn('Nie wczytano roweru'))
- const residents=[0x9a4933,0x366257,0xe6b663,0xd3c2a3,0x575671,0x608aa1].map((c,i)=>{
-  const model=person(c);scene.add(model)
-  return {model,t:[9,52,2,27,19,43][i]!,axis:i<2?'x':'z',v:i%2?1.13:-.92}
- })
+ const walk=pedestrians(scene)
  const anchor=shadowAnchor()
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
@@ -75,20 +72,7 @@ export async function environment(scene:T.Scene){
   bulb.position.set(0,level*2.88+2.42,-2.4)
   torch.position.copy(camera.position);torch.intensity=light?45:0
   camera.getWorldDirection(torch.target.position).add(camera.position)
-  residents.forEach((r,i)=>{
-   const m=r.model
-   const near=m.position.distanceTo(feet)<1.9
-   m.userData.speed=near?0:Math.abs(r.v)
-   if(!near)r.t+=dt*r.v
-   if(r.axis==='x'){
-    if(Math.abs(r.t)>59)r.v=-Math.sign(r.t)*Math.abs(r.v)
-    m.position.set(r.t,.02,i?56:3)
-   }else{
-    if(r.t<3||r.t>55)r.v=(r.t<3?1:-1)*Math.abs(r.v)
-    m.position.set(i<4?-18:18,.02,r.t)
-   }
-   m.rotation.y=near?Math.atan2(feet.x-m.position.x,feet.z-m.position.z):r.axis==='x'?Math.sign(r.v)*Math.PI/2:r.v<0?Math.PI:0
-  })
+  walk(dt,feet,rain)
  }
 }
 
