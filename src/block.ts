@@ -4,7 +4,7 @@ import * as THREE from 'three'
 
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
 
-export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group}{
+export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group,updateFacade:(eye:THREE.Vector3)=>void}{
   const floorHeight=2.88, H=floorHeight*12
   let seed=4317
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -306,13 +306,16 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const batches=new Map<THREE.Material,{matrix:THREE.Matrix4,color:THREE.Color}[]>()
   const upperFloors=new THREE.Group()
   let parent:THREE.Object3D=scene
-  function batch(){
+  const front=new THREE.Group(),back=new THREE.Group()
+  scene.add(front,back)
+  function batch(detail?:THREE.Group){
     for(const [mat,items] of batches){
       const mesh=new THREE.InstancedMesh(cube,mat,items.length)
       items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,v.color)})
       mesh.receiveShadow=true
       mesh.castShadow=mat===parapet||panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
-      parent.add(mesh)
+      if(detail&&!mesh.castShadow)detail.add(mesh)
+      else parent.add(mesh)
     }
     batches.clear()
   }
@@ -436,7 +439,32 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(x+a*w*.474,y,z+s*.123,.014,h-.06,.012,0x443b32)
     }
   }
+  // Separate roof and shell from facade trim so they always cast shadows.
+  batch()
+  const wash=new THREE.PlaneGeometry(1,1,16,5)
+  const vertex=wash.attributes.position
+  for(let i=0;i<vertex.count;i++){
+    const u=vertex.getX(i),drop=.5-vertex.getY(i)
+    vertex.setY(i,vertex.getY(i)-.045*Math.cos(Math.PI*u)**2+drop*.018*Math.sin(13*u))
+    vertex.setZ(i,(.018+.016*drop)*Math.cos(28*u)+drop*.036*Math.sin(9*u))
+  }
+  wash.computeVertexNormals()
+  const weave=canvasMap(128,128,c=>{
+    c.fillStyle='#efece6';c.fillRect(0,0,128,128)
+    for(let i=0;i<128;i+=2){
+      c.fillStyle='#48362214';c.fillRect(i,0,1,128);c.fillRect(0,i,128,1)
+    }
+    for(const y of [6,109,115]){
+      c.fillStyle='#836b59';c.fillRect(0,y,128,2)
+      c.fillStyle='#fff';c.fillRect(0,y+2,128,2)
+    }
+  })
+  const towels=new THREE.InstancedMesh(wash,new THREE.MeshLambertMaterial({map:weave,side:THREE.DoubleSide}),128)
+  towels.count=0;towels.receiveShadow=true;front.add(towels)
+  const flowerShape=new THREE.IcosahedronGeometry(1,0)
+  const flowerMat=new THREE.MeshLambertMaterial()
   for(const s of [1,-1]){
+    const detail=s===1?front:back
     const z=s===1?0:-13
     for(let f=0;f<12;f++){
       const y=f*floorHeight
@@ -461,11 +489,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
             for(let k=0;k<3;k++){
               const u=x-.87+.83*k, h=.58+.09*((k+f)%4)
               const cloth=[0xe7dcbf,0x53789a,0xb14640,0x97aaa3][(k+i+f)%4]
-              for(let j=0;j<12;j++){
-                const v=u+(j-5.5)*.058, z=1.16+.029*Math.sin(j*1.3)
-                box(v,y+1.94-h/2,z,.06,h,.048,cloth,paint)
-                for(const dy of [.054,.093])box(v,y+1.94-h+dy,z+.025,.06,.021,.005,ivory)
-              }
+              towels.setMatrixAt(towels.count,new THREE.Matrix4().makeScale(.69,h,1).setPosition(u,y+1.94-h/2,1.16))
+              towels.setColorAt(towels.count++,new THREE.Color(cloth))
               for(const a of [-1,1])box(u+.29*a,y+1.95,1.19,.031,.102,.033,0xb98251)
             }
           }
@@ -492,12 +517,20 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       }
       for(const a of [-1,1])box(a*17.65,y+.09,z+s*.075,28.74,.18,.06,f?0x979487:dark,render)
     }
-    batch()
+    batch(detail)
+    const flowers=new THREE.InstancedMesh(flowerShape,flowerMat,blooms.length)
+    blooms.forEach((m,i)=>{flowers.setMatrixAt(i,m);flowers.setColorAt(i,hues[i])})
+    flowers.receiveShadow=true
+    detail.add(flowers)
+    blooms.length=hues.length=0
   }
-  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial(),blooms.length)
-  blooms.forEach((m,i)=>{flowers.setMatrixAt(i,m);flowers.setColorAt(i,hues[i])})
-  flowers.receiveShadow=true
-  scene.add(flowers)
+  // From within the footprint's width, the solid shell hides the opposite
+  // elevation. Keep both at corners, above the roof and inside the building.
+  function updateFacade(eye:THREE.Vector3){
+    const sheltered=Math.abs(eye.x)<31&&eye.y>=0&&eye.y<H-.2
+    back.visible=!sheltered||eye.z<.3
+    front.visible=!sheltered||eye.z> -13.3
+  }
   const dado=0x789688, stripe=0x37534a, plaster=0xe5dcc4
   function lamp(y:number,z:number){
     box(0,y-.045,z,1.08,.09,.28,dark)
@@ -692,5 +725,5 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     leaf(1.6,1.12,a*.139,.041,.5,.044,handle)
     for(const y of [.892,1.347])leaf(1.6,y,a*.078,.04,.041,.132,handle)
   }
-  return {door,floorHeight,upperFloors}
+  return {door,floorHeight,upperFloors,updateFacade}
 }

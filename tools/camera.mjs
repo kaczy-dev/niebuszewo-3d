@@ -33,10 +33,29 @@ for(const mobile of [true,false]){
  await hit('KeyV');await warp(0,-1.7)
  assert.ok((await state()).arm<1.8)
  await warp(-42,4);await hit('KeyE');await hit('KeyV');assert.equal((await state()).mode,2)
- await p.keyboard.down('ArrowLeft');await p.waitForTimeout(500);await p.keyboard.up('ArrowLeft')
+ await p.keyboard.down('ArrowLeft')
+ try{await p.waitForFunction(()=>Math.abs(qa.state().orbit)>.05)}
+ finally{await p.keyboard.up('ArrowLeft')}
  assert.ok(Math.abs((await state()).orbit)>.05)
  await hit('Digit0');await hit('KeyE');await p.waitForTimeout(240)
  assert.equal((await state()).mode,1)
+ await hit('KeyV');assert.equal((await state()).mode,2)
+ await warp(0,8)
+ await p.keyboard.down('s')
+ try{
+  await p.waitForFunction(()=>qa.state().z>9)
+  await shot('backstep')
+ }finally{await p.keyboard.up('s')}
+ await p.keyboard.down('d')
+ try{
+  await p.waitForFunction(()=>qa.state().x>1.5)
+  await shot('sidestep')
+ }finally{await p.keyboard.up('d')}
+ await p.evaluate(()=>document.querySelector('#hud').hidden=true)
+ await warp(3,10,.64)
+ await p.evaluate(()=>qa.look(.42))
+ await p.waitForTimeout(500)
+ await shot('courtyardView')
  assert.deepEqual(errors,[]);console.log(mobile?'touch OK':'desktop OK')
  }catch(e){await shot('issue');console.log(await p.locator('body').innerText());throw e}
  await p.close()

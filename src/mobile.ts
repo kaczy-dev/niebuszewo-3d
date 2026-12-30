@@ -1,3 +1,4 @@
+import {readStick} from './stick'
 import {streets} from './west'
 import type {Routes} from './routes'
 import type {Vector3} from 'three'
@@ -29,14 +30,8 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  const nub=stick.firstChild as HTMLElement
  let rect:DOMRect
  const move=(e:PointerEvent)=>{
-  let x=e.clientX-rect.left-rect.width/2,z=e.clientY-rect.top-rect.height/2
-  const length=Math.hypot(x,z)
-  const travel=rect.width*.36,dead=travel*.12
-  const radial=Math.min(1,Math.max(0,(length-dead)/(travel-dead)))
-  // Finer movement near centre, full sprint at the same outer radius.
-  const strength=radial*(.69+.31*radial)
-  x=x*strength/(length||1);z=z*strength/(length||1)
-  input.x=x;input.z=z;nub.style.transform='translate('+x*34+'px,'+z*34+'px)'
+  readStick(input,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,rect.width*.36)
+  nub.style.transform='translate('+input.x*34+'px,'+input.z*34+'px)'
  }
  let owner=-1
  stick.onpointerdown=e=>{if(owner>=0)return;owner=e.pointerId;rect=stick.getBoundingClientRect();stick.setPointerCapture(owner);move(e)}

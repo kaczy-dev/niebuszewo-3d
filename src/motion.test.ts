@@ -1,6 +1,7 @@
 import {it,expect} from 'vitest'
 import {Vector3} from 'three'
-import {motion} from './motion'
+import {readStick} from './stick'
+import {motion,gaitAdvance,stepDirection} from './motion'
 
 const dt=1/60
 function drive(m:ReturnType<typeof motion>,x:number,ground=true,grip=1){
@@ -67,4 +68,50 @@ it('slides along diagonal walls without rebuilding blocked momentum',()=>{
  m.resolve({x:1,z:0},dt,0)
  m.update(dt,v.setScalar(0),0,true,true,1,false,false)
  expect(v.length()).toBe(0)
+})
+
+it('keeps straight sprints steady but allows diagonal runs and small adjustments',()=>{
+ const input={x:0,z:0}
+ readStick(input,2,-44,40)
+ expect(input.x).toBe(0)
+ expect(input.z).toBeCloseTo(-1)
+ readStick(input,30,-30,40)
+ expect(input.x).toBeCloseTo(Math.SQRT1_2)
+ expect(input.z).toBeCloseTo(-Math.SQRT1_2)
+ readStick(input,1,-14,40)
+ expect(input.x).toBeGreaterThan(0)
+ readStick(input,1,-2,40)
+ expect(input).toEqual({x:0,z:0})
+})
+it('ties the gait cycle to distance, including short crouched steps',()=>{
+ expect(gaitAdvance(0,4,false)).toBe(0)
+ expect(gaitAdvance(.1,4,false)*40).toBeCloseTo(gaitAdvance(4,4,false))
+ expect(gaitAdvance(1,1,true)).toBeGreaterThan(gaitAdvance(1,1,false))
+ expect(gaitAdvance(1,4,false)).toBeGreaterThan(gaitAdvance(1,7,false))
+})
+it('interpolates facing across the angle seam and resets after a warp',()=>{
+ const m=motion()
+ m.reset(Math.PI-.01)
+ m.update(dt,new Vector3(),-Math.PI+.01,true,false,1,false,false)
+ expect(m.interpolate(.5)).toBeGreaterThan(Math.PI-.01)
+ expect(m.interpolate(.5)).toBeLessThan(Math.PI+.01)
+ m.reset(1)
+ expect(m.interpolate(.25)).toBe(1)
+})
+it('slows acceleration briefly after a heavy landing',()=>{
+ const m=motion()
+ m.resolve({x:0,z:0},dt,9)
+ drive(m,7)
+ const first=m.speed
+ m.reset(0);drive(m,7)
+ expect(first).toBeLessThan(m.speed)
+})
+
+it('reverses the step cycle only for deliberate backward motion',()=>{
+ expect(stepDirection(0,-1,0).sign).toBe(1)
+ expect(stepDirection(0,-1,0).twist).toBeCloseTo(0)
+ expect(stepDirection(0,1,0).sign).toBe(-1)
+ expect(stepDirection(1,.05,0).sign).toBe(1)
+ expect(stepDirection(1,0,0).twist).toBeLessThan(0)
+ expect(stepDirection(1,0,Math.PI/2).sign).toBe(-1)
 })

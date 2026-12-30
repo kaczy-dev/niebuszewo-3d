@@ -296,37 +296,43 @@ export function person(shirt:number,identity?:number){
 const sample=new Float32Array(13)
 function blend(clip:number[][],cycle:number,weight:number){
   if(weight<=0)return
-  const t=(cycle%1)*clip.length,index=Math.floor(t)
+  const t=((cycle-Math.floor(cycle))%1)*clip.length,index=Math.floor(t)
   const a=clip[index],b=clip[(index+1)%clip.length]
   for(let i=0;i<sample.length;i++)sample[i]+=weight*(a[i]+(b[i]-a[i])*(t-index)-sample[i])
 }
 
 export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
-  for(const actor of actors){
+  for(const actor of actors)if(actor.root===hero)animateActor(actor,dt,hero,firstPerson,false)
+}
+
+function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean,hidden:boolean){
     const {root,hips,upper,head,legs,knees,arms,elbows}=actor
-    if(!root.visible)continue
     const {air=0,squat=0,land=0,lean=0,brake=0,pose,dance}=root.userData
     const speed=Math.abs(root.userData.speed||0)
     actor.time+=dt
     actor.phase+=dt*Math.min(2.05,.48+speed*.26)*(actor.older?1.06:1)
     actor.pace=THREE.MathUtils.damp(actor.pace,speed,13,dt)
-    const {time,phase,pace}=actor
+    const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
+    root.userData.kick=Math.max(0,root.userData.kick-dt)
+    actor.wave=THREE.MathUtils.damp(actor.wave,root.userData.wave?1:0,11,dt)
+    // Keep clocks and queued gestures current even outside the camera.
+    if(hidden)return
+    const {time,pace}=actor
+    const phase=root===hero?(root.userData.gait??actor.phase):actor.phase
     const idle=1-THREE.MathUtils.smoothstep(pace,.05,1.1)
     const breath=Math.sin(time*1.72+.16*Math.sin(time*.49))
     const blinkTime=time%actor.blinkPeriod
     actor.blink[0]=THREE.MathUtils.smoothstep(blinkTime,.6,.665)*(1-THREE.MathUtils.smoothstep(blinkTime,.69,.79))
-    actor.wave=THREE.MathUtils.damp(actor.wave,root.userData.wave?1:0,11,dt)
-    const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
-    root.userData.kick=Math.max(0,root.userData.kick-dt)
     const strike=Math.sin(kick*Math.PI)*1.27
     if(dance)blend(clips.Dance,time*.68,1)
     else{
-      blend(clips.Idle,time*.4,1)
-      blend(clips.Walk,phase,Math.min(1,pace/1.5))
-      blend(clips.Jog_Fwd,phase,THREE.MathUtils.smoothstep(pace,1.7,4.2))
+      // Skip fully overwritten clips when a faster gait has full weight.
+      if(pace<1.5)blend(clips.Idle,time*.4,1)
+      if(pace<4.2)blend(clips.Walk,phase,Math.min(1,pace/1.5))
+      if(pace<7.2)blend(clips.Jog_Fwd,phase,THREE.MathUtils.smoothstep(pace,1.7,4.2))
       blend(clips.Sprint,phase,THREE.MathUtils.smoothstep(pace,4.2,7.2))
       blend(tempoCrouch(pace),phase,squat)
-      blend(clips.Jump,time*.8,air)
+      blend(clips.Jump,root===hero?(root.userData.jumpPhase??0):time*.8,air)
     }
     const ride=pose==='ride'
     hips.position.y=pose?(ride?.94:.54):sample[0]*1.036-land*.18
@@ -337,6 +343,9 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
     upper.visible=root!==hero||!firstPerson
     upper.scale.set(1+.006*breath,.999+.008*breath,1+.019*breath)
     upper.rotation.set(pose?(ride?.26:0):sample[1]*.62+brake+land*.25-strike*.12,pose?0:sample[2]*.74,pose?0:lean)
+    const twist=root===hero&&!pose&&!dance?(root.userData.twist??0):0
+    hips.rotation.y=twist
+    upper.rotation.y-=twist*.84
     const skid=root.userData.skid??0
     upper.rotation.x-=.33*skid
     upper.rotation.z+=.18*skid
@@ -345,7 +354,7 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
     const lookYaw=THREE.MathUtils.clamp(root.userData.lookYaw??0,-.65,.65)
     const lookPitch=THREE.MathUtils.clamp(root.userData.lookPitch??0,-.3,.3)
     const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+.042*actor.wave*Math.sin(time*7)
-    const yaw=-upper.rotation.y*.7+Math.sin(time*1.27)*.043+lookYaw
+    const yaw=-(upper.rotation.y+twist)*.7+Math.sin(time*1.27)*.043+lookYaw
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
     head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)
@@ -391,7 +400,6 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
         elbows[i].rotation.x=-.76-.12*Math.sin(time*2.7)
       }
     }
-  }
 }
 function tempoCrouch(speed:number){return speed>.22?clips.Crouch_Fwd:clips.Crouch_Idle}
 
@@ -424,7 +432,7 @@ export function crowdRenderer(scene:THREE.Scene){
   batch.setColorAt(batch.count++,color.setHex(tint))
  }
  const view=new THREE.Frustum(),projection=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),2)
- return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean)=>{
+ return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean,dt:number,firstPerson:boolean)=>{
   batch.castShadow=!low
   if(low){
    camera.updateMatrixWorld()
@@ -435,7 +443,11 @@ export function crowdRenderer(scene:THREE.Scene){
   const limit=(low?11:25)/Math.tan(camera.fov*Math.PI/360)
   for(const a of actors){
    const {root,hips,upper,head,shirt,skin,hair,shorts,sport}=a
-   if(!root.visible||root.parent!==scene)continue
+   if(!root.visible)continue
+   if(root.parent!==scene){
+    animateActor(a,dt,hero,firstPerson,false)
+    continue
+   }
    const distance=root.position.distanceToSquared(camera.position)
    const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+16<=batch.instanceMatrix.count
    // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
@@ -444,8 +456,12 @@ export function crowdRenderer(scene:THREE.Scene){
    hips.visible=!far
    if(low&&far){
     body.center.copy(pos);body.center.y+=1
-    if(!view.intersectsSphere(body))continue
+    if(!view.intersectsSphere(body)){
+     animateActor(a,dt,hero,firstPerson,true)
+     continue
+    }
    }
+   animateActor(a,dt,hero,firstPerson,false)
    if(shadows.count<=381&&distance<38**2&&pos.y>=-.025&&pos.y<.09&&!root.userData.pose&&!root.userData.window){
     contact(pos.x,pos.z,1.08)
     if(distance<12**2)for(const knee of a.knees){

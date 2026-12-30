@@ -6,7 +6,7 @@ import {flat37} from './flat37'
 import {lift,liftFloor} from './lift'
 import {courtyard} from './courtyard'
 import {wardrobe} from './wardrobe'
-import {motion} from './motion'
+import {motion,gaitAdvance,stepDirection} from './motion'
 import {room,botSlots,red} from './room'
 import {cameraRig} from './camera'
 import {places} from './places'
@@ -24,7 +24,7 @@ import R from '@dimforge/rapier3d-compat'
 import {block} from './block'
 import {estate} from './estate'
 import {football} from './football'
-import {person,animatePeople,crowdRenderer} from './people'
+import {person,crowdRenderer} from './people'
 import {newYear,partyGoal} from './newYear'
 import {groundShade} from './ground'
 import {environment} from './world'
@@ -57,7 +57,7 @@ async function init(){
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
  const {lawn,wind,updateDetail}=estate(scene,solid)
- const {door,floorHeight,upperFloors}=block(scene,solid)
+ const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
  const env=await environment(scene)
@@ -85,9 +85,9 @@ async function init(){
  controller.setSlideEnabled(true)
  const feet=new T.Vector3(),last=new T.Vector3(),forward=new T.Vector3(),move=new T.Vector3(),eye=new T.Vector3()
  let yaw=0,pitch=0,vy=0,ground=false,open=false,torch=false,playing=false,started=false
- let elapsed=0,charge=-1,step=0,clock=0,chirp=4,low=touch,crouch=false,stats=false
+ let elapsed=0,charge=-1,clock=0,chirp=4,low=touch,crouch=false,stats=false
  const keys=new Set<string>()
- let leaving=false,hints=true,eyeHeight=1.63,travel=0,lastTravel=0,lastYaw=0
+ let leaving=false,hints=true,eyeHeight=1.63,gait=0,lastGait=0,twist=0,lastYaw=0
  const motor=motion()
  const skull=new R.Ball(.275),identity=new T.Quaternion(),up=new T.Vector3(0,1,0)
  let center=.86
@@ -106,9 +106,9 @@ async function init(){
  const inside=()=>insideFlat()||Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
-  motor.reset(a);ground=false
+  motor.reset(a);ground=false;twist=0
   if(crouch){crouch=false;center=.86;capsule.setHalfHeight(.57)}
-  feet.set(x,y+.018,z);last.copy(feet);rig.snap();lastTravel=travel;lastYaw=yaw=a;pitch=-.11;vy=0;eyeHeight=feet.y+1.63
+  feet.set(x,y+.018,z);last.copy(feet);rig.snap();lastGait=gait;lastYaw=yaw=a;pitch=-.11;vy=0;eyeHeight=feet.y+1.63
   body.setTranslation({x,y:feet.y+.86,z},true)
   world.propagateModifiedBodyPositionsToColliders()
  }
@@ -464,7 +464,7 @@ async function init(){
  })
  const dt=1/60
  function tick(){
-  lastYaw=yaw;lastTravel=travel
+  lastYaw=yaw;lastGait=gait
   clock+=dt;notice-=dt;chirp-=dt
   if(chirp<0){if(feet.z>0)sound('bird',false,Math.sin(clock));chirp=4+Math.random()*9}
   if(charge>=0)charge=Math.min(1,charge+dt*1.25)
@@ -512,8 +512,12 @@ async function init(){
   last.copy(feet);feet.add(m)
   body.setNextKinematicTranslation({x:feet.x,y:feet.y+center,z:feet.z})
   avatar.userData.speed=Math.hypot(m.x,m.z)/dt
-  if(ground)travel+=Math.hypot(m.x,m.z)
-  if(!fleet.moving&&!city.riding&&walking&&ground&&(step-=Math.hypot(m.x,m.z))<0){sound('step',inside());step=speed>5?2.15:1.57}
+  if(ground&&walking&&avatar.userData.speed>.04&&!fleet.moving&&!city.riding&&!motor.sliding){
+   const direction=stepDirection(m.x,m.z,motor.facing)
+   twist=T.MathUtils.damp(twist,direction.twist,13,dt)
+   gait+=direction.sign*gaitAdvance(avatar.userData.speed*dt,avatar.userData.speed,crouch)
+   if(Math.floor(gait*2)!==Math.floor(lastGait*2))sound('step',inside())
+  }else twist=T.MathUtils.damp(twist,0,14,dt)
   const match=sport.playing
   if(lobby.slot===0)for(const id of lobby.ready){
    const p=lobby.players.get(id)
@@ -539,9 +543,13 @@ async function init(){
   avatar.position.lerpVectors(last,feet,alpha)
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
   motor.animate(avatar.userData,standing)
+  const phase=T.MathUtils.lerp(lastGait,gait,alpha)
+  avatar.userData.gait=standing&&!city.riding?phase:undefined
+  avatar.userData.twist=standing&&!city.riding?twist:0
+  avatar.userData.jumpPhase=T.MathUtils.clamp((4.8-vy)/9.6,0,.96)
   if(clock>=gestureUntil||sport.playing||!standing||city.riding||crouch||!ground||gesture===2&&motor.speed>.5)gesture=0
   avatar.userData.wave=gesture===1;avatar.userData.dance=gesture===2
-  avatar.rotation.y=(standing&&!rig.close?motor.facing:viewYaw)+Math.PI
+  avatar.rotation.y=(standing&&!rig.close?motor.interpolate(alpha):viewYaw)+Math.PI
   fleet.sync(avatar.position,viewYaw)
   if(fleet.index===1)avatar.position.y+=.16
   avatar.userData.pose=city.sitting||climate.sledding?'seat':city.riding?'ride':''
@@ -569,8 +577,8 @@ async function init(){
   const ball=sport.ball.translation()
   ambience(delta,feet.x,feet.y,feet.z,yaw,inside(),ball.x,ball.z)
   eye.copy(avatar.position)
-  const stride=ground&&rig.bob&&!fleet.moving&&!climate.sledding?Math.min(1,avatar.userData.speed/4):0
-  const head=eye.y+(city.sitting?1.2:city.riding?1.65:1.63-avatar.userData.squat*.44-avatar.userData.land*.16)+.018*stride*Math.sin(T.MathUtils.lerp(lastTravel,travel,alpha)*4)
+  const stride=ground&&rig.bob&&standing&&!city.riding&&!motor.sliding?Math.min(1,avatar.userData.speed/4):0
+  const head=eye.y+(city.sitting?1.2:city.riding?1.65:1.63-avatar.userData.squat*.44-avatar.userData.land*.16)+.018*stride*Math.sin(phase*Math.PI*4)
   eyeHeight=T.MathUtils.damp(eyeHeight,head,ground?19:42,delta)
   eye.y=eyeHeight
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
@@ -578,13 +586,13 @@ async function init(){
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
-  animatePeople(delta,avatar,rig.close)
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
-  renderCrowd(camera,avatar,low)
+  renderCrowd(camera,avatar,low,delta,rig.close)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
   updateDetail(camera.position,low)
+  updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
   if(notice<=0)msg('#notice','')

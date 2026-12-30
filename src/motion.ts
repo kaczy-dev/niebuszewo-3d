@@ -1,17 +1,32 @@
 import {MathUtils,Vector3} from 'three'
 
 const {damp,clamp}=MathUtils
+// Full left-right cycle, calibrated to the walk, jog and sprint poses.
+export function gaitAdvance(distance:number,speed:number,crouched:boolean){
+ const stride=crouched?1.18:1.43+1.12*MathUtils.smoothstep(speed,1.35,4.2)+1.08*MathUtils.smoothstep(speed,4.2,7.2)
+ return distance/stride
+}
+// Project the resolved displacement into the character's local frame.
+// A dead band near a sideways step keeps slight thumb drift from reversing it.
+export function stepDirection(dx:number,dz:number,facing:number){
+ const forward=-Math.sin(facing)*dx-Math.cos(facing)*dz
+ const side=-Math.cos(facing)*dx+Math.sin(facing)*dz
+ const sign=forward< -Math.abs(side)*.22?-1:1
+ return {sign,twist:clamp(Math.atan2(side*sign,Math.abs(forward)), -1.05,1.05)}
+}
 export function motion(){
  const velocity=new Vector3(),change=new Vector3()
- let skid=0,lockout=0,lastCrouch=false
+ let skid=0,lockout=0,lastCrouch=false,previousFacing=0,landing=0
  let facing=0,grace=0,queued=0,air=0,compression=0,lean=0,brake=0,squat=0,slide=0
  function reset(yaw:number){
   skid=lockout=0;lastCrouch=false
-  facing=yaw;velocity.setScalar(0)
+  previousFacing=facing=yaw;landing=0;velocity.setScalar(0)
   grace=queued=air=compression=lean=brake=squat=slide=0
  }
  function jump(){queued=.15}
  function update(delta:number,wish:Vector3,yaw:number,ground:boolean,free:boolean,grip:number,crouch:boolean,bike:boolean){
+  previousFacing=facing
+  landing=Math.max(0,landing-delta)
   grace=ground?.095:Math.max(0,grace-delta)
   const launch=queued>0&&grace>0&&!crouch&&!bike
   queued=launch?0:Math.max(0,queued-delta)
@@ -27,7 +42,9 @@ export function motion(){
   if(skid>0)wish.setScalar(0)
   const decel=speed>goal||velocity.dot(wish)<0
   const rate=skid>0?10*grip:ground?(bike?(decel?12:7):(decel?30:21))*grip:goal?6:1
-  change.copy(wish).sub(velocity).clampLength(0,rate*delta)
+  // Recover balance after a drop, without delaying braking or a buffered jump.
+  const balance=ground&&!bike&&!decel&&!launch?1-.44*landing/.22:1
+  change.copy(wish).sub(velocity).clampLength(0,rate*balance*delta)
   velocity.add(change)
   const intended=skid>0?facing:free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
   const difference=Math.atan2(Math.sin(intended-facing),Math.cos(intended-facing))
@@ -51,6 +68,7 @@ export function motion(){
    const fraction=clamp(-(velocity.x*dx+velocity.z*dz)/correction,0,1)
    velocity.x+=dx*fraction;velocity.z+=dz*fraction
   }
+  if(impact>6.5)landing=.22
   if(impact>2.6){compression=Math.min(1,impact/6);air=0}
   slide=Math.hypot(actual.x,actual.z)/dt
  }
@@ -60,5 +78,5 @@ export function motion(){
   data.air=onFoot?air:0;data.land=onFoot?compression:0
   data.squat=onFoot?squat:0;data.lean=onFoot?lean:0;data.brake=onFoot?brake:0
  }
- return {reset,jump,update,resolve,animate,get facing(){return facing},get speed(){return slide}}
+ return {reset,jump,update,resolve,animate,interpolate:(alpha:number)=>MathUtils.lerp(previousFacing,facing,alpha),get sliding(){return skid>0},get facing(){return facing},get speed(){return slide}}
 }
