@@ -1,0 +1,85 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const server=process.argv[2]?null:await preview({preview:{port:4196,strictPort:true,host:'127.0.0.1'}})
+const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+for(const mobile of [true,false]){
+ const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1100,height:660},hasTouch:mobile,isMobile:mobile})
+ p.setDefaultTimeout(30000)
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ const c=await p.context().newCDPSession(p)
+ const walk=async x=>{
+  const send=(type,touchPoints=[])=>c.send('Input.dispatchTouchEvent',{type,touchPoints})
+  if(mobile){
+   const b=await p.locator('#stick').boundingBox()
+   const center={x:b.x+b.width/2,y:b.y+b.height/2}
+   await send('touchStart',[center]);await send('touchMove',[{...center,y:center.y-35}])
+  }else await p.keyboard.down('w')
+  try{await p.waitForFunction(x=>qa.state().x<x,x)}
+  finally{if(mobile)await send('touchEnd');else await p.keyboard.up('w')}
+  await p.waitForTimeout(450)
+ }
+ const hit=async key=>mobile?p.locator('#key'+key).tap():p.keyboard.press(key)
+ const shot=async n=>p.screenshot({path:'../../work/'+n+(mobile?'m':'d')+'.png'})
+ try{
+ p.setDefaultNavigationTimeout(60000)
+ await p.goto((process.argv[2]||'http://127.0.0.1:4196')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
+ await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+ const press=id=>mobile?p.locator('#'+id).tap():p.locator('#'+id).click()
+ const shaderErrors=[]
+ p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
+ const click=locator=>mobile?locator.tap():locator.click()
+ await press('go')
+
+ const at=async(n,x,z,yaw=0)=>{
+  await p.evaluate(([n,x,z,yaw])=>{qa.warp(x,n*2.88,z,yaw);qa.look(-.14)},[n,x,z,yaw])
+  await p.waitForTimeout(500)
+  await p.waitForFunction(()=>qa.state().ground)
+  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-n*2.88)<.15)
+ }
+ const use=async()=>{await hit('KeyE');await p.waitForTimeout(380)}
+ const travel=async n=>{
+  await use()
+  await click(p.locator('#lift [data-level="'+n+'"]'))
+  await p.waitForFunction(()=>!document.querySelector('#lift').open)
+  await p.waitForFunction(()=>qa.state().ground)
+  assert.ok(Math.abs((await p.evaluate(()=>qa.state().y))-n*2.88)<.15)
+ }
+ await at(0,2.2,-2.03)
+ await use();await shot('lift')
+ await click(p.locator('#lift .leave'))
+ await travel(7);await shot('floor7')
+ await walk(-1.7)
+ await at(7,.1,-1.85,Math.PI)
+ await use()
+ await at(7,2.2,-2.03);await travel(9)
+ await walk(-2);await use()
+ await p.waitForFunction(()=>qa.state().x< -3.4)
+ await shot('hall37')
+ await walk(-10.2)
+ await at(9,-10.7,-3.78,.41)
+ await p.evaluate(()=>document.querySelector('#hud').hidden=true)
+ await shot('salon37')
+ await at(9,-6.3,-4.2);await shot('kitchen37')
+ await p.evaluate(()=>document.querySelector('#hud').hidden=false)
+ await at(9,-12.5,-7);await use()
+ assert.match(await p.locator(mobile?'#keyKeyE':'#action').innerText(),/Włącz TV/)
+ await at(9,-13,-4.55);await use()
+ assert.equal(await p.evaluate(()=>qa.state().sitting),true)
+ await use()
+ await at(9,-4.55,-1.85,-Math.PI/2);await use()
+ await p.waitForFunction(()=>qa.state().x> -3.4)
+ await at(9,2.2,-2.03);await travel(11)
+ await at(11,-2.2,-2.04);await use()
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.osiedle96).letter),1)
+ await at(11,2.2,-2.03);await travel(4)
+ await at(4,0,-1.86);await use()
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.osiedle96).letter),2)
+ await at(4,2.2,-2.03);await travel(1);await travel(0)
+ assert.deepEqual(shaderErrors,[])
+ assert.deepEqual(errors,[]);console.log(mobile?'lift touch OK':'lift desktop OK')
+ }catch(e){await shot('liftIssue');console.log(await p.locator('body').innerText());throw e}
+ await p.close()
+}
+}finally{await browser.close();await server?.close()}

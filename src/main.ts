@@ -2,6 +2,8 @@ import {venue} from './arcade'
 import {frameBudget} from './frameBudget'
 import {streetName} from './west'
 import './style.css'
+import {flat37} from './flat37'
+import {lift,liftFloor} from './lift'
 import {courtyard} from './courtyard'
 import {wardrobe} from './wardrobe'
 import {motion} from './motion'
@@ -93,7 +95,10 @@ async function init(){
   world.propagateModifiedBodyPositionsToColliders()
  }
  const rig=cameraRig(camera,world,capsule)
- const inside=()=>Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
+ const updateFlat=flat37(scene,solid)
+ const tv=scene.getObjectByName('telewizor37')!
+ const insideFlat=()=>feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0&&feet.y>9*floorHeight-.5&&feet.y<10*floorHeight
+ const inside=()=>insideFlat()||Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
   motor.reset(a);ground=false
@@ -209,6 +214,43 @@ async function init(){
  const bike=scene.getObjectByName('rower')
  let parkedYaw=0
  warp(0,0,6)
+ const elevator=lift(()=>{menu(true);el('#menu').hidden=true;pauseAudio(false)},run,n=>{
+  warp(2.22,n*floorHeight,-2.03,Math.PI/2)
+  notify(n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
+ })
+ function buildingAction(use=false){
+  if(entry||!inside())return ''
+  const {x,y,z}=feet
+  const near=(a:number,b:number,r:number)=>Math.hypot(x-a,z-b)<r
+  if(insideFlat()){
+   if(near(-3.52,-1.85,1.52)){
+    if(use){sound('door',true);warp(-2.2,9*floorHeight,-1.85,-Math.PI/2)}
+    return 'Wyjdź na klatkę'
+   }
+   if(near(-12.52,-8.33,1.85)){
+    if(use){tv.visible=!tv.visible;sound('door',true)}
+    return tv.visible?'Wyłącz TV':'Włącz TV'
+   }
+   return ''
+  }
+  if(Math.abs(y-9*floorHeight)<.3&&near(-3.23,-1.85,1.56)){
+   if(use){sound('door',true);warp(-4.55,9*floorHeight,-1.85,Math.PI/2)}
+   return 'Wejdź · 37'
+  }
+  const floor=liftFloor(x,y,z)
+  if(floor>=0){if(use)elevator.open(floor);return 'Winda'}
+  if(!city.mail&&Math.abs(y-11*floorHeight)<.3&&near(-2.44,-3.32,1.75)){
+   if(use)city.letter()
+   return 'Weź list'
+  }
+  if(city.mail===1&&Math.abs(y-4*floorHeight)<.4&&yard.neighbours96.action==='Leon'){
+   if(use)city.letter()
+   return 'Oddaj list'
+  }
+  const name=yard.halls.action
+  if(use&&name)yard.halls.talk()
+  return name
+ }
  const atDoor=()=>Math.hypot(feet.x,feet.z)<2.65&&feet.y<1
  const atPitch=()=>Math.abs(feet.x)<15&&feet.z>9&&feet.z<51
  const entrance=()=>feet.y<.8&&district.doors.find(([,x,z])=>Math.hypot(feet.x-x,feet.z-z)<1.86)
@@ -263,6 +305,7 @@ async function init(){
    notify('Brak miejsca na wyjście.');return
   }
   if(!sport.playing&&!city.riding&&!city.sitting){
+   if(buildingAction(true))return
    if(entry&&atDoor()){exitDoor();return}
    const doorGoal=entrance()
    if(doorGoal){
@@ -284,7 +327,7 @@ async function init(){
   }
   if(!sport.playing&&city.interact()){
    if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
-   if(city.sitting)yaw=feet.x>0?Math.PI/2:-Math.PI/2
+   if(city.sitting)yaw=insideFlat()?0:feet.x>0?Math.PI/2:-Math.PI/2
    return
   }
   if(!sport.playing&&yard.neighbours96.talk())return
@@ -424,7 +467,7 @@ async function init(){
   body.setNextKinematicTranslation({x:feet.x,y:feet.y+center,z:feet.z})
   avatar.userData.speed=Math.hypot(m.x,m.z)/dt
   if(ground)travel+=Math.hypot(m.x,m.z)
-  if(!fleet.moving&&!city.riding&&walking&&ground&&(step-=Math.hypot(m.x,m.z))<0){sound('step',feet.z<0&&feet.z>-13&&Math.abs(feet.x)<4);step=speed>5?2.15:1.57}
+  if(!fleet.moving&&!city.riding&&walking&&ground&&(step-=Math.hypot(m.x,m.z))<0){sound('step',inside());step=speed>5?2.15:1.57}
   const match=sport.playing
   if(lobby.slot===0)for(const id of lobby.ready){
    const p=lobby.players.get(id)
@@ -457,8 +500,11 @@ async function init(){
   if(fleet.index===1)avatar.position.y+=.16
   avatar.userData.pose=city.sitting||climate.sledding?'seat':city.riding?'ride':''
   if(city.sitting){
-   avatar.position.set(Math.sign(feet.x)*20,.015,city.bench??feet.z)
-   avatar.rotation.y=feet.x>0?-Math.PI/2:Math.PI/2
+   if(insideFlat()){avatar.position.set(-13,9*floorHeight+.1,-3.7);avatar.rotation.y=Math.PI}
+   else{
+    avatar.position.set(Math.sign(feet.x)*20,.015,city.bench??feet.z)
+    avatar.rotation.y=feet.x>0?-Math.PI/2:Math.PI/2
+   }
   }
   if(bike){
    if(city.riding){parkedYaw=move.x*move.x+move.z*move.z>.000001?Math.atan2(-move.z,move.x):yaw+Math.PI/2;avatar.rotation.y=parkedYaw+Math.PI/2}
@@ -469,7 +515,8 @@ async function init(){
   updateClub(feet,clock,city.hidden,yaw)
   updateShop(feet,delta)
   city.update()
-  yard.update(delta,playing&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting)
+  updateFlat(feet)
+  yard.update(delta,playing&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat())
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   sport.sync()
@@ -484,7 +531,7 @@ async function init(){
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
-  map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints,lobby.players,lobby.slot)
+  map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
   animatePeople(delta,avatar,rig.close)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   env(delta,camera,feet,torch,level,climate.rain,climate.period)
@@ -500,9 +547,9 @@ async function init(){
    const next=tour.find((_,i)=>!(visited&(1<<i)))
    msg('#roomBadge',(sport.playing?(red(lobby.slot)?'Czerwoni':'Niebiescy'):next?'Razem · '+next[0]:'Trasa ✓')+' · '+lobby.players.size+'/5')
   }
-  msg('#place',stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'SPOŻYWCZY':inClub?'PUB POD SUMEM':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||streetName(feet.x,feet.z)|| (feet.x>50&&feet.z>69?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
+  msg('#place',stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'SPOŻYWCZY':inClub?'PUB POD SUMEM':insideFlat()?'MIESZKANIE 37':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||streetName(feet.x,feet.z)|| (feet.x>50&&feet.z>69?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
   const doorGoal=entrance(),vehicle=fleet.near(feet)
-  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||yard.neighbours96.action||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
+  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||yard.neighbours96.action||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':''))
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
@@ -526,6 +573,11 @@ async function init(){
  function frame(now:number){
   requestAnimationFrame(frame)
   const diff=now-prev;prev=now
+  if(elevator.active){
+   elevator.update(Math.min(.15,diff*.001))
+   if(elevator.active)renderer.render(elevator.studio,elevator.lens)
+   return
+  }
   if(clothes.open){
    clothes.preview(Math.min(.05,diff/1000))
    renderer.render(clothes.studio,clothes.lens)

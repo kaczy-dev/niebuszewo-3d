@@ -9,7 +9,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
+ const progress={letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
  try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',0,16],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
@@ -156,7 +156,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const n=nearby()
   if(n===1&&progress.tape===1)return 'Oddaj kasetę'
   if(n>=0)return n===2&&hidden>=0?'Złap Darka':'Rozmawiaj · '+locals[n]![0]
-  if(bench())return 'Usiądź'
+  if(bench()||Math.hypot(feet.x+13,feet.z+4.35,feet.y-25.92)<1.17)return 'Usiądź'
   return ''
  }
  function interact(){
@@ -206,6 +206,12 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i)=>[name,()=>{close();select(i+1)}]))
  }
  return {action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+  get mail(){return progress.letter},
+  letter(){
+   if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}
+   else if(progress.letter===1){progress.letter=2;progress.cash+=5;progress.rep++;toast('Leon: Rachunek za telefon?! · +5 zł · Reputacja +1')}
+   save()
+  },
   reward(){progress.cash+=5;progress.xp[0]=Math.min(5,progress.xp[0]!+1);save()},
   release(){if(ride){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},

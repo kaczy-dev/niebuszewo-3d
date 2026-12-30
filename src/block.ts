@@ -248,7 +248,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   batch()
   // The concrete shell is recessed enough to show individual panel joints.
   for(const s of [-1,1]){
-    box(s*17.69,H/2,-6.5,28.62,H,12.76,0x696861,render,true)
+    if(s>0)box(s*17.69,H/2,-6.5,28.62,H,12.76,0x696861,render,true)
+    else{
+      // Leave the actual ninth-floor volume for flat 37.
+      const y=9*floorHeight
+      box(-17.69,y/2,-6.5,28.62,y,12.76,0x696861,render,true)
+      box(-17.69,11*floorHeight,-6.5,28.62,2*floorHeight,12.76,0x696861,render,true)
+      box(-23.9,y+1.44,-6.5,16.2,2.88,12.76,0x696861,render,true)
+      box(-9.59,y+1.44,-11.24,12.42,2.88,3.28,0x696861,render,true)
+    }
     box(s*17.69,H/2,-.12,28.62,H,.24,0x696861,render,true)
     box(s*31.5,H/2,-6.5,1,H,13,0x777366,render,true)
     for(let i=0;i<4;i++)for(let f=0;f<12;f++){
@@ -396,7 +404,25 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(.81,y+1.44,-.344,.035,2.88,.035,ivory)
       box(.728,y+.43,-.35,.065,.066,.065,0x785734)
     }
-    plaque(2.47,y+1.74,-3.365,.41,.38,[f?String(f):'P'],'#2d4d47','#fff2c8')
+    // Lift on the main landings, with ribbed glass and enamel number plates.
+    const liftX=2.49
+    box(liftX,y+1.11,-3.346,1.22,2.22,.094,0x293535)
+    box(liftX,y+1.095,-3.273,1.075,2.13,.061,0x416258,paint)
+    box(liftX,y+1.055,-3.234,.024,2.095,.019,0x182925)
+    for(const side of [-1,1]){
+      const x=liftX+side*.263
+      box(x,y+1.484,-3.225,.184,.67,.031,0x1d2827)
+      box(x,y+1.484,-3.205,.132,.608,.016,0x94a5a0,frosted)
+      box(x,y+.158,-3.228,.471,.231,.031,0x99978c,stone)
+      for(let j=0;j<4;j++)box(x,y+.428+.044*j,-3.224,.27,.021,.022,dark)
+    }
+    box(1.807,y+1.235,-3.288,.123,.285,.134,chrome)
+    box(1.807,y+1.228,-3.209,.077,.077,.036,0xffb655,glow)
+    box(liftX,y+.021,-3.169,1.24,.04,.32,chrome)
+    plaque(liftX,y+2.406,-3.329,.96,.29,['WINDA   •   '+(f||'P')],'#243e39','#fff3d4')
+    if(f)plaque(-2.44,y+1.69,-3.32,.46,.49,[f?String(f):'P'],'#2d4d47','#fff2c8')
+    if(f===9)plaque(-2.44,y+1.15,-3.32,1.08,.291,['←  MIESZKANIE 37'],'#864032','#fff2dc')
+    if(f===11)plaque(-2.44,y+1.15,-3.32,1.08,.291,['POCZTA    45–46'],'#864032','#fff2dc')
     if(f===11) {
       box(-.91,y+.51,-3.4,1.82,1.02,.06,green,metal,true)
       break
@@ -441,7 +467,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(.32,mid+1.04,-8.375,.049,.46,.085,chrome)
     box(.78,mid+1.25,-8.63,.105,.23,.087,chrome)
     box(.78,mid+1.25,-8.58,.058,.058,.026,0x882919)
-    plaque(-.99,mid+1.58,-8.652,.53,.27,['DŹWIG','OSOBOWY'],'#f1e8c9','#272e2f')
+    plaque(-.99,mid+1.58,-8.652,.53,.27,['POMIESZCZ.','TECHNICZNE'],'#f1e8c9','#272e2f')
     if(f%3===2)batch()
   }
   // The terrain extends beneath the whole building at y=0.

@@ -1,0 +1,13 @@
+#lift{width:min(310px,92vw);max-height:92dvh;background:linear-gradient(112deg,#59655d,#324840);color:#fff3d4;border:4px ridge #acaa94;border-radius:12px;padding:20px;box-shadow:0 12px 54px #0009;touch-action:pan-y}
+#lift::backdrop{background:#09090255}
+#lift header,#lift footer{display:block;text-align:center;letter-spacing:2px;font:bold 12px Arial}
+#lift output{display:block;text-align:center;padding:11px 0;background:#221a15;color:#ffbe72;font:bold 17px monospace;border:2px inset #948f7d;border-radius:4px;margin:12px 0}
+#lift .floors{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+#lift .floors button{padding:0;width:54px;height:54px;border:4px ridge #c6bda8;background:#232822;color:ivory;box-shadow:0 4px 5px #0006;font-size:19px;border-radius:50%;justify-self:center}
+#lift .floors button:disabled{background:#fbb05b;color:#142327;opacity:1;cursor:default}
+#lift .floors button:enabled:is(:hover,:active){border-color:#ffcc74;color:#ffcc74}
+#lift .leave{margin-top:14px;width:100%;padding:12px}
+#lift.travelling{position:fixed;inset:auto 0 5vh;padding:0 10px;width:180px;pointer-events:none}
+#lift.travelling>:not(output){display:none}
+#lift.travelling::backdrop{background:none}
+@media(max-height:520px){#lift{width:min(510px,95vw);padding:11px}#lift .floors{grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:6px}#lift .floors button{width:44px;height:44px}#lift output,#lift .leave{margin:6px 0;padding:6px}}
