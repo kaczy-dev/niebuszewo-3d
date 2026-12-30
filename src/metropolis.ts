@@ -49,7 +49,13 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   signs.set(name,material);return material
  }
  const concrete=new T.MeshStandardMaterial({color:0xabaaa0})
- async function load(x:number,z:number){
+ const hashes=new WeakMap<Row,string>()
+ function release(old:T.Group){
+  old.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose()})
+ }
+ async function load(x:number,z:number,stream=false){
+  if(!stream&&!busy&&group&&Math.hypot(x-cx,z-cz)<65)return true
+  const yieldFrame=stream?()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())):undefined
   const token=++version
   busy=true
   try{
@@ -68,15 +74,27 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    for(const tile of tiles)for(const r of tile){
     const p=r[1]
     if(p.every(([u])=>u<x-360)||p.every(([u])=>u>x+360)||p.every(([,v])=>v<z-360)||p.every(([,v])=>v>z+360))continue
-    unique.set(JSON.stringify(r),r)
+    let key=hashes.get(r)
+    if(!key){key=JSON.stringify(r);hashes.set(r,key)}
+    unique.set(key,r)
    }
    if(!unique.size)return false
    const next=Array.from(unique.values()),draw:Row[]=[]
+   const mobile=matchMedia('(pointer:coarse)').matches
    const walls:number[]=[],indices:number[]=[]
    const buildings:Row[]=[]
+   if(yieldFrame)await yieldFrame()
+   let deadline=performance.now()+3
    for(let r of next){
+    if(yieldFrame&&performance.now()>deadline){
+     await yieldFrame()
+     if(token!==version)return false
+     deadline=performance.now()+3
+    }
     let [kind,p,height]=r
     if(kind===7)continue
+    if(mobile&&kind!==6&&p.every(([a,b])=>(a-x)**2+(b-z)**2>285**2)&&p.length<60&&
+      (p.every(([a])=>a>x+260)||p.every(([a])=>a<x-260)||p.every(([,b])=>b>z+260)||p.every(([,b])=>b<z-260)))continue
     let path=p.map(([u,v])=>Array.from(fromOSM(u,v)))
     if(kind===1){
      if(overlaps(path)){
@@ -110,7 +128,8 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     }
     draw.push(r)
    }
-   const nextGroup=terrain(draw,x,z)
+   const nextGroup=await terrain(draw,x,z,yieldFrame)
+   if(token!==version){release(nextGroup);return false}
    nextGroup.rotation.y=Math.PI/2;nextGroup.position.set(-.2,.001,-6.1)
    const paths=next.filter(r=>r[0]===3)
    const entrances=new T.Group()
@@ -176,7 +195,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    nextGroup.add(entrances)
    if(group){
     scene.remove(group)
-    group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose()})
+    release(group)
    }
    if(collider)world.removeCollider(collider,false)
    collider=walls.length?world.createCollider(R.ColliderDesc.trimesh(new Float32Array(walls),new Uint32Array(indices))):undefined
@@ -187,9 +206,13 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   }finally{if(token===version)busy=false}
  }
  return {load,entryAngles,rows:()=>rows,
+  occlude(hidden:boolean){
+   if(group)group.visible=!hidden
+   ground.visible=!hidden
+  },
   update(x:number,z:number){
    if(!busy&&Math.max(Math.abs(x-cx),Math.abs(z-cz))>100){
-    cx=x;cz=z;void load(x,z).catch(console.warn)
+    void load(x,z,true).then(ok=>{if(!ok&& !busy){cx=x;cz=z}}).catch(console.warn)
    }
   },
   arrivalYaw(x:number,z:number){

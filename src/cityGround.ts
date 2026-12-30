@@ -61,7 +61,8 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
  const close:Row[]=[],far:Row[]=[]
  for(const row of rows)if(row[0]===6){
   const [x,z]=row[1][0]
-  ;(Math.hypot(x-cx,z-cz)<(mobile?105:145)?close:far).push(row)
+  const distance=Math.hypot(x-cx,z-cz)
+  if(distance<(mobile?250:320))(distance<(mobile?105:145)?close:far).push(row)
  }
  const transform=new T.Object3D(),tint=new T.Color()
  const set=(mesh:T.InstancedMesh,i:number)=>{
@@ -71,8 +72,9 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
   if(!trees.length)continue
   const near=trees===close,cardCount=mobile?9:14
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.085,.218,1,near?7:5,1,true),wood,trees.length*(near?4:1))
-  const crowns=new T.InstancedMesh(crownShape(near?1:0),leaves,trees.length*3)
+  const crowns=new T.InstancedMesh(crownShape(near?1:0),leaves,trees.length*(near?3:1))
   const sprays=near?new T.InstancedMesh(new T.PlaneGeometry(),fronds,trees.length*cardCount):null
+  if(!near)trunks.userData.distant=crowns.userData.distant=true
   group.add(trunks,crowns)
   if(sprays)group.add(sprays)
   trees.forEach(([,[[x,z]]],i)=>{
@@ -80,6 +82,12 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
    const shape=Math.sin(x*8.01-z*3.23),w=h*(1+.17*shape),hue=.224+.039*Math.cos(x*7+z)
    transform.position.set(x,h*.27,z);transform.rotation.set(0,0,0)
    transform.scale.set(h*.132,h*.54,h*.132);set(trunks,i)
+   if(!near){
+    transform.position.set(x,h*.665,z)
+    transform.scale.set(w*.32,h*.346,w*.317);transform.rotation.y=seed*6
+    set(crowns,i);crowns.setColorAt(i,tint.setHSL(hue,.35,.326+.024*seed))
+    return
+   }
    for(let j=0;j<3;j++){
     const a=j*2.094+seed*8,r=w*(.147-.026*j),y=h*(.575+j*.086)
     if(near){
@@ -106,9 +114,10 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
   })
  }
 }
-export function terrain(rows:Row[],centerX:number,centerZ:number){
- const group=cityBuildings(rows.filter(r=>r[0]===1))
+export async function terrain(rows:Row[],centerX:number,centerZ:number,yieldFrame?:()=>Promise<void>){
+ const group=await cityBuildings(rows.filter(r=>r[0]===1),yieldFrame)
  for(const k of [2,3,4,5]){
+  if(yieldFrame)await yieldFrame()
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
   const y=[0,0,.048,.025,0,.012][k]
   function add(x:number,z:number){points.push(x,y,z);uv.push(x/5,z/5)}
@@ -135,8 +144,9 @@ export function terrain(rows:Row[],centerX:number,centerZ:number){
   g.setAttribute('normal',new T.Float32BufferAttribute(points.map((_,i)=>+(i%3===1)),3))
   group.add(new T.Mesh(g,mats[k]))
  }
+ if(yieldFrame)await yieldFrame()
  plantTrees(group,rows,centerX,centerZ)
- group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=o.material!==fronds&&o.material!==lawn&&o.material!==mats[2]&&o.material!==mats[3]&&o.material!==mats[5];o.receiveShadow=true}})
+ group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=!o.userData.distant&&o.material!==fronds&&o.material!==lawn&&o.material!==mats[2]&&o.material!==mats[3]&&o.material!==mats[5];o.receiveShadow=true}})
  return group
 }
 

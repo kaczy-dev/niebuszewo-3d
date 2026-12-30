@@ -87,7 +87,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
   const target=sun.target.position
   // Keep the light transform and cached depth map in sync between refreshes.
   sun.shadow.autoUpdate=!low
-  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=2){
+  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=3){
    anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/resolution)
    sun.position.copy(target).add(sunOffset)
    sun.shadow.needsUpdate=true

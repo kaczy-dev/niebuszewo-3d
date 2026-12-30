@@ -4,7 +4,7 @@ type Row=[number,number[][],number,string]
 type Pixel={x:number,y:number}
 const clamp=(zoom:number)=>Math.max(.006,Math.min(12,zoom))
 
-export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:number)=>void){
+export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:number,z:number)=>void){
  const mini=document.createElement('canvas')
  mini.className='cityMini'
  mini.setAttribute('role','button')
@@ -21,6 +21,7 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`
  document.body.append(dialog)
  const sheet=dialog.querySelector('canvas')!
+ let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,lastGoalX=Infinity,lastGoalZ=Infinity
  let target:readonly [number,number]|undefined
  let x=0,z=0,yaw=0,cx=0,cz=0,zoom=1,last=-Infinity,queued=false
  // Rows are immutable. Let the cached extent disappear with an unloaded tile.
@@ -47,7 +48,7 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
   c.fillStyle='#efe6cf';c.fillRect(0,0,w,h)
   const layers:Row[][]=Array.from({length:9},()=>[])
   const left=(-ox-30)/scale,right=(w-ox+30)/scale,top=(-oy-30)/scale,bottom=(h-oy+30)/scale
-  for(const row of getRows()){
+  for(const row of getRows(full)){
    const [k,points]=row
    if(!layers[k]||!points.length||!full&&k>=7||scale<.2&&(k===3||k===6||k===7)||scale<.08&&k===1)continue
    const [minX,minZ,maxX,maxZ]=bounds(row)
@@ -183,7 +184,7 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
  dialog.querySelector<HTMLButtonElement>('.cityHere')!.onclick=locate
  dialog.querySelector<HTMLButtonElement>('.cityWide')!.onclick=()=>{
   let l=x,r=x,t=z,b=z
-  for(const [k,pts] of getRows())if(k===2||k===8)for(const [u,v] of pts){
+  for(const [k,pts] of getRows(true))if(k===2||k===8)for(const [u,v] of pts){
    l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v)
   }
   cx=(l+r)/2;cz=(t+b)/2
@@ -199,6 +200,9 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
   x=u;z=v;yaw=angle
   const now=performance.now()
   if(now-last<(dialog.open?300:115))return
+  if(!dialog.open&&now-last<900&&Math.abs(lastYaw-yaw)<.015&&Math.abs(x-lastX)+Math.abs(z-lastZ)<.16&&
+   lastGoalX===goal?.[0]&&lastGoalZ===goal?.[1])return
+  lastX=x;lastZ=z;lastYaw=yaw;lastGoalX=goal?.[0]??Infinity;lastGoalZ=goal?.[1]??Infinity
   last=now
   if(dialog.open)refresh()
   else draw(false)

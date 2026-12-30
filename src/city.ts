@@ -125,7 +125,7 @@ async function load(x:number,z:number,jump=false,name=''){
    unique.set(JSON.stringify(r),r)
   }
   if(!unique.size)throw Error('empty')
-  const next=Array.from(unique.values()),group=terrain(next,x,z)
+  const next=Array.from(unique.values()),group=await terrain(next,x,z)
   if(district){
    scene.remove(district)
    district.traverse(m=>{if(m instanceof T.Mesh)m.geometry.dispose();if(m instanceof T.InstancedMesh)m.dispose()})

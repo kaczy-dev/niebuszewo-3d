@@ -73,6 +73,7 @@ function smoothLathe(mesh:THREE.LatheGeometry,rings:number){
 function tailor(target:THREE.Group,material=cloth){
   const pieces:THREE.BufferGeometry[]=[]
   const lids:[number,number][]=[]
+  const irises:[number,number][]=[]
   let count=0
   function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0){
     if(material!==cloth&&geometry.type!=='LatheGeometry'){
@@ -114,6 +115,9 @@ function tailor(target:THREE.Group,material=cloth){
       draw()
       lids.push([start,count])
     },
+    iris:(draw:()=>void)=>{
+      const start=count;draw();irises.push([start,count])
+    },
     custom:(geometry:THREE.BufferGeometry,color:number)=>part(geometry,color,0,0,0),
     folded:(color:number,y:number,z:number,top:number,bottom:number,h:number,depth:number,side:number)=>
       part(foldedFabric(top,bottom,h,depth,side),color,0,y,z),
@@ -134,7 +138,10 @@ function tailor(target:THREE.Group,material=cloth){
           blink.setY(i,(.035-pos.getY(i))*.94)
         }
         geometry.morphTargetsRelative=true
-        geometry.morphAttributes.position=[blink]
+        // Move only irises, pupils and catchlights. Eye whites and lashes stay fixed.
+        const gaze=new THREE.BufferAttribute(new Float32Array(pos.count*3),3)
+        for(const [a,b] of irises)for(let i=a;i<b;i++)gaze.setX(i,.004)
+        geometry.morphAttributes.position=[blink,gaze]
       }
       const mesh=new THREE.Mesh(geometry,material)
       mesh.castShadow=true
@@ -259,7 +266,9 @@ export function person(shirt:number,identity?:number){
   const lip=older?0x8c4e42:0xa75e50
   const chin=new THREE.Color(skin).multiplyScalar(1-.8*skull.userData.beard).getHex()
   face.oval(chin,0,-.054,.097,.06,.04,.038)
-  face.oval(lip,0,-.041,.136,.03,.006,.004)
+  const mouthWidth=.03+.002*Math.sin(variant*3.4)
+  face.oval(lip,0,-.041,.136,mouthWidth,.005,.004)
+  for(const s of [-1,1])face.oval(lip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
   face.oval(0x57352b,0,-.037,.139,.032,.002,.003)
   face.oval(skin,0,.013,.131,.017,.041,.021,-.31)
 
@@ -271,9 +280,11 @@ export function person(shirt:number,identity?:number){
     if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{
       face.oval(0xece3d6,s*.046,.037,.119,.02,.008,.008)
+      face.iris(()=>{
       face.oval(iris,s*.045,.037,.126,.007,.007,.004)
       face.oval(0x181618,s*.045,.037,.129,.004,.005,.002)
       face.oval(white,s*.044,.041,.131,.0016,.0016,.0016)
+      })
       face.oval(0x684b3e,s*.046,.045,.121,.022,.002,.005,0,s*.035)
     })
     if(longHair&&!headphones)face.oval(0xd4ac61,s*.122,-.024,.008,.007,.009,.009)
@@ -287,7 +298,8 @@ export function person(shirt:number,identity?:number){
       face.oval(ink,s*.143,.016,0,.035,.063,.055)
       face.oval(0xe4ac4b,s*.172,.016,0,.009,.04,.034)
     }
-    face.oval(hair,s*.047,.057,.12,.028,.004,.006,0,s*.06)
+    face.oval(hair,s*.047,.057,.12,.028,older?.005:.0038,.006,0,s*(.04+.12*Math.sin(variant)))
+    face.oval(shadowTone,s*.117,.009,.012,.008,.015,.005)
     face.oval(hair,s*.108,.077,-.021,.02,.061,.079)
   }
   face.oval(hair,0,.108,-.023,.133,.107,.147)
@@ -459,6 +471,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const lookYaw=THREE.MathUtils.clamp(root.userData.lookYaw??0,-.65,.65)
     const lookPitch=THREE.MathUtils.clamp(root.userData.lookPitch??0,-.3,.3)
     const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+.042*actor.wave*Math.sin(time*7)
+    const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
+    const fixation=THREE.MathUtils.clamp((lookYaw-head.rotation.y)*1.45+glance,-1,1)
+    actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
     const yaw=-(upper.rotation.y+twist)*.7+Math.sin(time*1.27)*.043+lookYaw
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)

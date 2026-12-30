@@ -139,27 +139,30 @@ function batch(){
       const lod=new THREE.LOD()
       lod.position.copy(pivot)
       lod.addLevel(mesh,0)
-      lod.addLevel(new THREE.Group(),135,.13)
+      lod.addLevel(new THREE.Group(),matchMedia("(pointer:coarse)").matches?95:135,.13)
       group.add(lod)
     }else group.add(mesh)
   }
   return {point,strip,index,count:()=>p.length/3,add}
 }
 
-export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Group{
+export async function cityBuildings(rows:[number,number[][],number,string][],yieldFrame?:()=>Promise<void>):Promise<THREE.Group>{
   const group=new THREE.Group(),wall=batch(),roof=batch()
   const cells=new Map<string,ReturnType<typeof batch>>()
   const enamel=new THREE.Color(0x355450),glass=new THREE.Color(0x486573)
   const concrete=new THREE.Color(0xb7b4a9),steel=new THREE.Color(0x505751)
   const palette=[0xfff8e6,0xe6e1d8,0xf4ddbf,0xe3e6dc,0xf2e5d6,0xdbdfdb,0xf2d5bf]
   const plinth=new THREE.Color(0x736c62),trim=new THREE.Color(0x77736a)
+  let deadline=performance.now()+3
   for(const [kind,polygon,height,shape] of rows){
+    if(yieldFrame&&performance.now()>deadline){await yieldFrame();deadline=performance.now()+3}
     if(kind!==1||polygon.length<3||!Number.isFinite(height)||height<=0)continue
     const corners=polygon.map(([x,z])=>new THREE.Vector2(x,z))
     if(THREE.ShapeUtils.isClockWise(corners))corners.reverse()
     const first=corners[0]
     const key=Math.abs(Math.floor(first.x*731+first.y*313))
-    const tint=new THREE.Color(palette[key%palette.length])
+    const lucznicza=height===36&&polygon.some(([u,v])=>Math.abs(u+6.4)<.2&&Math.abs(v+66.1)<.25)
+    const tint=new THREE.Color(lucznicza?0xffefbf:palette[key%palette.length])
     let ridge=-1
     const pitched=['gabled','hipped','half-hipped','pyramidal','mansard','gambrel'].includes(shape)
     // Split only rectangular gables. Arbitrary concave footprints retain
@@ -179,8 +182,13 @@ export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Gr
       if(span<.001)continue
       const blank=span<1.95||eave<2.8
       wall.strip(a,b,-.32,base,.012,.2,.022,.033,plinth,.27,.87)
-      wall.strip(a,b,base,top,blank?.01:((key+i)%4)*.25,(key%4)*.25,
-        blank?.021:Math.max(1,Math.round(span/3.3))*.25,levels*.25,tint,.67,1)
+      const u=blank?.01:((key+i)%4)*.25,w=blank?.021:Math.max(1,Math.round(span/3.3))*.25
+      if(lucznicza){
+        const floor=(top-base)/levels
+        for(const [low,high,color] of [[0,4,0xffef88],[4,10,span<6?0xffde90:0xfff2cd],[10,levels,0xffac89]]){
+          wall.strip(a,b,base+low*floor,base+high*floor,u,(key%4+low)*.25,w,(high-low)*.25,new THREE.Color(color),low?.94:.72,1)
+        }
+      }else wall.strip(a,b,base,top,u,(key%4)*.25,w,levels*.25,tint,.67,1)
       wall.strip(a,b,top,eave,.012,.2,.022,.033,trim)
       if(span>=6&&!blank){
         // One detail draw per visible 64 m cell. The façade remains intact
@@ -240,6 +248,7 @@ export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Gr
   }
   if(wall.index.length){
     const [walls,caps]=buildingMaterials()
+    if(yieldFrame)await yieldFrame()
     wall.add(group,walls);roof.add(group,caps)
     for(const detail of cells.values())detail.add(group,walls,true)
   }

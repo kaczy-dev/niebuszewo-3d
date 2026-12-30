@@ -21,7 +21,7 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  document.body.append(search)
  const input=search.querySelector('input')!,list=search.querySelector('#places')!
  let overview:Row[]=[],places:Record<string,[number,number]>={},names:string[]=[],keys:string[]=[]
- const map=cityMap(panel.querySelector('#mini')!,()=>overview.concat(rows()),jump)
+ const map=cityMap(panel.querySelector('#mini')!,full=>full?overview.concat(rows()):rows(),jump)
  cityRadio(tune,()=>hud.querySelector('#place')?.textContent||'Szczecin')
  const dialogs=[search,document.querySelector<HTMLDialogElement>('.cityAtlas')!,document.querySelector<HTMLDialogElement>('#cityRadio')!]
  for(const d of dialogs){
@@ -71,7 +71,7 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
   if(e.code==='KeyT')tune.click()
  })
  return (x:number,z:number,yaw:number,visible:boolean,goal:readonly [number,number])=>{
-  panel.hidden=!visible
+  if(panel.hidden===visible)panel.hidden=!visible
   if(visible)map.update(x,z,yaw,goal)
  }
 }

@@ -54,6 +54,13 @@ export function flat37(scene:T.Scene,solid:Solid){
   }
  });parquet.repeat.set(5,4)
  panel(-9.59,.004,-4.95,12.1,9,parquet,0,true)
+ // The skirting and crown trim hide the cut ends of the vertical boards.
+ for(const z of [-.633,-3.09]){
+  for(const [x,w] of (z> -1?[[-6.3,5.25]]:[[-8.03,1.77],[-4.8,2.32]])){
+   box(x,.056,z,w,.113,.065,dark,false,1)
+   box(x,2.58,z,w,.086,.073,oak,false,1)
+  }
+ }
  // Hall, timber lining, door surrounds and coat rack.
  box(-9,1.32,-6.12,.14,2.64,6.54,cream,true)
  box(-9,1.32,-.69,.14,2.64,.4,oak,true)
@@ -159,7 +166,36 @@ export function flat37(scene:T.Scene,solid:Solid){
  for(let i=0;i<28;i++)box(-12.8+.276*Math.cos(i*.224),.57,-5.7+.276*Math.sin(i*.224),.07,.021,.07,cream,false,3)
  for(let i=0;i<6;i++)box(-12.8+.117*Math.cos(i*1.05),.64,-5.7+.117*Math.sin(i*1.05),.13,.14,.13,i%2?rust:0x819047,false,3)
  // Lace curtains, radiator and potted plants by the window.
- box(-12.41,1.55,-.56,4.62,1.86,.064,0xc0e1e9,false,4)
+ // Paired living-room panes with deep painted reveals.
+ const view=texture(c=>{
+  const sky=c.createLinearGradient(0,0,0,512)
+  sky.addColorStop(0,'#86b7d0');sky.addColorStop(.58,'#e6ede7');sky.addColorStop(1,'#93a778')
+  c.fillStyle=sky;c.fillRect(0,0,512,512)
+  for(let n=0;n<7;n++){
+   const x=n*81-28,y=290+Math.sin(n*2)*56
+   c.fillStyle=n%2?'#c5bfab':'#bcc1b5';c.fillRect(x,y,74,236)
+   c.fillStyle='#8c9899';c.fillRect(x,y,74,5)
+   for(let j=0;j<9;j++)for(let k=0;k<5;k++)c.fillRect(x+5+k*14,y+12+j*23,8,11)
+  }
+  for(let i=0;i<80;i++){
+   c.fillStyle=i%2?'#778e69':'#8ba07a'
+   c.beginPath();c.arc(i*7,484+24*Math.sin(i),32+13*Math.cos(i*3),0,Math.PI*2);c.fill()
+  }
+  const mist=c.createLinearGradient(0,0,512,312)
+  mist.addColorStop(0,'#fff7dd88');mist.addColorStop(.61,'#fffef441');mist.addColorStop(1,'#fffef4a0')
+  c.fillStyle=mist;c.fillRect(0,0,512,512)
+ })
+ panel(-12.41,1.55,-.606,4.62,1.86,view,Math.PI)
+ for(const y of [.66,2.44])box(-12.41,y,-.645,4.62,.08,.102,cream)
+ for(const x of [-14.69,-10.13])box(x,1.55,-.64,.086,1.86,.096,cream)
+ for(const x of [-13.48,-11.34]){
+  box(x,1.46,-.718,.032,.17,.052,0xb6ab92)
+  box(x,1.51,-.749,.116,.026,.027,cream)
+ }
+ box(-12.41,.84,-.687,4.61,.043,.15,0xcdbca7)
+ for(const y of [.15,.51])box(-12.41,y,-.7,3.54,.052,.084,0x897357)
+ box(-10.74,.51,-.77,.16,.075,.08,0x9c7d52)
+ box(-10.68,.56,-.77,.085,.063,.085,cream,false,2)
  for(let i=-1;i<=1;i++)box(-12.41+i*1.18,1.55,-.64,.063,1.86,.074,cream)
  box(-12.41,.62,-.69,4.83,.083,.32,cream)
  for(let i=0;i<32;i++)box(-13.94+i*.099,.337,-.71,.078,.494,.165,cream)
@@ -181,6 +217,16 @@ export function flat37(scene:T.Scene,solid:Solid){
    box(x,y+.242,y>1?-8.45:-8.524,.182,.039,.043,dark)
   }
  }
+ const backsplash=texture(c=>{
+  c.fillStyle='#9f9784';c.fillRect(0,0,512,512)
+  for(let i=0;i<16;i++)for(let j=0;j<2;j++){
+   const x=i*32,y=j*256
+   c.fillStyle=(i+j)%7===0?'#adc2b1':'#e9dfc3';c.fillRect(x+1,y+5,31,248)
+   c.fillStyle='#fff9';c.fillRect(x+2,y+7,29,6)
+   c.fillStyle='#58432a33';c.fillRect(x+2,y+244,29,7)
+  }
+ })
+ panel(-6.3,1.27,-9.36,5.22,.63,backsplash)
  for(const x of [-7.96,-7.58])for(const z of [-8.75,-9.12])box(x,.975,z,.317,.045,.317,black,false,2)
  box(-5,.972,-8.97,.94,.045,.526,0x6a766d)
  box(-5,1.142,-9.215,.034,.315,.034,cream)

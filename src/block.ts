@@ -347,7 +347,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     hues.push(new THREE.Color(tint))
   }
   const dark=0x343936,chrome=0x9b9b8c,ivory=0xe1dcc8,green=0x33564b
-  const panel=[0xbab5a5,0xcac5b9,0xc5c1b6,0xbfbcae,0xb4b2a7]
+  // Szczecinolog's 2022 view of nos. 37–43: warm render, yellow bays and salmon parapet.
+  const panel=[0xf1dfae,0xf3e7bf,0xf4e4b7,0xf5eac5,0xeee1bc]
+  const peach=0xe29a74,lemon=0xe4dc78
+  function elevationColor(x:number,f:number){
+    const offset=Math.abs(x)>19?1:0
+    if(f>=11-offset)return peach
+    if(f<3+offset||x>14&&x<25||x< -24)return lemon
+    return panel[Math.abs(Math.round(x/3.2))%panel.length]
+  }
   const panes=[0x627780,0x40525b,0x37484e,0x7d8988,0x4a585b,0x586365]
   const pick=(a:number[])=>a[Math.floor(rand()*a.length)]
   // OSM 56447482: four stair bays ~5.2 m wide, projecting ~2.5 m.
@@ -363,7 +371,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   bandContext.fillStyle=recess;bandContext.fillRect(0,0,512,512)
   relief(channel,.52)
   for(const [index,x] of bays.entries()){
-    const band=[0x935846,0x966448,0x985e49,0x935846][index]
+    const band=[0xe9aa88,0xe9a182][index]
     const base=2.61
     box(x,(H+base)/2,depth/2,5.16,H-base,depth,0x857c6e,render)
     box(x,base+.08,depth/2,5.32,.16,depth+.19,0x72685b,stone)
@@ -376,18 +384,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     for(let f=1;f<12;f++){
       const y=f*floorHeight
-      box(x,y+1.43,depth+.03,4.78,2.84,.08,0x565c59,channel)
+      box(x,y+1.43,depth+.03,4.78,2.84,.08,0xc38569,channel)
       for(const a of [-1,1]){
         const tint=new THREE.Color(band).multiplyScalar(.79+.23*age())
         box(x+a*1.73,y+1.43,depth+.12,1.13,2.85,.19,tint.getHex(),channel)
-        box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,0xb4ac9a,render)
+        box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,f>=10?peach:0xf0d494,render)
       }
       windowUnit(x,y+1.54,depth+.1,1,1.94,1.92,true)
       box(x,y+.22,depth+.16,2.28,.39,.11,0x797e74,channel)
       box(x,y+.024,depth+.19,4.9,.05,.11,dark)
     }
     // Lift motor rooms and terrestrial TV aerials.
-    box(x,H+1.16,-4,4.24,2.1,4.8,0xa39e91,render)
+    box(x,H+1.16,-4,4.24,2.1,4.8,peach,render)
     box(x,H+2.27,-4,4.52,.17,5.08,dark)
     for(let n=0;n<6;n++)box(x,H+1.16+n*.101,-1.56,1.72,.055,.12,dark)
     box(x+1.3,H+3.82,-3,.061,3.2,.061,dark)
@@ -409,7 +417,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(s*17.69,H/2,-.12,28.62,H,.24,0x696861,render,true)
     box(s*31.5,H/2,-6.5,1,H,13,0x777366,render,true)
     for(let i=0;i<4;i++)for(let f=0;f<12;f++){
-      box(s*32,f*floorHeight+1.44,-1.625-3.25*i,.08,2.85,3.22,i===1?0xab7457:pick(panel),render)
+      box(s*32,f*floorHeight+1.44,-1.625-3.25*i,.08,2.85,3.22,f>=10?peach:f<4?lemon:i===1?0xeedda9:pick(panel),render)
     }
   }
   for(const side of [-1,1]){
@@ -472,17 +480,26 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         const x=(i-8.5)*3.2+(i<9?-3.2:3.2)
         if(s===1&&bays.some(b=>Math.abs(x-b)<2.6))continue
         const balcony=(i%5===2||i===8||i===9)&&f>0
-        box(x,y+1.44,z,3.17,2.85,.115,balcony?0x9b8973:pick(panel),panels[+balcony])
+        box(x,y+1.44,z,3.17,2.85,.115,balcony?0xcbbd91:elevationColor(x,f),panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
         if(balcony){
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
-          box(x,y+.65,z+s*1.52,3.03,.82,.09,pick([0x83918b,0xb7b5a3,0xa89977]),parapet)
+          const shield=(i+f*7)%11===0?0xe9e5d4:i%2?0xcac764:0xd9d569
+          box(x,y+.65,z+s*1.52,3.03,.83,.09,shield,parapet)
+          box(x,y+.204,z+s*1.57,3.16,.104,.074,ivory)
+          box(x,y+1.068,z+s*1.57,3.06,.04,.055,0x9c9b89)
+          // A few owners have fitted sliding panes within the balcony reveal.
+          if((i*3+f*5)%13===2){
+            box(x,y+1.94,z+s*1.43,2.93,1.63,.036,0x80999e,windows[(i+f)%4])
+            for(const a of [-1.46,-.49,.49,1.46])box(x+a,y+1.95,z+s*1.467,.047,1.72,.05,ivory)
+            box(x,y+1.11,z+s*1.46,2.97,.057,.06,ivory)
+          }
           for(const a of [-1,1]){
-            box(x+a*1.49,y+.73,z+s*.81,.072,1.05,1.48,0xbab9ac,render)
+            box(x+a*1.49,y+.73,z+s*.81,.072,1.05,1.48,0xe9e1ba,render)
             box(x+a*1.49,y+1.27,z+s*.81,.065,.055,1.48,dark)
           }
           box(x,y+1.27,z+s*1.52,3.06,.055,.065,dark)
-          for(let k=-2;k<=2;k++)box(x+k*.75,y+.74,z+s*1.58,.04,1.09,.04,dark)
+          for(const k of [-1,0,1])box(x+k*1.49,y+.74,z+s*1.58,.035,1.09,.04,0x85836e)
           if(s===1&&f<=5&&(i+f*3)%4===0){
             for(const a of [-1,1])box(x+a*1.43,y+2.32,1.16,.025,.78,.026,dark)
             box(x,y+1.94,1.16,2.88,.012,.012,dark)
@@ -515,7 +532,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         box(a*1.6,y+1.44,z,3.17,2.85,.11,pick(panel),render)
         windowUnit(a*1.6,y+1.61,z-.074,s,1.88,1.49)
       }
-      for(const a of [-1,1])box(a*17.65,y+.09,z+s*.075,28.74,.18,.06,f?0x979487:dark,render)
+      for(const a of [-1,1])box(a*17.65,y+.09,z+s*.075,28.74,.18,.06,f?elevationColor(a*17.65,f):dark,render)
     }
     batch(detail)
     const flowers=new THREE.InstancedMesh(flowerShape,flowerMat,blooms.length)
@@ -524,10 +541,16 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     detail.add(flowers)
     blooms.length=hues.length=0
   }
+  const stairGroups:THREE.Group[]=[]
   // From within the footprint's width, the solid shell hides the opposite
   // elevation. Keep both at corners, above the roof and inside the building.
   function updateFacade(eye:THREE.Vector3){
     const sheltered=Math.abs(eye.x)<31&&eye.y>=0&&eye.y<H-.2
+    const inCore=Math.abs(eye.x)<3.5&&eye.z<.5&&eye.z> -9
+    for(let i=0;i<stairGroups.length;i++){
+      const delta=eye.y-(i*3+1.5)*floorHeight
+      stairGroups[i].visible=inCore?Math.abs(delta)<floorHeight*2.85:i===0&&eye.z> -4&&Math.abs(eye.x)<35
+    }
     back.visible=!sheltered||eye.z<.3
     front.visible=!sheltered||eye.z> -13.3
   }
@@ -546,11 +569,19 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x-.1*a,y+.99,z-.34,.038,.2,.05,chrome)
     box(x-.14*a,y+1.04,z-.29,.06,.025,.14,chrome)
     box(x-.1*a,y+1.49,z,.02,.034,.034,dark)
+    // Woven doormats and worn brass threshold strips.
+    box(x-.42*a,y+.013,z,.54,.022,.84,[0x735139,0x495346,0x834c38][n%3],paint)
+    box(x-.13*a,y+.02,z,.054,.03,.98,0xb29b70)
+    for(const edge of [-1,1])box(x-.42*a,y+.026,z+edge*.35,.51,.006,.02,0xc3a475)
     box(x-.09*a,y+1.34,z-.64,.046,.09,.06,ivory)
     plaque(x-.102*a,y+1.73,z,.188,.104,[String(n)],'#2e312d','#f3d9a1',-a*Math.PI/2)
   }
   for(let f=0;f<12;f++){
-    if(f===3)parent=upperFloors
+    if(f%3===0){
+      const floors=new THREE.Group()
+      ;(f===0?scene:upperFloors).add(floors)
+      stairGroups.push(floors);parent=floors
+    }
     const y=f*floorHeight
     box(0,y-.09,-1.7,6.8,.18,3.4,0xbfb8a7,landing,true)
     lamp(y+2.7,-1.9)
@@ -676,7 +707,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   box(0,2.855,1.03,4.45,.085,2.33,0x535754)
   lamp(2.62,.89)
   for(const a of [-1,1]){
-    box(a*1.65,1.31,.154,1.49,2.62,.142,0xb6ab95,channel)
+    box(a*1.65,1.31,.154,1.49,2.62,.142,0xdda480,channel)
     box(a*.947,1.2,.09,.093,2.4,.34,green)
     box(a*1.89,2.36,.636,.089,.092,1.39,green,metal,false,-.52)
     box(a*1.65,.175,.237,1.49,.35,.05,0x554f48,stone)
@@ -711,11 +742,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const steel=new THREE.MeshStandardMaterial({color:green,roughness:.5})
   const wired=new THREE.MeshStandardMaterial({color:0x71928b,transparent:true,opacity:.38,depthWrite:false})
   const handle=new THREE.MeshStandardMaterial({color:chrome,metalness:.4})
+  const leaves=new Map<THREE.Material,THREE.Matrix4[]>()
   function leaf(x:number,y:number,z:number,w:number,h:number,d:number,m=steel){
-    const part=new THREE.Mesh(cube,m)
-    part.position.set(x,y,z);part.scale.set(w,h,d)
-    part.castShadow=m!==wired;part.receiveShadow=true
-    door.add(part)
+    if(!leaves.has(m))leaves.set(m,[])
+    leaves.get(m)!.push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
   }
   leaf(.9,1.41,0,1.67,1.83,.022,wired)
   leaf(.9,.26,0,1.79,.5,.067)
@@ -724,6 +754,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   for(const a of [-1,1]){
     leaf(1.6,1.12,a*.139,.041,.5,.044,handle)
     for(const y of [.892,1.347])leaf(1.6,y,a*.078,.04,.041,.132,handle)
+  }
+  for(const [material,parts] of leaves){
+    const mesh=new THREE.InstancedMesh(cube,material,parts.length)
+    parts.forEach((m,i)=>mesh.setMatrixAt(i,m))
+    mesh.castShadow=material!==wired;mesh.receiveShadow=true;door.add(mesh)
   }
   return {door,floorHeight,upperFloors,updateFacade}
 }

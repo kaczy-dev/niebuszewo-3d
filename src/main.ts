@@ -35,7 +35,14 @@ import {groundShade} from './ground'
 import {environment} from './world'
 import {sound,mute,unlock,ambience,pauseAudio} from './sound'
 import {pitchRadar} from './radar'
-const el=(s:string)=>document.querySelector<HTMLElement>(s)!
+const hudNodes=new Map<string,HTMLElement>()
+function el(s:string){
+ const cached=hudNodes.get(s)
+ if(cached?.isConnected)return cached
+ const node=document.querySelector<HTMLElement>(s)!
+ if(node)hudNodes.set(s,node)
+ return node
+}
 const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent=t}
 const params=new URLSearchParams(location.search)
 async function init(){
@@ -416,7 +423,7 @@ async function init(){
  const budget=frameBudget()
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.05,Math.sqrt(740000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
+  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.05,Math.sqrt(740000/(innerWidth*innerHeight))):budget.scale*Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
@@ -637,6 +644,12 @@ async function init(){
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
   updateDetail(camera.position,low,camera.fov)
+  const eyePos=camera.position
+  // Only cull the street through opaque interior walls, never through the lobby door.
+  const enclosed=insideFlat()&&eyePos.y>25.9&&eyePos.y<28.65&&eyePos.x< -3.4&&eyePos.x> -15.7&&eyePos.z<-.4&&eyePos.z> -9.45
+  const stairs=Math.abs(eyePos.x)<3.3&&eyePos.z<-.45&&eyePos.z> -8.3&&
+   (eyePos.y>2.88||camera.matrixWorld.elements[10]>.85)
+  town.occlude(enclosed||stairs)
   updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
@@ -695,7 +708,7 @@ async function init(){
   else{sec+=diff;count++}
   if(sec>=1000){
    fps=Math.round(count*1000/sec);count=sec=0
-   if(low&&budget.sample(fps))resize()
+   if(budget.sample(fps))resize()
   }
   const delta=Math.min(.12,diff*.001)
   elapsed+=delta
