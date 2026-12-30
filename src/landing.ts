@@ -101,6 +101,35 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   let tape:'idle'|'borrow'|'rewind'|'return'|'done'='idle'
   let readyAt=0
   let call:'idle'|'find'|'report'|'done'='idle'
+  let laundry:'waiting'|'dropped'|'found'|'done'='waiting'
+  let pegs:T.InstancedMesh|undefined
+  function laundryLine(name:string,manual:boolean){
+    if(name==='Paweł'){
+      if(manual&&laundry==='waiting'){
+        laundry='dropped'
+        pegs=new T.InstancedMesh(new T.BoxGeometry(.032,.026,.12),new T.MeshLambertMaterial(),3)
+        const transform=new T.Matrix4()
+        for(let i=0;i<3;i++){
+          pegs.setMatrixAt(i,transform.makeRotationY(i*1.1).setPosition(-.28+i*.27,3*2.88+.015,-1.7-i*.09))
+          pegs.setColorAt(i,new T.Color([0xff5933,0xffd91c,0x55caff][i]))
+        }
+        scene.add(pegs)
+      }
+      if(laundry==='dropped')return 'Rozsypałem spinacze! Kucnij przy kolorowych spinaczach przed moimi butami.'
+      if(laundry==='found')return 'Oddaj je pani Zofii obok, zawiesi pranie.'
+      if(laundry==='done')return 'Teraz mama przypięła mi koszyk do rękawa.'
+    }
+    if(name==='Pani Zofia'){
+      if(laundry==='dropped')return 'Paweł szuka spinaczy. Kucnij przy nich, zanim wpadną do windy!'
+      if(laundry==='found'){
+        if(!manual)return 'Masz moje spinacze? Podaj, proszę!'
+        laundry='done'
+        reward?.()
+        return 'Wreszcie! '+(reward?'Masz piątaka. ':'')+'Ostatnio po skarpetki szłam aż na Tarczową.'
+      }
+      if(laundry==='done')return 'Skarpetki wiszą parami. Nareszcie!'
+    }
+  }
   let door=0
   const lastKnock=new Map<number,number>()
   function knock(){
@@ -171,7 +200,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    const line=cassette(name,manual)??phone(name,manual)
+    const line=laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)
     if(line)say(name,line)
     else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){
@@ -196,6 +225,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
       ? Math.floor((feet.y+1)/2.88) : 0
     const changed=next!==floor
+    if(pegs)pegs.visible=next===3&&laundry==='dropped'
     if(changed){
       for(const {model} of pool)if(model)model.visible=false
       floor=next;greeted=reply=false;focusUntil=0;nextChat=time+4.5
@@ -226,12 +256,15 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
         model.rotation.y=rest
         model.visible=true
         model.userData.speed=0
+        model.userData.squat=0
       }
       const dx=feet.x-model.position.x,dz=feet.z-model.position.z
       const distance=Math.hypot(dx,dz)
       const same=Math.abs(feet.y-model.position.y)<.48
       if(same&&distance<best){nearest=n;best=distance}
       const attentive=same&&distance<1.85
+      const searching=name==='Paweł'&&laundry==='dropped'
+      if(name==='Paweł')model.userData.squat=T.MathUtils.damp(model.userData.squat,searching?1:0,9,dt)
       // Visit the window or look towards the lift, staying in a personal lane.
       const period=13+(i+floor)%6,phase=(time+i*4+floor*3)%period
       const pace=phase<4?1:0
@@ -240,7 +273,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const targetX=yielding?x+(dx>0?-.31:.31):x
       const step=Math.min(.09,dt)*.76
       const mx=T.MathUtils.clamp(targetX-model.position.x,-step,step)
-      const mz=attentive?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
+      const mz=attentive||searching?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
       model.position.x+=mx;model.position.z+=mz
       model.userData.speed=T.MathUtils.damp(model.userData.speed,dt>0?Math.hypot(mx,mz)/dt:0,10,dt)
       const partner=n===group[0]?group[1]:group[0]
@@ -250,9 +283,16 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const delta=yaw-model.rotation.y
       model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-5*dt))
       model.userData.lookYaw=attentive?0:.32*Math.sin(time*1.6+i*2)
-      model.userData.lookPitch=attentive&&crouched?.4:yielding?.16:0
+      model.userData.lookPitch=searching?.55:attentive&&crouched?.4:yielding?.16:0
       model.userData.wave=time>=actor.waveFrom&&time<actor.waveUntil
       model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil
+    }
+    if(pegs?.visible&&crouched&&Math.abs(feet.y-8.64)<.3&&Math.hypot(feet.x,feet.z+1.79)<1.05){
+      pegs.visible=false
+      laundry='found'
+      greeted=true;reply=false;focusUntil=time+3.8;nextChat=time+12
+      say('Paweł','Wszystkie trzy! Daj je pani Zofii po lewej.')
+      return
     }
     if(nearest&&!door&&time>=nextReaction&&(hello||duck)){
       const [slot,name]=nearest

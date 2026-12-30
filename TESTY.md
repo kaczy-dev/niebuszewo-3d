@@ -144,3 +144,9 @@ tools/city.mjs weryfikuje pozycję na parterze i po wyjściu dla numerów 31, 33
 107 testów jednostkowych. tools/touch.mjs w emulacji dotyku przeszedł bez przenoszenia między biegami. Po korekcie prześwitu na schodach maksymalny odstęp niższego buta w próbkach z podparciem wyniósł 3,01 cm w górę i 0,8 cm w dół. Nie zarejestrowano penetracji większej niż 1 mm. tools/online.mjs potwierdził odwołanie zbiórki na obu klientach.
 
 Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Pierwsze otwarcia w trzech procesach 4734, 4614 i 4650 ms. Odświeżenia w jednym procesie w trzech kontekstach 2917, 3098 i 3353 ms. Marsz i doczytywanie p95 19 ms, pierwszy widok drzew maksymalnie 24 ms, powrót 19 ms. W pierwszych dwunastu klatkach po starcie maksimum 50 ms.
+
+### Skok, spinacze i zbiórka zespołu
+
+110 testów jednostkowych. W Chrome tools/touch.mjs potwierdził skok na półpiętrze, dalszy marsz po schodach oraz zebranie spinaczy i nagrodę. tools/online.mjs potwierdził komunikat o przybyciu całej drużyny i odwołanie spotkania u obu graczy.
+
+WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5429, 4982 i 4767 ms. Marsz i doczytywanie p95 19 ms, pierwszy widok drzew maksymalnie 24 ms, powrót 20 ms. Próba generowania betonu w dodatkowym wątku przyniosła w ostatniej serii medianę 5258 ms i klatkę 133 ms przy wejściu. Odrzucono ją i potwierdzono ponowny build wersji rD-ZvmJ3.

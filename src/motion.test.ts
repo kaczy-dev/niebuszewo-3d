@@ -10,6 +10,25 @@ function drive(m:ReturnType<typeof motion>,x:number,ground=true,grip=1){
  m.resolve(v,dt,0)
  return jump
 }
+it('flexes gradually after contact and releases the pose on a new jump',()=>{
+ const m=motion(),pose:Record<string,number>={}
+ const sample=()=>{m.animate(pose,true);return pose.land}
+ m.resolve({x:0,z:0},dt,4.8)
+ expect(sample()).toBe(0)
+ drive(m,0)
+ const first=sample()
+ expect(first).toBeGreaterThan(0)
+ expect(first).toBeLessThan(.2)
+ for(let i=0;i<4;i++)drive(m,0)
+ expect(sample()).toBeCloseTo(.8,2)
+ for(let i=0;i<20;i++)drive(m,0)
+ expect(sample()).toBe(0)
+ m.resolve({x:0,z:0},dt,9)
+ drive(m,0)
+ m.jump()
+ expect(drive(m,0)).toBe(true)
+ expect(sample()).toBe(0)
+})
 it('accelerates, turns and brakes without crossing zero',()=>{
  const m=motion()
  drive(m,7)

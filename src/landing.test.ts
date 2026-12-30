@@ -167,3 +167,24 @@ it('matches apartment plates and keeps the lift, flat 37 and inactive hall free'
  expect(visit(-2.82,9,-1.85)).not.toContain('Zapukaj')
  expect(visit(2.82,7,-1.85)).not.toContain('Zapukaj')
 })
+
+it('collects dropped pegs only on the correct landing and pays once on handover',()=>{
+ const scene=new Scene(),feet=new Vector3(0,8.64,-1.79),say=vi.fn(),reward=vi.fn()
+ const halls=landing(scene,feet,say,reward)
+ halls.update(.1,true,true)
+ halls.talk()
+ const pegs=scene.children.find(o=>o.type==='Mesh'||o.type==='InstancedMesh')!
+ halls.update(.1,true,false)
+ expect(scene.getObjectByName('Paweł')!.userData.squat).toBeGreaterThan(0)
+ halls.update(.1,false,true,false,true)
+ expect(pegs.visible).toBe(false)
+ halls.update(.1,true,false)
+ expect(pegs.visible).toBe(true)
+ halls.update(.1,true,true,false,true)
+ expect(pegs.visible).toBe(false)
+ feet.x=-2.4;feet.z=-1
+ halls.update(.1,true,true)
+ expect(reward).not.toHaveBeenCalled()
+ halls.talk();halls.talk()
+ expect(reward).toHaveBeenCalledTimes(1)
+})

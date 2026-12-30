@@ -294,7 +294,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   relief(parapet,.3)
   // One shared panorama, projected onto a virtual plane across the courtyard.
   // Shifting the eye moves the reflection independently of curtains and blinds.
-  const skyline=canvasMap(1024,512,c=>{
+  const skyline=canvasMap(1024*interiorScale,512*interiorScale,c=>{
+    c.scale(interiorScale,interiorScale)
     const sky=c.createLinearGradient(0,0,0,512)
     sky.addColorStop(0,'#8eb9e1');sky.addColorStop(.72,'#ebf3f5')
     sky.addColorStop(.73,'#96a07f');sky.addColorStop(1,'#536254')
@@ -302,8 +303,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     for(let i=0;i<3;i++){
       const left=i*364-18,top=136+i*37
       c.fillStyle='#656a66';c.fillRect(left,top,270,378-top)
+      // The first gable crosses the panorama seam. Repeat its sliver on
+      // the opposite edge so the reflection slides continuously as we turn.
+      if(left<0)c.fillRect(1024+left,top,-left,378-top)
       c.fillRect(left+37,top-12,31,13)
       c.fillStyle='#878c87';c.fillRect(left+22,top+3,248,375-top)
+      // Parapet cap, shaded lift overrun and rooftop TV aerial.
+      c.fillStyle='#525958';c.fillRect(left,top,270,3)
+      if(left<0)c.fillRect(1024+left,top,-left,3)
+      c.fillRect(left+37,top-12,6,12)
+      const mast=left+90+i*46
+      c.fillRect(mast,top-32,2,32)
+      c.fillRect(mast-9,top-28,20,2);c.fillRect(mast-6,top-23,14,2)
       for(let j=top+11;j<370;j+=22)for(let k=left+30;k<left+260;k+=24){
         c.fillStyle=grain()<.4?'#5c6872':'#39454d'
         c.fillRect(k,j,14,12)
@@ -312,11 +323,23 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     for(let n=0;n<41;n++){
       const x=grain()*1024,top=245+grain()*96
       c.fillStyle='#404941';c.fillRect(x,top,3,378-top)
+      if(x>1021)c.fillRect(x-1024,top,3,378-top)
+      // Paint each crown in two passes instead of filling 90 individual
+      // discs. Group sunlit sprays toward the upper left of the crown.
+      const shade=new Path2D(),tips=new Path2D()
       for(let j=0;j<90;j++){
         const a=grain()*Math.PI*2,r=grain()*41
-        c.fillStyle=grain()<.35?'#45584b':'#35493f'
-        c.beginPath();c.arc(x+Math.cos(a)*r,top+Math.sin(a)*r*1.38,3+grain()*8,0,Math.PI*2);c.fill()
+        const dx=Math.cos(a)*r,dy=Math.sin(a)*r*1.38
+        const path=grain()<.34-dy*.006-dx*.003?tips:shade
+        const radius=3+grain()*8,u=x+dx,v=top+dy
+        path.moveTo(u+radius,v);path.arc(u,v,radius,0,Math.PI*2)
+        if(u<radius||u+radius>1024){
+          const wrap=u<radius?u+1024:u-1024
+          path.moveTo(wrap+radius,v);path.arc(wrap,v,radius,0,Math.PI*2)
+        }
       }
+      c.fillStyle='#35493f';c.fill(shade)
+      c.fillStyle='#52634d';c.fill(tips)
     }
   })
   skyline.wrapS=THREE.RepeatWrapping

@@ -96,3 +96,33 @@ it('guides teammates vertically and counts only nearby players on the same floor
  pin.clear(1)
  expect(pin.progress(local,team,30201)).toBe('')
 })
+
+it('confirms a gathering once after the whole active team stays together',()=>{
+ const pin=rendezvous()
+ const host:Pose=[0,6,0,0,0,0,0,0,0,43*32,-1]
+ const guest:Pose=[3,6,0,0,0,0,0,0,0,43*32,-1]
+ const players=new Map<number,Pose>([[0,host]])
+ const ready=new Set<number>()
+ const done=(now:number)=>pin.gathered(players,ready,true,now)
+ pin.mark(0,host,0)
+ expect(done(0)).toBe(false)
+ expect(done(1000)).toBe(false)
+ players.set(1,guest)
+ expect(done(2000)).toBe(false)
+ ready.add(1)
+ expect(done(3000)).toBe(false)
+ guest[1]=9
+ expect(done(3700)).toBe(false)
+ guest[1]=6
+ expect(done(4000)).toBe(false)
+ expect(done(4599)).toBe(false)
+ expect(done(4600)).toBe(true)
+ expect(done(5600)).toBe(false)
+ pin.mark(1,guest,6000)
+ expect(done(6000)).toBe(false)
+ expect(done(6600)).toBe(true)
+ pin.mark(1,guest,7000)
+ expect(done(7000)).toBe(false)
+ pin.cancel(0,7100)
+ expect(done(8000)).toBe(false)
+})

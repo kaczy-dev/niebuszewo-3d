@@ -114,6 +114,12 @@ for(const mobile of [true]){
   await p.waitForTimeout(260)
  }
  await steer(0,-38,()=>qa.state().y>1.33&&qa.state().z< -7)
+ await hit('Space')
+ await p.waitForFunction(()=>qa.state().y>1.72,null,{timeout:3500})
+ await p.waitForFunction(()=>qa.state().ground)
+ await p.waitForTimeout(380)
+ assert.ok(Math.abs((await state()).y-1.44)<.06)
+ console.log('Half landing jump OK')
  await steer(31,0,()=>qa.state().x>.73)
  await steer(0,38,()=>qa.state().y>2.78&&qa.state().z> -2.95)
  const split=await p.evaluate(()=>steps.length)
@@ -130,6 +136,20 @@ for(const mobile of [true]){
   console.log('stair contacts',side,flight.length,Math.min(...gaps),Math.max(...gaps))
   assert.ok(Math.min(...gaps)>-.025,'Shoe passed through a stair tread')
  }
+ const beforePegs=await cash()
+ await p.evaluate(()=>qa.warp(0,8.64,-1.79))
+ await p.waitForFunction(()=>document.querySelector('#keyKeyE').textContent==='Paweł')
+ await hit('KeyE')
+ await p.waitForFunction(()=>document.querySelector('#voices').textContent.includes('Rozsypałem'))
+ await send('touchStart',[await point('#keyControlLeft')])
+ try{await p.waitForFunction(()=>document.querySelector('#voices').textContent.includes('Wszystkie trzy'))}
+ finally{await send('touchEnd')}
+ await p.evaluate(()=>qa.warp(-2.4,8.64,-1))
+ await p.waitForFunction(()=>document.querySelector('#keyKeyE').textContent==='Pani Zofia')
+ await hit('KeyE')
+ await p.waitForTimeout(380)
+ assert.equal(await cash(),beforePegs+5)
+ console.log('Laundry quest touch OK')
  await warp(0,17.2)
  await p.locator('#keyL').waitFor()
  const shooter=await point('#keyL',3)

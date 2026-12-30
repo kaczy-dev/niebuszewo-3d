@@ -24,10 +24,12 @@ export function motion(){
  const velocity=new Vector3(),change=new Vector3()
  let skid=0,lockout=0,lastCrouch=false,previousFacing=0,landing=0
  let facing=0,grace=0,queued=0,air=0,compression=0,lean=0,brake=0,squat=0,slide=0
+ let impactAge=0,impactStrength=0
  function reset(yaw:number){
   skid=lockout=0;lastCrouch=false
   previousFacing=facing=yaw;landing=0;velocity.setScalar(0)
   grace=queued=air=compression=lean=brake=squat=slide=0
+  impactAge=impactStrength=0
  }
  function jump(){queued=.15}
  function update(delta:number,wish:Vector3,yaw:number,ground:boolean,free:boolean,grip:number,crouch:boolean,bike:boolean){
@@ -78,7 +80,16 @@ export function motion(){
   brake=damp(brake,effort,11,delta)
   squat=damp(squat,crouch?1:0,16,delta)
   air=damp(air,!ground||launch?1:0,17,delta)
-  compression=damp(compression,0,10,delta)
+  // Knees flex over several simulation ticks before the slower recovery.
+  // Keep the buffered jump responsive even during the compression phase.
+  if(launch||bike)impactStrength=compression=0
+  if(impactStrength){
+   impactAge+=delta
+   const peak=.055+.035*impactStrength
+   compression=impactStrength*(impactAge<peak?MathUtils.smoothstep(impactAge,0,peak):
+    1-MathUtils.smoothstep(impactAge,peak,peak+.16+.12*impactStrength))
+   if(!compression)impactStrength=0
+  }
   wish.copy(velocity).multiplyScalar(delta)
   return launch
  }
@@ -93,7 +104,11 @@ export function motion(){
    velocity.x+=dx*fraction;velocity.z+=dz*fraction
   }
   if(impact>6.5)landing=.22
-  if(impact>2.6){compression=Math.min(1,impact/6);air=0}
+  if(impact>2.6){
+   impactStrength=Math.min(1,impact/6)
+   impactAge=0
+   air=0
+  }
   slide=Math.hypot(actual.x,actual.z)/dt
  }
  function animate(data:Record<string,number>,onFoot:boolean){

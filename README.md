@@ -217,3 +217,9 @@ W pozostałych klatkach mapa uwzględnia położenie gracza i drużyny względem
 W klatce 43 pomachaj sąsiadowi z menu gestów. Obserwuj osoby obok niego i spróbuj ponownie po kilku sekundach. Kucnięcie w pobliżu sąsiada też wywołuje reakcję. Na siódmym piętrze podniesienie ręki może zostać uznane za głos za ciszą nocną.
 
 Gospodarz pokoju może otworzyć menu sygnałów przy kodzie pokoju i wybrać „Odwołaj zbiórkę”. Licznik przy przycisku pokazuje pozostały czas. Odwołanie usuwa cel u wszystkich uczestników.
+
+### Pranie na trzecim piętrze
+
+W klatce 43 zagadaj do Pawła na trzecim piętrze. Kucnij nad trzema kolorowymi spinaczami i oddaj je pani Zofii na tym samym piętrze. Nagroda wynosi 5 zł.
+
+Po zebraniu wszystkich graczy w promieniu 3 m od celu na tym samym poziomie przez 0,6 s drużyna otrzyma jedno wspólne potwierdzenie. Zbiórka wymaga przynajmniej dwóch osób.

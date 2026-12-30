@@ -39,12 +39,28 @@ export function signalGate(){
 export type Meeting={id:number,x:number,z:number,hall:number,until:number}
 export function rendezvous(){
  let current:Meeting|undefined
- let height=0
+ let height=0,togetherSince=-1,announced=false
+ function present(p:Pose,point:Meeting){
+  return p[9]===point.hall&&Math.abs(p[1]-height)<1.6&&(p[0]-point.x)**2+(p[2]-point.z)**2<=9
+ }
  return {
   mark(id:number,position:Pose,now:number,index=0){
    if(!Number.isInteger(id)||id<0||id>=5||!pose(position))return
    current={id,x:position[0],z:position[2],hall:position[9],until:now+(index===0?30000:90000)}
    height=position[1]
+   togetherSince=-1;announced=false
+  },
+  // Only the host decides. Ignore menu spawns and brief crossings of the pin.
+  gathered(players:ReadonlyMap<number,Pose>,ready:ReadonlySet<number>,hostPlaying:boolean,now:number){
+   if(!current||now>=current.until||announced)return false
+   if(!hostPlaying||players.size<2||!players.has(0)){togetherSince=-1;return false}
+   for(const [id,p] of players){
+    if((id!==0&&!ready.has(id))||!present(p,current)){togetherSince=-1;return false}
+   }
+   if(togetherSince<0)togetherSince=now
+   if(now-togetherSince<600)return false
+   announced=true
+   return true
   },
   at(hall:number,now:number){
    if(current&&current.until<=now)current=undefined
@@ -60,10 +76,10 @@ export function rendezvous(){
   },
   progress(local:Pose,players:ReadonlyMap<number,Pose>,now:number){
    if(!current||now>=current.until||local[9]!==current.hall)return ''
-   const {x,z,hall}=current
+   const {x,z}=current
    let count=0
    for(const p of players.values()){
-    if(p[9]===hall&&Math.abs(p[1]-height)<1.6&&(p[0]-x)**2+(p[2]-z)**2<=9)count++
+    if(present(p,current))count++
    }
    const distance=Math.hypot(local[0]-x,local[2]-z)
    const direction=Math.abs(height-local[1])>=1.6
@@ -95,10 +111,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  badge.setAttribute('role','button');badge.setAttribute('aria-controls',choices.id)
  badge.setAttribute('aria-expanded','false');badge.title='Sygnały do graczy'
  let hideTimer=0,choiceTimer=0
- function show(id:number,index:number|null){
+ function show(id:number,index:number|null|'gathered'){
   const sender=peerBadge(id)
-  banner.textContent=index===null?'Gospodarz odwołał zbiórkę':sender.label+' · '+signals[index]
-  banner.style.borderColor=sender.color
+  banner.textContent=index==='gathered'?'✓ Cała ekipa na miejscu!':index===null?'Gospodarz odwołał zbiórkę':sender.label+' · '+signals[index]
+  banner.style.borderColor=index==='gathered'?'#86ecb2':sender.color
   clearTimeout(hideTimer)
   hideTimer=window.setTimeout(()=>{banner.textContent=''},signalDuration)
  }
@@ -193,6 +209,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(meeting.at(p[9],performance.now()))updateBadge()
   else if(badge.title!=='Sygnały do graczy')badge.title='Sygnały do graczy'
   if(slot===0){
+   if(meeting.gathered(players,ready,playing(),performance.now())){
+    show(0,'gathered')
+    for(const c of guests.values())send(c,{type:'gathered'})
+   }
    if(!guests.size)return
    const frame={type:'frame',players:Array.from(players),ready:Array.from(ready),world:snapshot()}
    for(const c of guests.values())send(c,frame)
@@ -237,6 +257,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
   if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
    slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
+  }
+  if(slot>0&&m.type==='gathered'){
+   if(meeting.timeLeft(performance.now()))show(0,'gathered')
+   return
   }
   if(slot>0&&m.type==='cancelMeeting'){
    meeting.clear()
