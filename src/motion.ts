@@ -40,18 +40,36 @@ export function motion(){
   if(!ground||bike||!crouch||speed<1.6)skid=0
   skid=Math.max(0,skid-delta)
   if(skid>0)wish.setScalar(0)
-  const decel=speed>goal||velocity.dot(wish)<0
-  const rate=skid>0?10*grip:ground?(bike?(decel?12:7):(decel?30:21))*grip:goal?6:1
+  const reversing=velocity.dot(wish)<0
+  const decel=speed>goal||reversing
+  // Ease the last footfall on release while keeping a firm planted turn
+  // when the stick crosses the centre. Both are limited by ground grip.
+  const running=MathUtils.smoothstep(speed,1.5,7)
+  const stopping=reversing?30:24+6*MathUtils.smoothstep(speed,0,3)
+  const rate=skid>0?10*grip:ground?(bike?(decel?12:7):(decel?stopping:21))*grip:goal?6:1
   // Recover balance after a drop, without delaying braking or a buffered jump.
   const balance=ground&&!bike&&!decel&&!launch?1-.44*landing/.22:1
   change.copy(wish).sub(velocity).clampLength(0,rate*balance*delta)
   velocity.add(change)
-  const intended=skid>0?facing:free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
+  let intended=skid>0?facing:free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
+  // On a bend the torso leads the path slightly, with less sideways
+  // sliding at sprint speed. A reversal still pivots into the new stride.
+  if(free&&ground&&!bike&&!skid&&running>0&&goal>.01&&!reversing){
+   const path=Math.atan2(-velocity.x,-velocity.z)
+   const offset=path-intended
+   intended+=Math.atan2(Math.sin(offset),Math.cos(offset))*.58*running
+  }
   const difference=Math.atan2(Math.sin(intended-facing),Math.cos(intended-facing))
-  const limit=delta*(bike?5:ground?12:7)
-  facing+=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
-  lean=damp(lean,clamp(difference,-1,1)*Math.min(speed/7,1)*.32,10,delta)
-  brake=damp(brake,clamp((goal-speed)*.03,-.15,.12),11,delta)
+  const limit=delta*(bike?5:!ground?7:free?12-3.5*running:12)
+  const turn=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
+  facing+=turn
+  const turnLoad=turn/Math.max(delta,.0001)*Math.min(speed,7)
+  lean=damp(lean,clamp(turnLoad*.005,-.32,.32),10,delta)
+  // Derive posture from actual speeding up or slowing down. Equal-speed
+  // direction changes also shed momentum before the next push-off.
+  const acceleration=(velocity.length()-speed)/Math.max(delta,.0001)
+  const effort=ground&&!bike?clamp(acceleration*.005,-.15,.12):0
+  brake=damp(brake,effort,11,delta)
   squat=damp(squat,crouch?1:0,16,delta)
   air=damp(air,!ground||launch?1:0,17,delta)
   compression=damp(compression,0,10,delta)

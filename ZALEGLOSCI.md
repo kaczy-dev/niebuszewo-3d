@@ -28,8 +28,8 @@ W `src/main.ts` wejścia obsługiwane przez `doorGoal` prowadzą do wspólnego p
 
 ## 4. Wspólny świat dla pięciu osób
 
-Limit pięciu osób już działa w `src/room.ts`. Typ `Snapshot` zawiera m.in. mecz, pogodę, drzwi i odwiedzone punkty. Brakuje w nim pory dnia, tożsamości klatki i zajętości pojazdów. W `src/main.ts` rozpoczęcie wydarzeń sezonowych jest zablokowane podczas sesji sieciowej.
+Gospodarz synchronizuje porę dnia. Każdy gracz przesyła identyfikator klatki. Osoby w innych wnętrzach znikają ze sceny i minimapy. Wersja protokołu v5 wymaga odświeżenia gry przez wszystkich uczestników.
 
-- Najpierw rozdzielić widoczność graczy w różnych klatkach. Następnie dodać wspólną porę dnia i przypisać gospodarzowi rozstrzyganie jednoczesnych prób zajęcia auta. Dopiero po sprawdzeniu synchronizacji objąć nią wydarzenia sezonowe.
-- Rozszerzyć `tools/online.mjs` o wejście dwóch osób do różnych klatek, ponowne dołączenie po zachodzie słońca i jednoczesne wejście do jednego samochodu. Gracze powinni widzieć tę samą pogodę i porę dnia. Auto powinno mieć jednego kierowcę, a po jego rozłączeniu ponownie być dostępne.
-- Na końcu powtórzyć połączenie pięciu klientów na dwóch sieciach i sprawdzić odmowę szóstego połączenia. Wyniki testu lokalnego i między sieciami zapisać osobno.
+- Dodać przydzielanie aut przez gospodarza. Sprawdzić jednoczesne wejście dwóch osób do jednego auta i zwolnienie go po rozłączeniu kierowcy.
+- Zsynchronizować wydarzenia sezonowe przed odblokowaniem ich w sieci.
+- Powtórzyć test pięciu pełnych klientów na dwóch sieciach i sprawdzić odmowę szóstego połączenia.

@@ -97,7 +97,9 @@ Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalo
 
 | Klawisz | Działanie |
 | --- | --- |
-| WASD, mysz | Poruszanie i rozglądanie |
+| Kliknięcie lub stuknięcie podłoża | Marsz do złotego znacznika w promieniu 55 m. Na boisku kliknięcie myszą służy do strzału. |
+| WASD lub drążek | Ruch i przerwanie automatycznego marszu |
+| Przeciąganie, L | Obrót kamery, L przechwytuje mysz i pozwala wskazywać cel środkiem ekranu |
 | Shift, Ctrl, spacja | Bieg, kucanie, skok |
 | E | Otwórz lub zamknij drzwi z odległości około dwóch metrów. Przy boisku zacznij mecz. W meczu odbierz piłkę |
 | Q, H | Cele i umiejętności, ukrycie podpowiedzi i minimapy |

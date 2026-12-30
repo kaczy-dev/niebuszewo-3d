@@ -19,6 +19,7 @@ async function game(mobile){
 }
 try{
  const host=await game(false),guest=await game(true)
+ await host.evaluate(()=>document.querySelector('#daylight').click())
  await host.locator('#host').click()
  await host.locator('#enter').waitFor()
  const code=await host.locator('#online input').inputValue()
@@ -26,7 +27,8 @@ try{
  try{await guest.locator('#enter').waitFor()}catch(e){console.log(await guest.locator('#online output').innerText());throw e}
  await host.waitForFunction(()=>qa.state().clients.length===2)
  await host.waitForFunction(()=>qa.state().clients.some(([id,pose])=>id===1&&pose[7]===1))
- console.log('Room joined, outfit received')
+ await guest.waitForFunction(()=>qa.state().period===1)
+ console.log('Room joined, outfit and sunset received')
  await guest.addScriptTag({path:'node_modules/peerjs/dist/peerjs.min.js'})
  const slots=await guest.evaluate(async code=>{
   const result=[]
@@ -37,7 +39,7 @@ try{
     testPeers.push(peer)
     const timeout=setTimeout(()=>fail(Error('peer timeout')),15000)
     peer.on('open',()=>{
-     const c=peer.connect('niebo96-v4-'+code,{reliable:true,serialization:'json'})
+     const c=peer.connect('niebo96-v5-'+code,{reliable:true,serialization:'json'})
      c.on('data',d=>{if(d.type==='welcome'||d.type==='full'){clearTimeout(timeout);ok(d.slot??d.type)}})
     })
    })
@@ -50,7 +52,23 @@ try{
  await host.waitForFunction(()=>qa.state().clients.length===2)
  await guest.locator('#enter').click()
  await host.evaluate(()=>{document.querySelector('#online').close();qa.run();qa.warp(-27,0,14)})
- await guest.evaluate(()=>qa.warp(82,0,74))
+ await host.waitForFunction(()=>qa.state().visited===1)
+ await host.evaluate(()=>qa.warp(-21.75,0,1.79))
+ await guest.evaluate(()=>qa.warp(-42.55,0,4.2))
+ for(const p of [host,guest]){
+  await p.waitForFunction(()=>qa.state().ground)
+  await p.keyboard.press('KeyE')
+  await p.waitForFunction(()=>!!qa.state().address)
+ }
+ await host.waitForFunction(()=>qa.state().clients.some(([id,p])=>id===1&&p[9]===39*32))
+ assert.equal(await host.evaluate(()=>qa.state().visiblePeers[1]),false)
+ for(const p of [host,guest]){
+  await p.keyboard.press('KeyE')
+  await p.waitForFunction(()=>!qa.state().address)
+ }
+ await host.waitForFunction(()=>qa.state().visiblePeers[1])
+ console.log('Different stairwells hide peers, street reunites them')
+ await guest.evaluate(()=>qa.warp(187.7,0,-332.3))
  await host.waitForFunction(()=>qa.state().visited===5)
  await guest.evaluate(()=>qa.warp(-124,0,33))
  await guest.waitForFunction(()=>qa.state().visited===7)
@@ -71,7 +89,7 @@ try{
  await guest.evaluate(()=>document.querySelector('#leave').click())
  await host.waitForFunction(()=>qa.state().clients.length===1)
  await guest.evaluate(()=>{document.querySelector('#room').click();document.querySelector('#join').click()})
- await guest.waitForFunction(()=>qa.state().slot===1)
+ await guest.waitForFunction(()=>qa.state().slot===1&&qa.state().period===1)
  await host.evaluate(()=>document.querySelector('#leave').click())
  await guest.waitForFunction(()=>qa.state().slot===-1)
  console.log('Rejoin and host departure OK')

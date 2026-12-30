@@ -79,3 +79,7 @@ Gra domyślnie odtwarza dźwięki otoczenia i muzykę. Poprzedni opis wyciszenia
 W końcowej kompilacji Chrome z WebGL 2 w widoku 390 × 844 pierwszy widok drzew osiągnął 32 ms, powrót 21 ms, a pierwszy widok fasady 37 ms. Podczas spaceru p95 wyniosło 21 ms, maksimum 22 ms. Przy zmianie sektorów p95 wyniosło 20 ms, maksimum 27 ms. W obu próbach ruchu nie zarejestrowano odstępów powyżej 50 ms. Na starcie pozostała pojedyncza klatka około 50 ms. Wynik zależy od sprzętu i stanu przeglądarki.
 
 W teście drogi najniższy punkt podeszwy w 35 próbkach marszu był 3,69 mm ponad powierzchnią na mobilnym WebGL i 3,62 mm w widoku komputerowym. Test dotyku po lądowaniu zarejestrował 24 mm odstępu, w kucki 13 mm. To pojedyncze próbki w trakcie animacji. Nie potwierdzają pełnej zgodności na schodach ani całej trasie po zboczu. Osobno sprawdzono wysokość początkową kapsuły na trzech punktach górki, na boisku i drodze OSM.
+
+### Marsz do celu i wspólne wnętrza
+
+Po zbudowaniu gry ustaw EDGE_PATH na plik wykonywalny Chromium. Uruchom node tools/tapWalk.mjs dla dotyku i myszy. Test obejmuje dojście do znacznika, ominięcie ławki, anulowanie ruchem ręcznym i zoom. Test node tools/online.mjs wymaga połączenia z PeerJS. Sprawdza m.in. porę dnia, rozdzielenie klatek i spotkanie na ulicy.

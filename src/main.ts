@@ -23,6 +23,7 @@ import {weather,events,seasons} from './seasons'
 import {street,type Goal} from './street'
 import {vehicles} from './vehicles'
 import './life.css'
+import {tapWalk} from './tapWalk'
 import {Routes} from './routes'
 import {life} from './life'
 import {pub} from './pub'
@@ -126,6 +127,7 @@ async function init(){
   body.setTranslation({x:feet.x,y:feet.y+center,z:feet.z},true)
   world.propagateModifiedBodyPositionsToColliders()
  }
+ const walkingTarget=tapWalk(scene,camera,world,capsule,feet,notify)
  const rig=cameraRig(camera,world,capsule)
  const updateFlat=flat37(scene,solid)
  const tv=scene.getObjectByName('telewizor37')!
@@ -134,6 +136,7 @@ async function init(){
  const inside=()=>insideFlat()||!onRoof()&&Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
+  walkingTarget.stop()
   motor.reset(a);ground=false;twist=0
   if(crouch){crouch=false;center=.86;capsule.setHalfHeight(.57)}
   const terrain=hillSurface(x,z)
@@ -218,11 +221,24 @@ async function init(){
    gesture=id;gestureUntil=clock+(id===1?2:11)
   })
  }
- const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0,clothes.selected,gesture],()=>{
+ // The street and the original stairwell 43 share one continuous space.
+ // Reused interiors need a separate identifier to hide unrelated occupants.
+ function roomId(){
+  if(!entry)return 0
+  const address=entry[0].slice('Łucznicza '.length).toLowerCase()
+  const number=parseInt(address,10)
+  const suffix=address.match(/[a-z]$/)?.[0]
+  return number*32+(suffix?suffix.charCodeAt(0)-96:0)
+ }
+ const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0,clothes.selected,gesture,roomId()],()=>{
   const b=sport.ball.translation()
   return {ball:[b.x,b.y,b.z],bots:team.map(m=>[m.position.x,m.position.z,m.rotation.y,m.userData.speed||0]),
-   match:sport.playing,score:sport.score.split(':').map(Number),season:climate.season,rain:climate.rain,door:open,visited}
+   match:sport.playing,score:sport.score.split(':').map(Number),period:climate.period,season:climate.season,rain:climate.rain,door:open,visited}
  },(s,id)=>{
+  if(s.period!==climate.period){
+   climate.timeOfDay(s.period)
+   seasonUI()
+  }
   if(s.season!==climate.season)climate.set(s.season)
   if(s.rain!==climate.rain)climate.toggleRain()
   open=s.door&&!entry;visited=s.visited
@@ -238,7 +254,7 @@ async function init(){
   sport.mirror(s.match,s.score,s.ball,s.bots)
  },(id,p,kind,power)=>{
   if(kind==='door'){
-   if(!entry&&p[1]<1&&Math.hypot(p[0],p[2])<2.8&&!inReach())open=!open
+   if(!entry&&!p[9]&&p[1]<1&&Math.hypot(p[0],p[2])<2.8&&!inReach())open=!open
   }else if(playing)sport.remote(p,red(id)?-1:1,kind,power)
  },()=>{
   visited=previousVisit=0;networkBall=undefined;sport.stop();sport.seats([]);leaving=false
@@ -261,7 +277,7 @@ async function init(){
   peers.forEach((m,i)=>{
    const p=lobby.players.get(i)
    const available=i===0||lobby.ready.has(i)
-   const visible=!!p&&i!==lobby.slot&&available
+   const visible=!!p&&i!==lobby.slot&&available&&p[9]===roomId()
    if(p&&i>0&&available){
     const seat=botSlots[i];seats.push(seat)
     if(sport.playing)team[seat].position.copy(toLocal({x:p[0],y:p[1],z:p[2]}))
@@ -387,7 +403,7 @@ async function init(){
   msg('#date',seasons[n]!.toUpperCase()+' 1996')
   msg('#weather',climate.season===2?(climate.rain?'Śnieżyca':'Śnieg'):climate.rain?'Deszcz':'Pogodnie')
   msg('#daylight','Pora dnia · '+['Dzień','Zachód','Noc'][climate.period]+' ↻')
-  ;(el('#daylight') as HTMLButtonElement).disabled=party.active
+  ;(el('#daylight') as HTMLButtonElement).disabled=party.active||lobby.guest
   msg('#event',party.active?'Zakończ pokaz':climate.active?'Zakończ wydarzenie':'▶ '+events[n])
   for(const id of ['#event','#season','#weather'])(el(id) as HTMLButtonElement).disabled=party.active?id!=='#event':sport.playing||(id==='#event'?lobby.active:lobby.guest)
  }
@@ -402,6 +418,7 @@ async function init(){
  const daylight=el('#daylight') as HTMLButtonElement
  daylight.disabled=false
  daylight.onclick=()=>{
+  if(lobby.guest)return
   climate.timeOfDay((climate.period+1)%3)
   daylight.textContent='Pora dnia · '+['Dzień','Zachód','Noc'][climate.period]+' ↻'
   draw(0)
@@ -410,6 +427,7 @@ async function init(){
  el('#season').onclick=()=>{climate.set((climate.season+1)%4);seasonUI();draw(0)}
  el('#event').onclick=startEvent
  function interact(){
+  walkingTarget.stop()
   if(party.active){
    if(party.fire()){gesture=1;gestureUntil=clock+.65}
    return
@@ -499,6 +517,7 @@ async function init(){
    seasonUI()
    ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active||party.active)
   }
+  walkingTarget.stop()
   playing=!on;keys.clear();charge=-1;city.play(!on);stick.reset()
   pauseAudio(on)
   if(on)yard.silence()
@@ -511,7 +530,9 @@ async function init(){
  function run(){
   if(leaving){const p=toLocal(feet);pitchWarp(T.MathUtils.clamp(p.x,-10,10),T.MathUtils.clamp(p.z,15,45),yaw-rotation);leaving=false}
   unlock();menu(false)
-  if(touch)return
+ }
+ function lockMouse(){
+  if(touch||document.pointerLockElement)return
   const promise=canvas.requestPointerLock?.()
   promise?.catch(()=>notify('Przeciągaj myszą, aby się rozglądać.'))
  }
@@ -527,6 +548,7 @@ async function init(){
   if(e.code==='Space')e.preventDefault()
   keys.add(e.code)
   switch(e.code){
+   case 'KeyL':lockMouse();break
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
    case 'KeyE':interact();break
    case 'KeyY':{
@@ -550,13 +572,34 @@ async function init(){
    }break
    case 'KeyP':stats=!stats;break
    case 'KeyH':hints=!hints;el('#guide').hidden=!hints;break
-   case 'Space':if(!fleet.moving&&!climate.sledding&&!city.sitting&&!city.riding)motor.jump();break
+   case 'Space':walkingTarget.stop();if(!fleet.moving&&!climate.sledding&&!city.sitting&&!city.riding)motor.jump();break
   }
  })
  addEventListener('keyup',e=>keys.delete(e.code))
  addEventListener('mousemove',e=>{
   if(touch||!playing||(!document.pointerLockElement&&!e.buttons))return
   look(e.movementX*.0022,e.movementY*.0022)
+ })
+ function canWalkToPoint(){
+  return playing&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
+ }
+ let tap:{id:number,x:number,y:number,time:number}|undefined
+ canvas.addEventListener('pointerdown',e=>{
+  tap=undefined
+  if(!canWalkToPoint()||!e.isPrimary||e.button!==0)return
+  if(e.pointerType==='mouse'&&atPitch())return
+  tap={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)tap=undefined
+ })
+ canvas.addEventListener('pointercancel',()=>{tap=undefined})
+ canvas.addEventListener('pointerup',e=>{
+  const start=tap;tap=undefined
+  if(!start||start.id!==e.pointerId||e.timeStamp-start.time>400||!canWalkToPoint())return
+  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)return
+  const locked=!!document.pointerLockElement
+  walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY)
  })
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
@@ -604,10 +647,14 @@ async function init(){
   const speed=city.riding?10:crouch?1.8:4+sprint*(3.2+city.boost)
   move.set(turn,0,k('KeyS')-k('KeyW')+stick.z).clampLength(0,1).multiplyScalar(speed).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw)
   const grip=inside()||atPitch()?1:climate.season===2?.62:climate.rain?.83:1
+  if(walkingTarget.active){
+   if(!canWalkToPoint()||move.lengthSq()>.0001||keys.has('KeyS')||keys.has('KeyW'))walkingTarget.stop()
+   else walkingTarget.drive(dt,move,speed,grip)
+  }
   if(fleet.moving)yaw=fleet.drive(k('KeyW')-k('KeyS')-stick.z,turn,dt,move,keys.has('Space'),grip)
   else if(city.sitting){motor.reset(yaw);move.setScalar(0)}
   else{
-   const free=rig.mode!==0&&rig.mode!==2&&!atPitch()
+   const free=rig.mode!==0&&rig.mode!==2&&(!atPitch()||walkingTarget.active&&!sport.playing)
    if(motor.update(dt,move,yaw,ground,free,grip,crouch,city.riding)){vy=4.8;ground=false}
   }
   if(fleet.index===0)capsule.setRotationWrtParent({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)})
@@ -709,7 +756,7 @@ async function init(){
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0,avatar.userData.windup>0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
-  const [east,south]=toOSM(feet.x,feet.z)
+  const [east,south]=entry?toOSM(entry[1],entry[2]):toOSM(feet.x,feet.z)
   if(!travelling)town.update(east,south)
   const destination=climate.active?climate.goal:city.goal
   gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]))
@@ -718,7 +765,7 @@ async function init(){
    streetLabel=Math.hypot(feet.x,feet.z)<32?'Łucznicza 43':nearest(town.rows(),east,south,true).label
    el('#hud').dataset.coords=feet.x.toFixed(1)+','+feet.z.toFixed(1)
   }
-  map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
+  map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot,roomId())
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
   const beatTime=city.musicTime??clock
@@ -768,7 +815,7 @@ async function init(){
   }
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
-    :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko w wyszukiwarce':''
+    :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?(touch?'Dotknij ziemi, aby podejść':'Kliknij ziemię, aby podejść · L blokuje mysz'):''
   const socialName=socialAllowed()&&yard.neighbours96.socialName
   if(touch)el('#keyKeyY').hidden=!socialName
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
@@ -878,7 +925,7 @@ async function init(){
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  const probe=params.has('qa')?soleProbe():undefined
- if(params.has('qa'))Object.assign(window,{qa:{soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

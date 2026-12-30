@@ -112,6 +112,16 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     return wear
   }
+  // Two worn shortcuts from the bench by the pavement to the carpet racks.
+  // Sample the same curve for the soil and the height of individual tufts.
+  function rackPath(x:number,z:number){
+    const u=Math.abs(x)
+    if(u<19||u>27||z<32||z>39)return 0
+    const t=(u-19)/8
+    const line=37-3*t+(.54*Math.sign(x)+.16*Math.sin(u*1.7))*Math.sin(t*Math.PI)
+    const width=1.02+.14*Math.sin(x*2.7+z)
+    return Math.max(0,1-((z-line)/width)**2)
+  }
   const paths=streetSurface()
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
     const divisions=material===grass?lawnX.length*2-2:1
@@ -152,7 +162,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         const meadow=Math.sin(a*.18+Math.cos(b*.31))*Math.cos(b*.24+a*.12)
         const patch=.5+.19*meadow+.18*Math.sin(a*.65+b*.31)+.13*Math.cos(b*.84-a*.16)
         const dry=Math.max(0,meadow)*.19
-        const wear=wearAt(a,-b)
+        const wear=Math.max(wearAt(a,-b),rackPath(a,-b)*.67)
         tint.setXYZ(i,.42+.36*patch+dry+.79*wear,.72+.22*patch-.12*wear,.39+.35*patch-dry-.17*wear)
       }
       g.setAttribute('color',tint)
@@ -263,11 +273,11 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     geo.setAttribute('color',colors)
   }
-  // Bow each branchlet around a fifth vertex to avoid a straight edge
-  // when seen from underneath the tree.
+  // Let the lower pair of tips droop and round the sun-facing side.
+  // The asymmetry also breaks the straight edge seen from below.
   const spray=new THREE.BufferGeometry()
   spray.setAttribute('position',new THREE.Float32BufferAttribute([
-    -.5,.5,-.09, .5,.5,-.07, -.5,-.5,-.12, .5,-.5,-.13, 0,0,.065
+    -.44,.46,-.09, .48,.5,-.07, -.5,-.5,-.13, .46,-.43,-.17, .024,.045,.089
   ],3))
   spray.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,0,1,0,.5,.5],2))
   spray.setIndex([0,2,4,2,3,4,3,1,4,1,0,4])
@@ -373,12 +383,16 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     for(let i=0;i<count;i++){
       const phi=a+i*2.39996,lobe=Math.sin(3*phi),dy=(i+.5+.32*lobe)/count-.5
       const r=(.314+.042*lobe)*Math.sqrt(1-4*dy*dy)
-      const spread=1+.14*Math.sin(phi*7)
+      // Stagger the tiers without moving the horizontal batch boundaries.
+      // Group the lower, older shoots into draping fans and taper new growth.
+      const tier=Math.sin(5*phi+a)
+      const lift=dy*.75+.045*tier*(1-4*dy*dy)
+      const spread=.97+.13*Math.sin(phi*7)-.12*dy
       const roll=Math.cos(phi*3)
       const shortShrub=w<2&&h<=w
-      part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.75,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll),w*.46,leafTint(tint,dy,lobe),
-        phi+.34*roll,(-dy*1.85+.14*lobe)*tilt,.81*roll*tilt)
+      part(spray,foliage,x+w*r*Math.sin(phi),y+h*lift,z+w*r*Math.cos(phi),
+        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll+.035*tier),w*.46,leafTint(tint,lift/.75,lobe),
+        phi+.34*roll,(-lift*2.4+.14*lobe)*tilt,(.74*roll+.13*tier)*tilt)
     }
   }
   function tree(x:number,z:number,h:number){
@@ -477,8 +491,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const seat=Math.abs(Math.abs(x)-20)<.68&&benchRows.some(b=>Math.abs(z-b)<1.32)
     if(seat||path<.32||wearAt(x,z)>.48)continue
     const patch=Math.sin(x*.75+z*.21)*Math.cos(z*.81-x*.17)
-    const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)
-    const tint=patch>.36?0xc6bb88:h>.15?0x97ad81:0xb3bf97
+    const trampled=rackPath(x,z)
+    const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)*(1-.8*trampled)
+    const tint=patch>.36||trampled>.32?0xc6bb88:h>.15?0x97ad81:0xb3bf97
     for(let j=0;j<3;j++){
       const turn=angle+j*(2.094+.23*patch),dx=Math.sin(turn),dz=Math.cos(turn)
       const tip=h*(.89+.11*dx)

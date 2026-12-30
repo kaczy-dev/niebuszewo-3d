@@ -168,7 +168,7 @@ export function mapView(hud:HTMLElement,routes:Routes){
  const c=map.getContext('2d')!
  const tag=document.createElement('div');tag.id='target';hud.append(tag)
  let until=0
- return (pos:Vector3,yaw:number,goal:[string,number,number],show:boolean,friends:ReadonlyMap<number,number[]>,self:number)=>{
+ return (pos:Vector3,yaw:number,goal:[string,number,number],show:boolean,friends:ReadonlyMap<number,number[]>,self:number,space=0)=>{
   tag.hidden=map.hidden=!show
   if(!show||performance.now()<until)return
   until=performance.now()+66
@@ -211,7 +211,7 @@ export function mapView(hud:HTMLElement,routes:Routes){
   c.lineTo(gx,gz);c.stroke()
   c.fillStyle=search?'#ffbf4a60':'#ffbf4a';c.beginPath();c.arc(gx,gz,search?15:10/scale,0,7);c.fill()
   for(const [id,p] of friends){
-   if(id===self)continue
+   if(id===self||p[9]!==space)continue
    const x=p[0]-pos.x,z=p[2]-pos.z
    const shrink=Math.min(1,145/(scale*Math.hypot(x,z)))
    c.beginPath();c.arc(pos.x+x*shrink,pos.z+z*shrink,10/scale,0,Math.PI*2)

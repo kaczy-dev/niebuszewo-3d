@@ -11,7 +11,7 @@ type Actor={
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
-  phase:number,time:number,pace:number,danceWeight:number,wave:number,blink:number[],eyes:()=>void,blinkPeriod:number,older:boolean
+  phase:number,time:number,pace:number,danceWeight:number,wave:number,waveTime:number,blink:number[],eyes:()=>void,blinkPeriod:number,older:boolean
 }
 const actors:Actor[]=[]
 
@@ -65,6 +65,21 @@ function eyeLid(side:number,upper:boolean){
   return mesh
 }
 
+// Flatten the back of the hand and narrow it towards the wrist.
+function palm(side:number){
+  const mesh=smallOval.clone(),p=mesh.getAttribute('position')
+  const dye=new Float32Array(p.count)
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),t=(1-p.getY(i))*.5
+    const arch=.003*(1-z*z)
+    p.setXYZ(i,.025*x+side*(arch-.004*t),-.239-.104*t,.043*z*(.86+.44*t))
+    dye[i]=.87+.13*Math.sin(t*Math.PI)-.08*Math.max(0,-side*x)
+  }
+  mesh.userData.dye=dye
+  mesh.computeVertexNormals()
+  return mesh
+}
+
 // Relaxed fingers curl toward the palm, more at the little finger.
 // Bend the same small oval template without introducing finger joints.
 function finger(side:number,digit:number){
@@ -73,7 +88,7 @@ function finger(side:number,digit:number){
   const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
   for(let i=0;i<p.count;i++){
     const t=(1-p.getY(i))*.5
-    const width=radius*(1.15-.28*t)
+    const width=radius*(1.15-.28*t+.08*Math.sin(3*Math.PI*t))
     const curl=(.017+.003*digit)*t*t
     p.setXYZ(i,
       p.getX(i)*width*1.17+side*(.003-curl),
@@ -602,7 +617,7 @@ export function person(shirt:number,identity?:number){
     if(sport)forearm.taper(fabric,0,-.133,0,.054,.034,.269)
     else forearm.folded(fabric,-.133,0,.054,.034,.269,1,s)
     if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
-    forearm.oval(skin,0,-.293,0,.027,.059,.046)
+    forearm.custom(palm(s),skin)
     for(let digit=0;digit<4;digit++)forearm.custom(finger(s,digit),skin)
     forearm.oval(skin,-s*.021,-.305,.032,.014,.042,.016,-.3,-s*.24)
     forearm.finish()
@@ -612,7 +627,7 @@ export function person(shirt:number,identity?:number){
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
   actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
-    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
+    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older})
   return root
 }
 
@@ -640,7 +655,12 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     actor.pace=THREE.MathUtils.damp(actor.pace,speed,13,dt)
     const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
     root.userData.kick=Math.max(0,root.userData.kick-dt)
-    actor.wave=THREE.MathUtils.damp(actor.wave,root.userData.wave?1:0,11,dt)
+    // Let the shoulder lead the salute. The forearm follows once the
+    // hand has cleared the torso. Preserve the phase while lowering it.
+    const greeting=root.userData.wave&&!root.userData.beer&&!pose
+    if(greeting||actor.wave>.001)actor.waveTime+=dt
+    else actor.waveTime=0
+    actor.wave=THREE.MathUtils.damp(actor.wave,greeting?1:0,greeting?10:8,dt)
     // Crossfade over roughly a quarter second, even while off camera.
     const target=dance&&!pose?1:0
     if(actor.danceWeight!==target){
@@ -710,7 +730,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     if(root.userData.window)upper.rotation.x=.4
     const lookYaw=THREE.MathUtils.clamp(root.userData.lookYaw??0,-.65,.65)
     const lookPitch=THREE.MathUtils.clamp(root.userData.lookPitch??0,-.3,.3)
-    const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+.042*actor.wave*Math.sin(time*7)
+    const wavePhase=actor.waveTime*(actor.older?6.6:8.1)
+    const nod=actor.waveTime>0?.075*actor.wave*Math.sin(wavePhase)*Math.exp(-actor.waveTime*1.9):0
+    const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod
     const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
     const fixation=THREE.MathUtils.clamp((lookYaw-head.rotation.y)*1.45+glance,-1,1)
     actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
@@ -747,13 +769,17 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         arms[i].rotation.x=-1.05
         elbows[i].rotation.x=-.89
       }
-      if(actor.wave>.001&&i===1){
-        const swing=Math.sin(time*8)
-        arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-1.89+.065*swing,actor.wave)
-        arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,.62+swing*.19,actor.wave)
-        elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-1.09+.13*Math.cos(time*8),actor.wave)
+      const greetingArm=i===1&&actor.wave>.001
+      elbows[i].rotation.y=elbows[i].rotation.z=0
+      if(greetingArm){
+        const lift=actor.wave,follow=lift*lift
+        const sweep=Math.sin(wavePhase-.9)
+        arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-1.89+.065*sweep,lift)
+        arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,.62+sweep*.14,lift)
+        elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-1.09+.13*Math.cos(wavePhase-.9),follow)
+        elbows[i].rotation.y=follow*(-1.16+.11*sweep)
+        elbows[i].rotation.z=follow*.25*Math.sin(wavePhase-1.42)
       }
-      elbows[i].rotation.z=i===1?actor.wave*.22*Math.sin(time*8-.45):0
       if(i===1&&root.userData.beer){
         const hide=root.userData.hide??0
         arms[i].rotation.x=.12+hide*.31

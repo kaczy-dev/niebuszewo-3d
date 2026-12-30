@@ -130,3 +130,50 @@ it('reverses the step cycle only for deliberate backward motion',()=>{
  expect(stepDirection(1,0,0).twist).toBeLessThan(0)
  expect(stepDirection(1,0,Math.PI/2).sign).toBe(-1)
 })
+
+it('leans and plants a foot when changing direction at constant target speed',()=>{
+ const m=motion(),pose:Record<string,number>={}
+ for(let i=0;i<60;i++)drive(m,7)
+ const prior=m.facing
+ for(let i=0;i<5;i++){
+  const wish=new Vector3(0,0,-7)
+  m.update(dt,wish,0,true,true,1,false,false)
+  m.resolve(wish,dt,0)
+ }
+ m.animate(pose,true)
+ expect(m.facing).toBeGreaterThan(prior)
+ expect(m.facing-prior).toBeLessThan(12*dt*5)
+ expect(pose.lean).toBeGreaterThan(0)
+ expect(pose.brake).toBeLessThan(0)
+ expect(m.speed).toBeLessThan(7)
+})
+
+it('brakes through a reversal before pushing off and recovers at cruising speed',()=>{
+ const m=motion(),pose:Record<string,number>={}
+ for(let i=0;i<60;i++)drive(m,7)
+ for(let i=0;i<10;i++)drive(m,-7)
+ m.animate(pose,true)
+ expect(pose.brake).toBeLessThan(-.05)
+ expect(m.speed).toBeLessThan(3)
+ for(let i=0;i<20;i++)drive(m,-7)
+ m.animate(pose,true)
+ expect(pose.brake).toBeGreaterThan(.03)
+ for(let i=0;i<60;i++)drive(m,-7)
+ m.animate(pose,true)
+ expect(pose.lean).toBeCloseTo(0)
+ expect(pose.brake).toBeCloseTo(0)
+ expect(Math.sin(m.facing)).toBeCloseTo(1)
+})
+
+it('eases the last planted step and does not drift after letting go',()=>{
+ const m=motion()
+ for(let i=0;i<30;i++)drive(m,7)
+ drive(m,0)
+ const fastDrop=7-m.speed
+ for(let i=0;i<11;i++)drive(m,0)
+ const previous=m.speed
+ drive(m,0)
+ expect(previous-m.speed).toBeLessThan(fastDrop)
+ for(let i=0;i<5;i++)drive(m,0)
+ expect(m.speed).toBe(0)
+})
