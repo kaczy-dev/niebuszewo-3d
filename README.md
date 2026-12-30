@@ -124,3 +124,7 @@ W Celach wybierz „NOWY ROK · Sylwek”. Podejdź do Sylwka od strony placu za
 Odległe sylwetki korzystają ze wspólnej geometrii instancjonowanej i animowanych stawów. Próg zmiany szczegółowości uwzględnia pole widzenia i ma histerezę. Duże partie geometrii statycznej są dzielone przestrzennie na potrzeby kamery gracza i cieni. Profil płynności używa mapy cieni 1536 × 1536, a wysoki 2048 × 2048.
 
 Po kompilacji polecenie `node tools/estate.mjs` zapisuje kadry i raportuje liczbę wywołań rysowania oraz trójkątów. Polecenie `node tools/newYear.mjs` sprawdza zaproszenie, odliczanie, odpalenie rakiety i powrót z pokazu. Testy używają Edge w widoku telefonu i komputera.
+
+### Elewacje i zieleń
+
+Na Łuczniczej 43 odbicia w szybach zmieniają się wraz z położeniem kamery. Korzystają z uproszczonej panoramy. Pozostałe bloki mają osobne układy okien, zacienione cokoły i spoiny płyt. Mapa przyciemnienia podłoża powstaje raz podczas wczytywania na podstawie brył kolizji. Trawa i liście reagują na wspólne pole wiatru w shaderze wierzchołków. W deszczu ruch jest silniejszy, zimą kępki trawy znikają pod śniegiem. Na obrzeżu boiska shader łączy teksturę murawy z teksturą trawnika według współrzędnych świata.

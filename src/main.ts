@@ -26,6 +26,7 @@ import {estate} from './estate'
 import {football} from './football'
 import {person,animatePeople,crowdRenderer} from './people'
 import {newYear,partyGoal} from './newYear'
+import {groundShade} from './ground'
 import {environment} from './world'
 import {sound,mute,unlock,ambience,pauseAudio} from './sound'
 import {pitchRadar} from './radar'
@@ -45,7 +46,9 @@ async function init(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
  const world=new R.World({x:0,y:-9.81,z:0})
  const routes=new Routes()
+ const shade=groundShade()
  function solid(x:number,y:number,z:number,w:number,h:number,d:number,tilt=0){
+  shade.footprint(x,y,z,w,h,d)
   routes.obstacle(x,y,z,w,h,d)
   const shape=R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z).setFriction(.65)
   if(tilt)shape.setRotation({x:Math.sin(tilt/2),y:0,z:0,w:Math.cos(tilt/2)})
@@ -53,7 +56,7 @@ async function init(){
  }
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
- const lawn=estate(scene,solid)
+ const {lawn,wind}=estate(scene,solid)
  const {door,floorHeight}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
@@ -69,7 +72,7 @@ async function init(){
  const team: T.Group[]=[]
  const sport=football(scene,world,solid,shirt=>{
   const player=person(shirt);player.userData.team=shirt;team.push(player);return player
- },notify,()=>sound('ball'))
+ },notify,()=>sound('ball'),lawn.map)
  const radar=pitchRadar(team)
  const blueHero=person(0x2864c0),redHero=person(0xc03126)
  let avatar=blueHero;redHero.visible=false;scene.add(blueHero,redHero)
@@ -575,6 +578,7 @@ async function init(){
   if(party.active&&party.done)endParty()
   renderCrowd(camera,avatar,low)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
+  wind.update(delta,climate.rain)
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
   if(notice<=0)msg('#notice','')
   el('#score').hidden=!sport.playing&&!party.active
@@ -639,6 +643,7 @@ async function init(){
   draw(delta)
  }
  el('#online').addEventListener('close',()=>{seasonUI();el('#quit').hidden=!sport.playing||lobby.guest})
+ shade.apply(scene)
  world.step();seasonUI();draw(0)
  el('#room').removeAttribute('disabled')
  el('#dress').removeAttribute('disabled')

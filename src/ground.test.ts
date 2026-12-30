@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest'
 import {AlwaysDepth,Mesh,MeshStandardMaterial,PlaneGeometry,Vector3} from 'three'
-import {groundLayer,shadowAnchor} from './ground'
+import {groundLayer,shadowAnchor,shadeUV} from './ground'
 import {frameBudget} from './frameBudget'
 
 it('paints lawns, snow, streets and paths between sky and solids',()=>{
@@ -35,4 +35,14 @@ it('does not resize after isolated slow frames or bounce between levels',()=>{
  expect(b.scale).toBe(.88)
  b.sample(60)
  expect(b.scale).toBe(1)
+})
+
+it('aligns the ambient shade across transformed street and pavement sections',()=>{
+ const tile=new Mesh(new PlaneGeometry(4,4))
+ tile.rotation.x=-Math.PI/2;tile.position.set(12,.012,-17)
+ const world=new Mesh(tile.geometry.clone().rotateX(-Math.PI/2).translate(12,.012,-17))
+ shadeUV(tile);shadeUV(world)
+ expect(tile.geometry.attributes.uv1.array).toEqual(world.geometry.attributes.uv1.array)
+ expect(tile.geometry.attributes.uv1.getX(0)).toBeCloseTo(.5+10/360)
+ expect(tile.geometry.attributes.uv1.getY(0)).toBeCloseTo(.5+19/360)
 })

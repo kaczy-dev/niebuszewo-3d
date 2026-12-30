@@ -16,7 +16,8 @@ export function street(scene:T.Scene,solid:Solid){
   p.fillStyle='#153857';p.fillRect(0,0,512,192);p.strokeStyle=p.fillStyle='#fff4d7';p.lineWidth=7;p.strokeRect(9,9,494,174)
   p.font='bold 114px Arial';p.textAlign='center';p.fillText(text,256,134,454)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),text?new T.MeshBasicMaterial({map}):new T.MeshLambertMaterial({map}))
+  m.receiveShadow=!text
   m.position.set(x,y,z);m.rotation.y=a;scene.add(m)
   return {canvas,map,p}
  }
@@ -61,7 +62,23 @@ export function street(scene:T.Scene,solid:Solid){
  box(28.6,1.27,47,.57,.37,.45,0x353639)
  sign('SPOŻYWCZY',27,3.06,41.68,5.8,.85,Math.PI)
  sign('6 – 22',25.7,1.65,41.72,.54,.33,Math.PI)
- const mural=sign('MIEJSCE NA GRAFFITI',-9,1.47,.38,4,1.5)
+ // A weathered painted panel in place of a UI-style sign.
+ const mural=sign('',-9,1.47,.38,4,1.5)
+ const wall=mural.p
+ wall.fillStyle='#b9ac92';wall.fillRect(0,0,512,192)
+ wall.save();wall.translate(256,96);wall.rotate(-.07)
+ wall.font='italic 900 106px Arial';wall.textAlign='center';wall.lineJoin='round'
+ wall.lineWidth=19;wall.strokeStyle='#e2d4b8';wall.strokeText('NIEBO 96',0,35,428)
+ wall.lineWidth=11;wall.strokeStyle='#243338';wall.strokeText('NIEBO 96',0,35,428)
+ const lettering=wall.createLinearGradient(0,-48,0,28)
+ lettering.addColorStop(0,'#d9b966');lettering.addColorStop(1,'#a14b30')
+ wall.fillStyle=lettering;wall.fillText('NIEBO 96',0,35,428)
+ wall.beginPath();wall.moveTo(-182,52);wall.quadraticCurveTo(-40,33,197,58);wall.lineWidth=5;wall.stroke()
+ wall.restore()
+ for(let i=0;i<10000;i++){
+  wall.fillStyle=i%3?'#3e2e2319':'#f6edd638'
+  wall.fillRect((i*37.137)%512,(i*168.311)%192,1+i%3,1+i%2)
+ }
  try{
   const data=localStorage.getItem('mural96')
   if(data){const img=new Image();img.onload=()=>{mural.p.drawImage(img,0,0);mural.map.needsUpdate=true};img.src=data}

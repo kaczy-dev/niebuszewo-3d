@@ -1,12 +1,13 @@
-import {AlwaysDepth,BufferGeometry,Mesh,MeshStandardMaterial,Vector3} from 'three'
+import {AlwaysDepth,BufferGeometry,CanvasTexture,Float32BufferAttribute,Scene,Mesh,Material,Vector3} from 'three'
 
 // Flat ground is painted from bottom to top before
 // any solids (0). Keep depth writes for subsequent objects and decals.
 // Only use this for horizontal outdoor layers, never hills or raised floors.
-export function groundLayer(mesh:Mesh<BufferGeometry,MeshStandardMaterial>,height:number){
+export function groundLayer(mesh:Mesh<BufferGeometry,Material>,height:number){
  mesh.renderOrder=-4+height*100
  mesh.material.depthFunc=AlwaysDepth
  mesh.receiveShadow=true
+ mesh.userData.outdoorLayer=true
 }
 
 // Snap in the light's own image plane, not world axes. The shadow map can
@@ -21,6 +22,47 @@ export function shadowAnchor(){
   for(const v of [right,up,axis]){
    const value=center.dot(v)
    target.addScaledVector(v,Math.round(value/texel)*texel-value)
+  }
+ }
+}
+
+// Shared world-space UVs keep the ambient shade continuous across separate
+// pavement, snow, grass, pitch and road meshes, even at rotated junctions.
+export function shadeUV(mesh:Mesh){
+ mesh.updateWorldMatrix(true,false)
+ const p=mesh.geometry.attributes.position,world=new Vector3()
+ const result=new Float32BufferAttribute(new Float32Array(p.count*2),2)
+ for(let i=0;i<p.count;i++){
+  world.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld)
+  result.setXY(i,.5+world.x/360,.5-world.z/360)
+ }
+ mesh.geometry.setAttribute('uv1',result)
+}
+
+export function groundShade(){
+ const sheet=document.createElement('canvas')
+ sheet.width=sheet.height=1024
+ const ctx=sheet.getContext('2d')!
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,1024,1024)
+ ctx.translate(512,512);ctx.scale(1024/360,1024/360)
+ return {
+  footprint(x:number,y:number,z:number,w:number,h:number,d:number){
+   // Ignore roads, fences, upper storeys and movable props.
+   if(h<2.1||y-h/2>.12||Math.max(w,d)<3||Math.min(w,d)<.1)return
+   const extent=Math.min(8,h*.32)
+   ctx.fillStyle='rgba(0,0,0,.063)'
+   for(let i=1;i<=12;i++){
+    const r=extent*(i/12)**2
+    ctx.beginPath();ctx.roundRect(x-w/2-r,z-d/2-r,w+2*r,d+2*r,r);ctx.fill()
+   }
+  },
+  apply(scene:Scene){
+   const map=new CanvasTexture(sheet)
+   map.channel=1
+   scene.traverse(m=>{
+    if(!(m instanceof Mesh)||!m.userData.outdoorLayer)return
+    shadeUV(m);m.material.aoMap=map;m.material.aoMapIntensity=.92
+   })
   }
  }
 }

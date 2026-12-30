@@ -1,3 +1,5 @@
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {mix,positionWorld,texture,vec2,vec3} from 'three/tsl'
 import {groundLayer} from './ground'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -7,7 +9,7 @@ const clamp = THREE.MathUtils.clamp
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number)=>void
 
 // The bare patches follow the centre line and the two goal mouths.
-function dirt() {
+function dirt(lawn?:THREE.Texture|null) {
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({color:0xb59467})
   const canvas = document.createElement('canvas')
   canvas.width = 1152
@@ -61,15 +63,30 @@ function dirt() {
     const grain = (random()-.5)*36
     for(let j=0;j<3;j++) pixels.data[i+j]! += grain
   }
+  if(lawn){
+    // Store coverage in the existing map. The outside metre is unmarked.
+    // Keep a full-strength strip around all white lines.
+    for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+      const edge=Math.min(x,y,canvas.width-1-x,canvas.height-1-y)
+      if(edge>44)continue
+      const rough=5*Math.sin(.073*(x+y))+4*Math.sin(.17*(x-y))+14*(random()-.5)
+      pixels.data[(y*canvas.width+x)*4+3]=255*THREE.MathUtils.smoothstep(edge+rough,3,33)
+    }
+  }
   ctx.putImageData(pixels,0,0)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
-  return new THREE.MeshStandardMaterial({map,roughness:1})
+  if(!lawn)return new THREE.MeshStandardMaterial({map,roughness:1})
+  const material=new MeshStandardNodeMaterial({roughness:1})
+  const pitchMap=texture(map)
+  const turf=texture(lawn,vec2(positionWorld.x,positionWorld.z.negate()).div(3.8)).rgb
+  material.colorNode=mix(turf.mul(vec3(.6,.83,.57)),pitchMap.rgb,pitchMap.a)
+  return material
 }
 
-function pitch(scene:THREE.Scene,solid:Solid) {
-  const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt())
+function pitch(scene:THREE.Scene,solid:Solid,lawn?:THREE.Texture|null) {
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt(lawn))
   surface.rotation.x = -Math.PI/2
   surface.position.set(0,.014,30)
   groundLayer(surface,.014)
@@ -149,8 +166,8 @@ function leather() {
   return new THREE.Mesh(panels,new THREE.MeshStandardMaterial({vertexColors:true}))
 }
 
-export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void) {
-  pitch(scene,solid)
+export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void,lawn?:THREE.Texture|null) {
+  pitch(scene,solid,lawn)
   const mesh=leather()
   mesh.castShadow=true
   scene.add(mesh)

@@ -47,8 +47,9 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
  for(let i=0;i<particles.length;i+=3){particles[i]=Math.random()*32-16;particles[i+1]=Math.random()*17;particles[i+2]=Math.random()*32-16}
  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(particles,3))
  const fall=new T.Points(geom,new T.PointsMaterial({color:0xffffff,size:.065}));scene.add(fall);fall.frustumCulled=false
+ const verge:T.InstancedMesh[]=[]
  const trees:T.InstancedMesh[]=[]
- scene.traverse(o=>{if(o instanceof T.InstancedMesh&&o.userData.crown)trees.push(o)})
+ scene.traverse(o=>{if(o instanceof T.InstancedMesh){if(o.userData.crown)trees.push(o);if(o.userData.grass)verge.push(o)}})
  const marks=new T.Group();scene.add(marks)
  const cones=new T.MeshStandardMaterial({color:0xffae33,emissive:0x3f1803})
  const violet=new T.MeshStandardMaterial({color:0xb32983})
@@ -85,9 +86,9 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    material.color.set(wet?0xbdc7cf:0xffffff)
    if(material===terrain)material.color.multiply(hillTint)
   }
-  fog.color.set(rain?0x9caeb9:0xdce6e6)
+  fog.color.set(rain?0x9caeb9:0xc2d0d5)
   sun.intensity=rain?.82:[2.4,1.75,1.28,2.1][season]!
-  fog.density=rain?(season===2?.035:.021):[.008,.012,.017,.009][season]!
+  fog.density=rain?(season===2?.035:.021):[.0056,.009,.014,.0068][season]!
   sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][season]!)
   if(period){
    const night=period===2
@@ -102,6 +103,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
  const set=(n:number)=>{
   season=n;run=false;index=0;seconds=0
   snow.visible=n===2
+  for(const grass of verge)grass.visible=n!==2
   hillTint.set([0xccebb2,0xe0b383,0xe3eef5,0xc0e8a7][n]!)
   terrain.map=n===2?null:lawn.map
   terrain.normalMap=n===2?null:lawn.normalMap
@@ -110,7 +112,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    const mat=t.material as T.MeshLambertMaterial
    mat.color.set([0xffffff,0xff9637,0xbecdd4,0xc3ff98][n]!)
    if(!mat.userData.original)mat.userData.original=mat.map
-   mat.map=n===2&&!mat.alphaTest?null:mat.userData.original
+   mat.map=n===2&&mat.userData.snowCover?null:mat.userData.original
    if(t.instanceColor&&!t.userData.saved)t.userData.saved=t.instanceColor.array.slice()
    if(t.instanceColor){
     if(n===2)t.instanceColor.array.fill(1)

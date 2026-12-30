@@ -1,3 +1,5 @@
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {materialColor,mix,positionWorld,reflectVector,texture,vec2} from 'three/tsl'
 import * as THREE from 'three'
 
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
@@ -93,11 +95,26 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const tread=shaded(stone,2,1,.26)
   const wall=shaded(paint,2,2,.31)
   relief(landing,.38);relief(tread,.36)
+  // Texture work uses its own seed: repainting the block must never shuffle balconies.
+  let grainSeed=43096
+  const grain=()=>((grainSeed=Math.imul(grainSeed,1664525)+1013904223>>>0)/4294967296)
   // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
   const panels=[false,true].map(recessed=>{
     const surface=render.clone()
     surface.map=canvasMap(512,512,c=>{
       c.drawImage(render.map!.image as HTMLCanvasElement,0,0)
+      // A broken seal, then a bevel catching light along each slab edge.
+      for(const x of [0,512]){
+        const direction=x? -1:1
+        const grout=c.createLinearGradient(x,0,x+direction*15,0)
+        grout.addColorStop(0,'#1c1813b3');grout.addColorStop(.21,'#40393166')
+        grout.addColorStop(.33,'#fff8e83b');grout.addColorStop(1,'#eee8df00')
+        c.fillStyle=grout;c.fillRect(x,0,direction*15,512)
+        for(let i=0;i<58;i++){
+          c.fillStyle='#322e241f'
+          c.fillRect(x,grain()*512,direction*(2+grain()*8),2+grain()*9)
+        }
+      }
       const left=recessed?35:88
       c.shadowColor='#23170ddd';c.shadowBlur=22;c.shadowOffsetY=9
       c.fillStyle='#645e54';c.fillRect(left,82,512-left*2,286)
@@ -116,18 +133,72 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     })
     return surface
   })
+  const parapet=render.clone()
+  parapet.map=canvasMap(512,128,c=>{
+    c.drawImage(render.map!.image as HTMLCanvasElement,0,0,512,128)
+    for(let i=0;i<512;i+=8){
+      c.fillStyle='#443f352e';c.fillRect(i,0,2,128)
+      c.fillStyle='#fff9e93b';c.fillRect(i+2,0,1,128)
+    }
+    const edge=c.createLinearGradient(0,0,0,128)
+    edge.addColorStop(0,'#30241d7d');edge.addColorStop(.15,'#2c262100')
+    edge.addColorStop(.8,'#2c262100');edge.addColorStop(1,'#322b2094')
+    c.fillStyle=edge;c.fillRect(0,0,512,128)
+    for(let x=0;x<=512;x+=127){
+      c.fillStyle='#29211945';c.fillRect(x,0,6,128)
+      for(let i=0;i<17;i++){
+        c.fillStyle='#7b381416'
+        c.fillRect(x-9+grain()*22,0,grain()*3,grain()*80)
+      }
+    }
+  })
+  // One shared panorama, projected onto a virtual plane across the courtyard.
+  // Shifting the eye moves the reflection independently of curtains and blinds.
+  const skyline=canvasMap(1024,512,c=>{
+    const sky=c.createLinearGradient(0,0,0,512)
+    sky.addColorStop(0,'#8eb9e1');sky.addColorStop(.72,'#ebf3f5')
+    sky.addColorStop(.73,'#96a07f');sky.addColorStop(1,'#536254')
+    c.fillStyle=sky;c.fillRect(0,0,1024,512)
+    for(let i=0;i<3;i++){
+      const left=i*364-18,top=136+i*37
+      c.fillStyle='#656a66';c.fillRect(left,top,270,378-top)
+      c.fillRect(left+37,top-12,31,13)
+      c.fillStyle='#878c87';c.fillRect(left+22,top+3,248,375-top)
+      for(let j=top+11;j<370;j+=22)for(let k=left+30;k<left+260;k+=24){
+        c.fillStyle=grain()<.4?'#5c6872':'#39454d'
+        c.fillRect(k,j,14,12)
+      }
+    }
+    for(let n=0;n<41;n++){
+      const x=grain()*1024,top=245+grain()*96
+      c.fillStyle='#404941';c.fillRect(x,top,3,378-top)
+      for(let j=0;j<90;j++){
+        const a=grain()*Math.PI*2,r=grain()*41
+        c.fillStyle=grain()<.35?'#45584b':'#35493f'
+        c.beginPath();c.arc(x+Math.cos(a)*r,top+Math.sin(a)*r*1.38,3+grain()*8,0,Math.PI*2);c.fill()
+      }
+    }
+  })
+  skyline.wrapS=THREE.RepeatWrapping
+  const ray=reflectVector,cosine=ray.z.abs().max(.18)
+  const projected=positionWorld.add(ray.mul(cosine.reciprocal().mul(48)))
+  const reflected=texture(skyline,vec2(projected.x.div(144).add(.5),projected.y.div(72).add(.27)))
+  const sheen=cosine.oneMinus().pow(3).mul(.61).add(.27)
   const windows=[0,1,2,3].map(variant=>{
     const map=canvasMap(256,192,c=>{
-      const sky=c.createLinearGradient(0,0,0,192)
-      sky.addColorStop(0,'#e1f1fc');sky.addColorStop(.52,'#b4c6ce');sky.addColorStop(1,'#506066')
-      c.fillStyle=sky;c.fillRect(0,0,256,192)
-      c.fillStyle='#13222f4a'
-      for(let j=0;j<7;j++){
-        const top=54+Math.sin(j*.72+variant)*17
-        c.fillRect(j*45,top,46,192-top)
-        for(let k=0;k<6;k++){
-          c.fillStyle='#172e3b4d';c.fillRect(45*j+8,top+7+k*21,13,14)
-          c.fillRect(45*j+29,top+7+k*21,9,14)
+      const room=c.createLinearGradient(0,0,0,192)
+      room.addColorStop(0,'#25282b');room.addColorStop(.65,'#536065');room.addColorStop(1,'#202727')
+      c.fillStyle=room;c.fillRect(0,0,256,192)
+      // Warm lining and a pot behind the glass on selected sills.
+      if(variant===1||variant===3){
+        c.fillStyle='#bcad8e';c.fillRect(0,0,256,192)
+        c.fillStyle='#847457';c.fillRect(95,50,53,68)
+        c.fillStyle='#50483d';c.fillRect(101,56,41,56)
+        const x=variant===1?73:153
+        c.fillStyle='#332923';c.fillRect(x-16,162,32,30)
+        for(let n=0;n<14;n++){
+          c.fillStyle='#29352a';c.beginPath()
+          c.ellipse(x+(grain()-.5)*43,136+grain()*22,5,21,grain()*2-1,0,Math.PI*2);c.fill()
         }
       }
       if(variant===2){
@@ -141,11 +212,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           c.fillRect(x,0,1,188)
         }
       }
+      if(variant===3){
+        c.fillStyle='#fcf1da79'
+        for(let x=0;x<256;x+=3)c.fillRect(x,0,1,173+6*Math.cos(x*.17))
+        for(let y=3;y<172;y+=5)c.fillRect(0,y,256,1)
+      }
       const shade=c.createLinearGradient(0,0,0,28)
       shade.addColorStop(0,'#131d28b8');shade.addColorStop(1,'#131d2800')
       c.fillStyle=shade;c.fillRect(0,0,256,28)
     })
-    return new THREE.MeshStandardMaterial({map,roughness:.27,metalness:.15,emissive:0x101719})
+    const pane=new MeshStandardNodeMaterial({map,roughness:.29,metalness:.06,emissive:0x101719})
+    pane.colorNode=mix(materialColor,reflected,sheen)
+    return pane
   })
   // Window variants share geometry and retain the curtain pattern at night.
   windows.forEach((m,i)=>{
@@ -171,7 +249,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const mesh=new THREE.InstancedMesh(cube,mat,items.length)
       items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,v.color)})
       mesh.receiveShadow=true
-      mesh.castShadow=panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
+      mesh.castShadow=mat===parapet||panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
       scene.add(mesh)
     }
     batches.clear()
@@ -272,7 +350,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render)
   function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false){
     const frame=rand()<.18?0x857056:ivory
-    const pane=stair?0x95afb2:pick(panes)
+    const pane=stair?0x95afb2:new THREE.Color(pick(panes)).lerp(new THREE.Color(0xd5e1e4),.66).getHex()
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
     box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:windows[Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))%4])
@@ -285,7 +363,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     if(!stair&&rand()<.55){
       const a=rand()>.5?1:-1
-      box(x+a*w*.406,y,z+s*.121,w*.14,h-.06,.005,0xa59c88)
+      // Thin glazing bead at the sash edge, rather than an opaque strip over the view.
+      box(x+a*w*.474,y,z+s*.123,.014,h-.06,.012,0x443b32)
     }
   }
   for(const s of [1,-1]){
@@ -300,7 +379,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
         if(balcony){
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
-          box(x,y+.65,z+s*1.52,3.03,.82,.09,pick([0x83918b,0xb7b5a3,0xa89977]),render)
+          box(x,y+.65,z+s*1.52,3.03,.82,.09,pick([0x83918b,0xb7b5a3,0xa89977]),parapet)
           for(const a of [-1,1]){
             box(x+a*1.49,y+.73,z+s*.81,.072,1.05,1.48,0xbab9ac,render)
             box(x+a*1.49,y+1.27,z+s*.81,.065,.055,1.48,dark)
