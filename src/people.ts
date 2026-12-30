@@ -223,6 +223,7 @@ export function person(shirt:number,identity?:number){
     if(jacket||denim)arm.taper(accent,0,-.074,0,.089,.089,.037)
     arm.finish()
     const elbow=joint(shoulder,0,-.302)
+    if(s===1)elbow.name='hand'
     elbows.push(elbow)
     const forearm=tailor(elbow)
     forearm.taper(fabric,0,-.133,0,.054,.034,.269)
@@ -273,9 +274,14 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
     }
     const ride=pose==='ride'
     hips.position.y=pose?(ride?.94:.54):sample[0]*1.036-land*.18
+    if(root.userData.window){
+      hips.position.y=.89
+      for(const child of hips.children)child.visible=child===upper
+    }
     upper.visible=root!==hero||!firstPerson
     upper.rotation.set(pose?(ride?.26:0):sample[1]*.62+brake+land*.25-strike*.12,pose?0:sample[2]*.74,pose?0:lean)
-    head.rotation.x=-upper.rotation.x*.74
+    if(root.userData.window)upper.rotation.x=.4
+    head.rotation.x=root.userData.window?.13:-upper.rotation.x*.74
     head.rotation.y=-upper.rotation.y*.7+Math.sin(time*1.27)*.043
     for(let i=0;i<2;i++){
       const side=i===0?-1:1,base=3+i*5
@@ -292,6 +298,15 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
       arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-strike*.22
       arms[i].rotation.z=pose?side*.12:sample[base+4]*.78
       elbows[i].rotation.x=pose?-.43:sample[base+3]
+      if(root.userData.window){
+        arms[i].rotation.x=-1.05
+        elbows[i].rotation.x=-.89
+      }
+      if(root.userData.wave&&i===1){
+        arms[i].rotation.x=-1.89
+        arms[i].rotation.z=.62+Math.sin(time*8)*.22
+        elbows[i].rotation.x=-1.09
+      }
     }
   }
 }

@@ -85,7 +85,18 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
-    const g=new THREE.PlaneGeometry(w,d),uv=g.attributes.uv
+    const divisions=material===grass?180:1
+    const g=new THREE.PlaneGeometry(w,d,divisions,divisions),uv=g.attributes.uv
+    if(material===grass){
+      const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
+      for(let i=0;i<uv.count;i++){
+        const a=g.attributes.position.getX(i),b=g.attributes.position.getY(i)
+        const patch=.5+.3*Math.sin(a*.65+b*.31)+.2*Math.cos(b*.84-a*.16)
+        tint.setXYZ(i,.42+.36*patch,.72+.22*patch,.39+.35*patch)
+      }
+      g.setAttribute('color',tint)
+      material.vertexColors=true
+    }
     for(let i=0;i<uv.count;i++) uv.setXY(i,(x+(uv.getX(i)-.5)*w)/tile,(-z+(uv.getY(i)-.5)*d)/tile)
     const mesh=new THREE.Mesh(g,material)
     mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
@@ -219,11 +230,11 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const a=rand()*tau
     const near=Math.hypot(x,z-25)<65&&w>1
     part(near?volume:distantVolume,coreMat,x,y,z,w,h,w,tint,a)
-    const count=near?10:5
+    const count=near?(w<2?24:12):5
     for(let i=0;i<count;i++){
       const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=.38*Math.sqrt(1-4*dy*dy)
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.85,z+w*r*Math.cos(phi),
-        w*.5,h*.48,1,tint,phi,-dy*1.6)
+        w*(w<2?.31:.5),h*(w<2?.75:.48),1,tint,phi,-dy*1.6)
     }
   }
   function tree(x:number,z:number,h:number){
@@ -255,8 +266,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     for(let i=0;i<22;i++){
       const x=sign*(3+rand()*27),z=5.6+rand()*.53
-      if(Math.abs(x+27)>1.75)crown(x,.53,z,1.83,1.21,pick([0xa9a782,0x78966a,0x9ca771]))
-      shadow(x,z,2.4,1.4)
+      if(Math.abs(x+27)>1.75)crown(x,.29,z+1.6,1.61,.62,pick([0xa9a782,0x78966a,0x9ca771]))
+      shadow(x,z+1.6,2.4,1.4)
     }
   }
   for(let i=0;i<120;i++){
@@ -284,19 +295,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   // Fine blades and seed heads along the well-used paths.
   const blades=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,map:texture(128,(c,s)=>{
     for(let i=0;i<100;i++){
-      const x=rand()*s,y=rand()*85+13,dx=rand()*50-25
+      const x=rand()*86+21,y=rand()*64+12+Math.abs(x-64)*.88,dx=rand()*40-20
       c.fillStyle=pick(['#969740','#58642b','#8b8b31','#727a35','#bdb862'])
       c.beginPath();c.moveTo(x-3,s);c.lineTo(x+dx,y);c.lineTo(x+3,s);c.fill()
       if(rand()<.09){c.fillStyle='#efe4a4';c.fillRect(x+dx,y,2,9)}
     }
-  }),alphaTest:.45})
+  }),alphaTest:.33})
   for(let i=0;i<2200;i++){
     const x=(rand()>.5?1:-1)*(2+rand()*32),z=4.4+rand()*50
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
     const h=.055+rand()*.16
     if(x< -20&&x> -34&&z>11&&z<23)continue
     if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
-    part(plane,blades,x,h*.44,z,h*2.2,h,1,0xd4dbba,rand()*tau)
+    const angle=rand()*tau
+    for(let j=0;j<3;j++){
+      part(plane,blades,x,h*.35,z,h*1.56,h*.86,1,0xfff6dd,angle+j*2.094,-.31)
+    }
+    shadow(x,z,h*1.95,h*1.85)
   }
   function bench(x:number,z:number){
     const sign=Math.sign(x),wood=pick([0x48705a,0x9f4f2f,0x467368])

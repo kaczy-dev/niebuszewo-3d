@@ -13,7 +13,7 @@ export async function environment(scene:T.Scene){
  const uv=dir.div(height.add(.09)).mul(3).add(vec3(drift,0,drift.mul(.28)))
  const cloud=mx_noise_float(uv).add(mx_noise_float(uv.mul(3)).mul(.27)).smoothstep(.05,.52)
  const clear=mix(mix(color(0xe4ebe7),color(0x508ac9),height.pow(.58)),color(0xfffcf4),cloud.mul(float(1).sub(height.mul(.4))))
- const light=dir.dot(vec3(.534,.728,.432).normalize()).max(0)
+ const light=dir.dot(vec3(34,43,22).normalize()).max(0)
  const halo=color(0xffe7af).mul(light.pow(32).mul(.42).add(light.pow(640).mul(1.7)))
  const clouds=mix(color(0x687988),color(0xc0c9cd),cloud)
  skyMaterial.colorNode=mix(clear.add(halo),clouds,overcast)
@@ -25,10 +25,10 @@ export async function environment(scene:T.Scene){
  sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:.1,far:135})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.normalBias=.032;sun.shadow.bias=-.0002
+ sun.shadow.radius=2.2;sun.shadow.normalBias=.022;sun.shadow.bias=-.0002
  const bulb=new T.PointLight(0xffde9d,6,6)
  const torch=new T.SpotLight(0xfff0cc,0,20,.48,.64)
- const ambient=new T.HemisphereLight(0xe8f2ff,0xdac6ae,1.56)
+ const ambient=new T.HemisphereLight(0xd3e7ff,0xc3ac98,1.56)
  scene.add(sky,sun,sun.target,ambient,bulb,torch,torch.target)
  await new GLTFLoader().loadAsync('/bike.glb').then(g=>{
    g.scene.name="rower";g.scene.position.set(2.4,.03,.64);g.scene.traverse(m=>m.castShadow=true);scene.add(g.scene)

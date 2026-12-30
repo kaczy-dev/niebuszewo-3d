@@ -1,4 +1,5 @@
 import './style.css'
+import {courtyard} from './courtyard'
 import {wardrobe} from './wardrobe'
 import {motion} from './motion'
 import {room,botSlots,red} from './room'
@@ -97,6 +98,7 @@ async function init(){
   world.propagateModifiedBodyPositionsToColliders()
  }
  const city=life(feet,()=>{menu(true);el('#menu').hidden=true},run,notify,district,fleet.goals)
+ const yard=courtyard(scene,feet,city.reward)
  const map=mapView(el('#hud'),routes)
  function look(dx:number,dy:number){
   if(!playing)return
@@ -244,6 +246,12 @@ async function init(){
     notify(touch?'Drążek · gaz, hamulec i skręt':'W/S gaz i hamulec · A/D skręt · E wysiądź');return
    }
   }
+  if(!sport.playing&&!city.riding&&!city.sitting&&yard.interact()){
+   const actor=avatar
+   actor.userData.wave=true
+   setTimeout(()=>{actor.userData.wave=false},1600)
+   return
+  }
   if(!sport.playing&&city.interact()){
    if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
    if(city.sitting)yaw=feet.x>0?Math.PI/2:-Math.PI/2
@@ -258,7 +266,7 @@ async function init(){
  }
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?.72:Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight)
+  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?Math.min(1.15,Math.sqrt(1050000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
@@ -269,6 +277,7 @@ async function init(){
   }
   playing=!on;keys.clear();charge=-1;city.play(!on);stick.reset()
   pauseAudio(on)
+  if(on)yard.silence()
   msg('#subtitle',leaving?'Opuszczasz boisko. Zakończyć mecz?':sport.playing?'Mecz do trzech goli · '+sport.score:'Łucznicza 43')
   el('#menu').hidden=!on;el('#hud').hidden=on
   el('#quit').hidden=!sport.playing||lobby.guest
@@ -297,7 +306,7 @@ async function init(){
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
    case 'KeyE':interact();break
    case 'KeyF':torch=!torch;break
-   case 'KeyM':city.toggle();notify(mute()?'Dźwięk wyłączony':'Dźwięk włączony');break
+   case 'KeyM':city.toggle();const muted=mute();yard.mute(muted);notify(muted?'Dźwięk wyłączony':'Dźwięk włączony');break
    case 'KeyV':notify(rig.select(rig.mode+(e.shiftKey?-1:1)));break
    case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':case 'Digit5':notify(rig.select(Number(e.code.slice(-1))-1));break
    case 'KeyG':notify(rig.overhead());break
@@ -420,6 +429,7 @@ async function init(){
   }
   updateClub(feet,clock,city.hidden,yaw)
   city.update()
+  yard.update(delta,playing&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   sport.sync()
@@ -450,7 +460,7 @@ async function init(){
   }
   msg('#place',stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'SPOŻYWCZY':inClub?'PUB POD SUMEM':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):feet.x<-110?'TARCZOWA':feet.x>50&&feet.z>69?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA')
   const doorGoal=entrance(),vehicle=fleet.near(feet)
-  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:city.action()||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
+  const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
@@ -464,7 +474,7 @@ async function init(){
   }
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
-    :clock<9&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko za plecami':''
+    :clock<9&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko za plecami':''
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt:'')
   msg('#guide',fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
@@ -492,7 +502,7 @@ async function init(){
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
- if(params.has('qa'))Object.assign(window,{qa:{warp,run:()=>menu(false),clear:()=>frames.length=0,state:()=>({outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{warp,run:()=>menu(false),clear:()=>frames.length=0,state:()=>({yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

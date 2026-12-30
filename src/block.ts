@@ -93,6 +93,29 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const tread=shaded(stone,2,1,.26)
   const wall=shaded(paint,2,2,.31)
   relief(landing,.38);relief(tread,.36)
+  // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
+  const panels=[false,true].map(recessed=>{
+    const surface=render.clone()
+    surface.map=canvasMap(512,512,c=>{
+      c.drawImage(render.map!.image as HTMLCanvasElement,0,0)
+      const left=recessed?35:88
+      c.shadowColor='#23170ddd';c.shadowBlur=22;c.shadowOffsetY=9
+      c.fillStyle='#645e54';c.fillRect(left,82,512-left*2,286)
+      c.shadowColor='transparent'
+      for(const edge of [left,512-left])for(let n=0;n<12;n++){
+        const x=edge+Math.sin(n*6.7)*11
+        const runoff=c.createLinearGradient(x,346,x,398+61*Math.cos(n*4.3)**2)
+        runoff.addColorStop(0,'#49352127');runoff.addColorStop(1,'#49352100')
+        c.fillStyle=runoff;c.fillRect(x,346,2+n%4,157)
+      }
+      const shade=c.createLinearGradient(0,0,0,512)
+      shade.addColorStop(0,recessed?'#241813bc':'#271d1959')
+      shade.addColorStop(recessed?.65:.11,'#211b1800')
+      shade.addColorStop(.85,'#211b1800');shade.addColorStop(1,'#251d1638')
+      c.fillStyle=shade;c.fillRect(0,0,512,512)
+    })
+    return surface
+  })
   const windows=[0,1,2,3].map(variant=>{
     const map=canvasMap(256,192,c=>{
       const sky=c.createLinearGradient(0,0,0,192)
@@ -141,7 +164,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const mesh=new THREE.InstancedMesh(cube,mat,items.length)
       items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,v.color)})
       mesh.receiveShadow=true
-      mesh.castShadow=mat===render||mat===stone||mat===landing||mat===tread
+      mesh.castShadow=panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
       scene.add(mesh)
     }
     batches.clear()
@@ -166,6 +189,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     })
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map}))
     plane.rotation.y=angle;plane.position.set(x,y,z);scene.add(plane)
+  }
+  const blooms:THREE.Matrix4[]=[]
+  const hues:THREE.Color[]=[]
+  function petal(x:number,y:number,z:number,r:number,h:number,tint:number){
+    blooms.push(new THREE.Matrix4().makeScale(r,h,r).setPosition(x,y,z))
+    hues.push(new THREE.Color(tint))
   }
   const dark=0x343936,chrome=0x9b9b8c,ivory=0xe1dcc8,green=0x33564b
   const panel=[0xbab5a5,0xcac5b9,0xc5c1b6,0xbfbcae,0xb4b2a7]
@@ -209,7 +238,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       for(let i=0;i<18;i++){
         const x=(i-8.5)*3.2+(i<9?-3.2:3.2)
         const balcony=(i%5===2||i===8||i===9)&&f>0
-        box(x,y+1.44,z,3.17,2.85,.115,balcony?0x9b8973:pick(panel),render)
+        box(x,y+1.44,z,3.17,2.85,.115,balcony?0x9b8973:pick(panel),panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
         if(balcony){
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
@@ -220,9 +249,34 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           }
           box(x,y+1.27,z+s*1.52,3.06,.055,.065,dark)
           for(let k=-2;k<=2;k++)box(x+k*.75,y+.74,z+s*1.58,.04,1.09,.04,dark)
+          if(s===1&&f<=5&&(i+f*3)%4===0){
+            for(const a of [-1,1])box(x+a*1.43,y+2.32,1.16,.025,.78,.026,dark)
+            box(x,y+1.94,1.16,2.88,.012,.012,dark)
+            for(let k=0;k<3;k++){
+              const u=x-.87+.83*k, h=.58+.09*((k+f)%4)
+              const cloth=[0xe7dcbf,0x53789a,0xb14640,0x97aaa3][(k+i+f)%4]
+              for(let j=0;j<12;j++){
+                const v=u+(j-5.5)*.058, z=1.16+.029*Math.sin(j*1.3)
+                box(v,y+1.94-h/2,z,.06,h,.048,cloth,paint)
+                for(const dy of [.054,.093])box(v,y+1.94-h+dy,z+.025,.06,.021,.005,ivory)
+              }
+              for(const a of [-1,1])box(u+.29*a,y+1.95,1.19,.031,.102,.033,0xb98251)
+            }
+          }
           if(rand()<.24){
             box(x-.66,y+1.24,z+s*1.65,1.13,.21,.23,0x945139)
-            for(let k=0;k<8;k++)box(x-1.11+k*.13,y+1.38,z+s*1.65,.17,.1+rand()*.19,.21,pick([0x384831,0x57623a,0x97372d]))
+            box(x-.66,y+1.335,z+s*1.65,1.19,.048,.274,0xb16b4b)
+            for(let k=0;k<8;k++){
+              const u=x-1.11+k*.13,v=y+1.39+rand()*.105
+              const green=pick([0x384831,0x57623a,0x74904c])
+              petal(u,v-.07,z+s*1.65,.122,.111,green)
+              if(f>5)continue
+              for(let j=0;j<7;j++){
+                const a=j*2.4+k
+                petal(u+.105*Math.cos(a),v-.055+.078*Math.sin(a),z+s*(1.71+.068*Math.sin(j)),.053,.032,green)
+                if(j<4)petal(u+.046*Math.cos(a),v+.064+.026*Math.sin(a),z+s*(1.69+.044*Math.sin(j)),.04,.037,(i+f)%2?0xf44555:0xff9baf)
+              }
+            }
           }
         }
       }
@@ -234,6 +288,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     batch()
   }
+  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial(),blooms.length)
+  blooms.forEach((m,i)=>{flowers.setMatrixAt(i,m);flowers.setColorAt(i,hues[i])})
+  flowers.receiveShadow=true
+  scene.add(flowers)
   const dado=0x789688, stripe=0x37534a, plaster=0xe5dcc4
   function lamp(y:number,z:number){
     box(0,y-.045,z,1.08,.09,.28,dark)
