@@ -162,6 +162,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     })
     return surface
   })
+  const apronWidth=2.94,postOffset=1.4,fadedPaint=new THREE.Color(0xece1b1)
   const parapet=render.clone()
   parapet.map=canvasMap(512,128,c=>{
     c.drawImage(render.map!.image as HTMLCanvasElement,0,0,512,128)
@@ -179,6 +180,25 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       for(let i=0;i<17;i++){
         c.fillStyle='#7b381416'
         c.fillRect(x-9+grain()*22,0,grain()*3,grain()*80)
+      }
+    }
+    // Bake contact shadows at the three posts and rust below fixing plates.
+    for(const k of [-1,0,1]){
+      const x=256+k*postOffset/apronWidth*512
+      const contact=c.createLinearGradient(x-13,0,x+13,0)
+      contact.addColorStop(0,'#2e241900');contact.addColorStop(.5,'#2e241981')
+      contact.addColorStop(1,'#2e241900')
+      c.fillStyle=contact;c.fillRect(x-13,0,26,128)
+      for(const y of [12,114]){
+        c.fillStyle='#534d3e';c.fillRect(x-9,y-2,18,5)
+        c.fillStyle='#ded9bf';c.fillRect(x-9,y-2,18,1)
+        for(const a of [-1,1]){
+          const u=x+a*6
+          const rust=c.createLinearGradient(0,y+2,0,y+27+8*a+11*k)
+          rust.addColorStop(0,'#8e411770');rust.addColorStop(1,'#8e411700')
+          c.fillStyle=rust;c.fillRect(u-1.5,y+2,3,48)
+          c.fillStyle='#c8c3ad';c.fillRect(u-1,y-1,2,2)
+        }
       }
     }
   })
@@ -319,7 +339,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     batches.clear()
   }
-  function box(x:number,y:number,z:number,w:number,h:number,d:number,col:number,mat:THREE.Material=metal,collision=false,tilt=0){
+  function box(x:number,y:number,z:number,w:number,h:number,d:number,col:THREE.ColorRepresentation,mat:THREE.Material=metal,collision=false,tilt=0){
     matrix.makeRotationX(tilt).scale(new THREE.Vector3(w,h,d)).setPosition(x,y,z)
     if(!batches.has(mat))batches.set(mat,[])
     batches.get(mat)!.push({matrix:matrix.clone(),color:new THREE.Color(col)})
@@ -530,8 +550,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
           // Recessed loggias have pale slab edges, a chartreuse apron and a
           // slim open band between the apron and the galvanised handrail.
-          const shield=(i+f*7)%11===0?0xe9e5d4:i%2?0xc3ca54:0xd3d75b
-          box(x,y+.606,z+s*1.52,2.94,.76,.082,shield,parapet)
+          // Sun fading differs per flat without changing the layout seed.
+          const fade=((i*19+f*f*7+i*f+3*s)%17)/68
+          const shield=new THREE.Color((i+f*7)%11===0?0xe9e5d4:i%2?0xc3ca54:0xd3d75b)
+          box(x,y+.606,z+s*1.52,apronWidth,.76,.082,shield.lerp(fadedPaint,fade),parapet)
           box(x,y+.106,z+s*1.618,3.16,.174,.046,ivory)
           box(x,y+.996,z+s*1.52,2.98,.034,.105,0x99978c)
           // A few owners have fitted sliding panes within the balcony reveal.
@@ -547,7 +569,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
             box(x+a*1.515,y+1.54,z+s*1.577,.124,2.68,.04,cheek)
           }
           box(x,y+1.27,z+s*1.52,3.06,.055,.065,dark)
-          for(const k of [-1,0,1])box(x+k*1.4,y+.74,z+s*1.58,.032,1.09,.04,0x85836e)
+          for(const k of [-1,0,1])box(x+k*postOffset,y+.74,z+s*1.58,.032,1.09,.04,0x85836e)
           if(s===1&&f<=5&&(i+f*3)%4===0){
             for(const a of [-1,1])box(x+a*1.43,y+2.32,1.16,.025,.78,.026,dark)
             box(x,y+1.94,1.16,2.88,.012,.012,dark)

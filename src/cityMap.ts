@@ -37,6 +37,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   boxes.set(row,box)
   return box
  }
+ const nearby=new WeakMap<Row[],{x:number,z:number,w:number,h:number,layers:Row[][]}>()
  function draw(full:boolean){
   const canvas=full?sheet:mini,w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
@@ -46,14 +47,20 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   const scale=full?zoom:w/190,ox=w/2-(full?cx:x)*scale,oy=h/2-(full?cz:z)*scale
   c.setTransform(dpr,0,0,dpr,0,0)
   c.fillStyle='#efe6cf';c.fillRect(0,0,w,h)
-  const layers:Row[][]=Array.from({length:9},()=>[])
-  const left=(-ox-30)/scale,right=(w-ox+30)/scale,top=(-oy-30)/scale,bottom=(h-oy+30)/scale
-  for(const row of getRows(full)){
+  const rows=getRows(full)
+  const hit=full?undefined:nearby.get(rows)
+  // Keep a margin around the minimap so turns and short walks reuse the same layers.
+  const reuse=hit&&hit.w===w&&hit.h===h&&Math.max(Math.abs(x-hit.x),Math.abs(z-hit.z))<=16
+  const layers:Row[][]=reuse?hit.layers:Array.from({length:9},()=>[])
+  const pad=30+(full?0:16*scale)
+  const left=(-ox-pad)/scale,right=(w-ox+pad)/scale,top=(-oy-pad)/scale,bottom=(h-oy+pad)/scale
+  if(!reuse)for(const row of rows){
    const [k,points]=row
    if(!layers[k]||!points.length||!full&&k>=7||scale<.2&&(k===3||k===6||k===7)||scale<.08&&k===1)continue
    const [minX,minZ,maxX,maxZ]=bounds(row)
    if(maxX>=left&&minX<=right&&maxZ>=top&&minZ<=bottom)layers[k].push(row)
   }
+  if(!full&&!reuse)nearby.set(rows,{x,z,w,h,layers})
   c.lineCap=c.lineJoin='round'
   function path(points:number[][]){
    c.beginPath()

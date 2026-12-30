@@ -233,6 +233,9 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     entrances.add(details)
    }
    nextGroup.add(entrances)
+   // Static OSM geometry stays in world space even when a sector is reattached.
+   nextGroup.updateMatrixWorld(true)
+   nextGroup.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
    if(yieldFrame)await yieldFrame()
    if(token!==version){release(nextGroup);return false}
    const shape=walls.length?R.ColliderDesc.trimesh(new Float32Array(walls),new Uint32Array(indices)):undefined

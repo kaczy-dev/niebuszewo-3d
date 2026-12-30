@@ -30,6 +30,25 @@ function joint(parent:THREE.Group,x:number,y:number,z=0) {
   return part
 }
 
+// Relaxed fingers curl toward the palm, more at the little finger.
+// Bend the same small oval template without introducing finger joints.
+function finger(side:number,digit:number){
+  const length=[.069,.075,.07,.057][digit]
+  const radius=[.0104,.0106,.0102,.009][digit]
+  const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
+  for(let i=0;i<p.count;i++){
+    const t=(1-p.getY(i))*.5
+    const width=radius*(1.15-.28*t)
+    const curl=(.017+.003*digit)*t*t
+    p.setXYZ(i,
+      p.getX(i)*width*1.17+side*(.003-curl),
+      -.31-length*t,
+      p.getZ(i)*width+(.029-digit*.019)*(1-.13*t))
+  }
+  mesh.computeVertexNormals()
+  return mesh
+}
+
 // Shallow asymmetric creases on sleeves and trouser legs. Keep one surface per limb.
 function foldedFabric(top:number,bottom:number,height:number,depth:number,side:number){
   const rings=[[0,1,.76],[.055,1.04,1],[.12,.97,.79],[.23,1.035,1.04],[.61,1,.97],[1,1,.8]]
@@ -404,11 +423,9 @@ export function person(shirt:number,identity?:number){
     if(sport)forearm.taper(fabric,0,-.133,0,.054,.034,.269)
     else forearm.folded(fabric,-.133,0,.054,.034,.269,1,s)
     if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
-    forearm.oval(skin,0,-.296,0,.035,.057,.045)
-    for(let digit=0;digit<4;digit++){
-      forearm.oval(skin,-s*.005,-.349+Math.abs(digit-2)*.005,.028-digit*.019,.016,.034,.011,.15,-s*.18)
-    }
-    forearm.oval(skin,-s*.033,-.283,.033,.018,.046,.021)
+    forearm.oval(skin,0,-.293,0,.027,.059,.046)
+    for(let digit=0;digit<4;digit++)forearm.custom(finger(s,digit),skin)
+    forearm.oval(skin,-s*.021,-.305,.032,.014,.042,.016,-.3,-s*.24)
     forearm.finish()
   }
   root.userData.speed=0

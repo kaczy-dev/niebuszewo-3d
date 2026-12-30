@@ -711,7 +711,8 @@ async function init(){
    if(budget.sample(fps))resize()
   }
   const delta=Math.min(.12,diff*.001)
-  elapsed+=delta
+  // Bound catch-up work after a stall without changing the fixed physics step.
+  elapsed+=low?Math.min(delta,4*dt):delta
   while(elapsed>=dt&&playing){tick();elapsed-=dt}
   draw(delta)
  }

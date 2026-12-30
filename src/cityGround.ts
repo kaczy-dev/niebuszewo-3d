@@ -18,7 +18,9 @@ function canopyTexture(cutout:boolean){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  if(!cutout){pen.fillStyle='#686d63';pen.fillRect(0,0,256,256)}
  for(let i=0;i<96;i++){
-  const angle=i*2.39996,r=Math.sqrt(random())*(88+15*Math.cos(angle*5))
+  // Keep the entire leaflet (19 px spread + 6 px radius) clear of the
+  // borders, including the first few mip levels used by distant trees.
+  const angle=i*2.39996,r=Math.sqrt(random())*(78+14*Math.cos(angle*5))
   const u=cutout?128+Math.cos(angle)*r:random()*256
   const v=cutout?128+Math.sin(angle)*r:random()*256
   if(cutout){
@@ -27,7 +29,7 @@ function canopyTexture(cutout:boolean){
   }
   for(let j=0;j<52;j++){
    const t=random()*6.283,d=Math.sqrt(random())*19,x=u+Math.cos(t)*d,y=v+Math.sin(t)*d
-   const l=Math.round(101+random()*76+i*.5-d*.75+(cutout?(256-v)*.16:0))
+   const l=Math.round(101+random()*76+i*.5-d*.75+(cutout?(256-v)*.12+r*.22:0))
    pen.fillStyle='rgb('+l+','+(l+5)+','+(l-13)+')'
    pen.beginPath();pen.ellipse(x,y,3+random()*3,1+random()*1.7,t+random(),0,Math.PI*2);pen.fill()
   }
@@ -103,7 +105,7 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
     continue
    }
    for(let j=0;j<3;j++){
-    const a=j*2.094+seed*8,r=w*(.147-.026*j),y=h*(.575+j*.086)
+    const a=j*2.094+seed*8,r=w*(.147-.026*j+.018*shape),y=h*(.575+j*.086+.029*shape*(j-1))
     if(near){
      const root=h*(.27+.042*j),rise=y-root
      transform.position.set(x+Math.sin(a)*r*.5,(y+root)*.5,z+Math.cos(a)*r*.5)
@@ -118,11 +120,11 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
    }
    if(!sprays)continue
    for(let j=0;j<cardCount;j++){
-    const a=2.4*j+seed*6,dy=(j+.5)/cardCount-.5
-    const radius=w*(.277+.024*Math.sin(a*3))*Math.sqrt(1-4*dy*dy)
+    const a=2.4*j+seed*6,lobe=Math.sin(a*3),dy=(j+.5+.31*lobe)/cardCount-.5
+    const radius=w*(.257+.027*lobe)*Math.sqrt(1-4*dy*dy)
     transform.position.set(x+Math.sin(a)*radius,h*(.665+.55*dy),z+Math.cos(a)*radius)
-    transform.rotation.set(-dy*1.63,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
-    transform.scale.set(w*(.385+.069*Math.sin(a*4)),h*.362,1);set(sprays,i*cardCount+j)
+    transform.rotation.set(-dy*1.96,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
+    transform.scale.set(w*(.38+.069*Math.sin(a*4)),h*(.338+.024*lobe),1);set(sprays,i*cardCount+j)
     sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
    }
   }
@@ -154,7 +156,11 @@ export async function terrain(rows:Row[],centerX:number,centerZ:number,yieldFram
    const px=Math.fround(x),pz=Math.fround(z)
    minX=Math.min(minX,px);maxX=Math.max(maxX,px)
    minZ=Math.min(minZ,pz);maxZ=Math.max(maxZ,pz)
-   points.push(px,y,pz);uv.push(x/5,z/5)
+   points.push(px,y,pz)
+   // Offset the asphalt grain from the paving grid. Keep UVs in world
+   // coordinates so neighbouring roads and reloaded sectors still line up.
+   if(k===2)uv.push((4*x+3*z)/23,(4*z-3*x)/23)
+   else uv.push(x/5,z/5)
   }
   let processed=0
   for(const [,path,w] of layers[k]){
