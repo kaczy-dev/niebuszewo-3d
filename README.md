@@ -91,6 +91,10 @@ Mapa 300 × 300 m jest autorską interpretacją miejsca. [Zdjęcie bloku z 2022 
 
 Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Część tekstur jest generowana w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Jeden czerwony samochód przy zachodniej ulicy jest grywalny. Pozostałe auta stanowią element scenerii.
 
+## Pora dnia
+
+W menu głównym lub po pauzie przycisk „Pora dnia” przełącza dzień, zachód i noc. Wybór działa lokalnie przez czas sesji, również w multiplayerze. Pogoda i pora roku działają niezależnie. Okna korzystają z map emisji, a latarnie z uproszczonej poświaty i plam światła na nawierzchni.
+
 ## Zachodnia część mapy
 
 Przebieg [Sosnowej](https://www.openstreetmap.org/way/23459361) z bocznymi odcinkami i [Tarczowej](https://www.openstreetmap.org/way/56447335) opracowano według © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Skrzyżowanie z ok. 205 m na zachód i 61 m na południe od punktu odniesienia przeniesiono na (-119, 64) w obrębie mapy. Odległości, budynki, detale ulic i szyldy są interpretacją. W Celach można wybrać obie ulice.

@@ -64,10 +64,10 @@ export function vehicles(scene:T.Scene){
   move.set(-Math.sin(heading)*speed*dt,0,-Math.cos(heading)*speed*dt)
   return heading
  }
- function sync(pos:T.Vector3){
+ function sync(pos:T.Vector3,viewYaw=heading){
   if(index<0)return
   const m=models[index]!,g=goals[index]!
-  m.position.copy(pos);m.rotation.y=heading;g[1]=pos.x;g[2]=pos.z
+  m.position.copy(pos);m.rotation.y=viewYaw;g[1]=pos.x;g[2]=pos.z
  }
  function contact(actual:number){
   if(actual<Math.abs(speed)*.55)speed=Math.sign(speed)*actual

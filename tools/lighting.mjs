@@ -1,0 +1,42 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const server=process.argv[2]?null:await preview({preview:{port:4191,strictPort:true,host:'127.0.0.1'}})
+const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+for(const mobile of [true,false]){
+ const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1100,height:660},hasTouch:mobile,isMobile:mobile})
+ p.setDefaultTimeout(13000)
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ const warp=async(x,z,yaw=0)=>{await p.evaluate(([x,z,a])=>window.qa.warp(x,0,z,a),[x,z,yaw]);await p.waitForTimeout(340)}
+ const hit=async key=>mobile?p.locator('#key'+key).tap():p.keyboard.press(key)
+ const shot=async n=>p.screenshot({path:'../../work/'+n+(mobile?'m':'d')+'.png'})
+ try{
+ await p.goto((process.argv[2]||'http://127.0.0.1:4191')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
+ await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+ const press=id=>mobile?p.locator('#'+id).tap():p.locator('#'+id).click()
+ const shaderErrors=[]
+ p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
+ const frame=async (name,x,z,yaw,pitch)=>{
+  await warp(x,z,yaw)
+  await p.evaluate(angle=>{qa.look(angle);document.querySelector('#hud').hidden=true},pitch)
+  await p.waitForTimeout(500)
+  await shot(name)
+ }
+ for(const name of ['day','sunset','night']){
+  if(name!=='day')await press('daylight')
+  await press('go')
+  await frame(name,0,39,0,.35)
+  if(name==='day')await frame('parking',-116,16,-.87,-.135)
+  if(name==='night')await frame('lamps',-119,68,-.29,.045)
+  await p.keyboard.press('Escape')
+  await p.locator('#daylight').waitFor()
+ }
+ await press('daylight')
+ assert.match(await p.locator('#daylight').innerText(),/Dzień/)
+ assert.deepEqual(shaderErrors,[])
+ assert.deepEqual(errors,[]);console.log(mobile?'touch OK':'desktop OK')
+ }catch(e){await shot('issue');console.log(await p.locator('body').innerText());throw e}
+ await p.close()
+}
+}finally{await browser.close();await server?.close()}

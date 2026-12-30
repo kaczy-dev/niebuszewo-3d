@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-type Solid = (x:number,y:number,z:number,w:number,h:number,d:number)=>void
+type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
 
 export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number}{
   const floorHeight=2.88, H=floorHeight*12
@@ -147,6 +147,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     })
     return new THREE.MeshStandardMaterial({map,roughness:.27,metalness:.15,emissive:0x101719})
   })
+  // Window variants share geometry and retain the curtain pattern at night.
+  windows.forEach((m,i)=>{
+    if(i===0||i===2)return
+    m.emissiveMap=m.map
+    m.userData.evening=i===1?0xffb76e:0xffdcab
+    m.userData.day=0x101719
+  })
   const frosted=new THREE.MeshBasicMaterial({map:canvasMap(256,256,c=>{
     const g=c.createLinearGradient(0,0,0,256)
     g.addColorStop(0,'#fff');g.addColorStop(.52,'#eff5ee');g.addColorStop(1,'#858d78')
@@ -260,7 +267,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const pane=stair?0x95afb2:pick(panes)
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
-    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:windows[Math.abs(Math.round(x*11+y*7))%4])
+    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:windows[Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))%4])
     box(x+w*.14,y,z+s*.133,.066,h,.063,frame)
     box(x+w*.319,y+h*.22,z+s*.133,w*.36,.048,.045,frame)
     box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
@@ -410,9 +417,14 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(a*2.03,mid+1.44,-8.57,.072,2.88,.072,ivory)
       box(a*2.03,mid+.47,-8.57,.102,.06,.102,dark)
       const base=a<0?y:mid
+      // One continuous collision plane per flight. Its top rises 1.44 m over
+      // 2.88 m, matching the eight visible steps without catching the capsule.
+      const tilt=-a*Math.atan(.5)
+      solid(a*.92,base+.72-.09*Math.cos(tilt),-4.84-.09*Math.sin(tilt),
+        1.72,.18,Math.hypot(2.88,1.44),tilt)
       for(let i=0;i<8;i++){
         const z=-4.84+a*(i-3.5)*.36,top=base+(i+1)*.18
-        box(a*.92,top-.155,z,1.72,.31,.36,0xb3ada0,tread,true)
+        box(a*.92,top-.155,z,1.72,.31,.36,0xb3ada0,tread)
         box(a*.92,top-.018,z-a*.171,1.72,.036,.034,0xe2d6be,stone)
         box(a*.92,top-.059,z-a*.181,1.72,.038,.008,0x655f53)
         box(a*.115,top+.447,z,.036,.94,.037,green)

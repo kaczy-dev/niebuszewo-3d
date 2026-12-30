@@ -1,3 +1,4 @@
+import {frameBudget} from './frameBudget'
 import {streetName} from './west'
 import './style.css'
 import {courtyard} from './courtyard'
@@ -37,12 +38,14 @@ async function init(){
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.09
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.045,360)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
  const world=new R.World({x:0,y:-9.81,z:0})
  const routes=new Routes()
- function solid(x:number,y:number,z:number,w:number,h:number,d:number){
+ function solid(x:number,y:number,z:number,w:number,h:number,d:number,tilt=0){
   routes.obstacle(x,y,z,w,h,d)
-  world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z).setFriction(.65))
+  const shape=R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z).setFriction(.65)
+  if(tilt)shape.setRotation({x:Math.sin(tilt/2),y:0,z:0,w:Math.cos(tilt/2)})
+  world.createCollider(shape)
  }
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
@@ -76,7 +79,7 @@ async function init(){
  let yaw=0,pitch=0,vy=0,ground=false,open=false,torch=false,playing=false,started=false
  let elapsed=0,charge=-1,step=0,clock=0,chirp=4,low=touch,crouch=false,stats=false
  const keys=new Set<string>()
- let leaving=false,hints=true,eyeHeight=1.63,travel=0
+ let leaving=false,hints=true,eyeHeight=1.63,travel=0,lastTravel=0,lastYaw=0
  const motor=motion()
  const skull=new R.Ball(.275),identity=new T.Quaternion(),up=new T.Vector3(0,1,0)
  let center=.86
@@ -94,7 +97,7 @@ async function init(){
  function warp(x:number,y:number,z:number,a=0){
   motor.reset(a);ground=false
   if(crouch){crouch=false;center=.86;capsule.setHalfHeight(.57)}
-  feet.set(x,y+.018,z);last.copy(feet);rig.snap();yaw=a;pitch=-.11;vy=0;eyeHeight=feet.y+1.63
+  feet.set(x,y+.018,z);last.copy(feet);rig.snap();lastTravel=travel;lastYaw=yaw=a;pitch=-.11;vy=0;eyeHeight=feet.y+1.63
   body.setTranslation({x,y:feet.y+.86,z},true)
   world.propagateModifiedBodyPositionsToColliders()
  }
@@ -215,6 +218,13 @@ async function init(){
   if(climate.sledding){warp(56,4.52,-9,Math.PI);pitch=-.19;notify(touch?'Skręcaj drążkiem · Traf w 3 z 5 bramek':'A/D · Traf w 3 z 5 bramek')}
   else{const [,x,z]=climate.goal;warp(x,0,z+4);notify('Zbieraj znaczniki po kolei')}
  }
+ const daylight=el('#daylight') as HTMLButtonElement
+ daylight.disabled=false
+ daylight.onclick=()=>{
+  climate.timeOfDay((climate.period+1)%3)
+  daylight.textContent='Pora dnia · '+['Dzień','Zachód','Noc'][climate.period]+' ↻'
+  draw(0)
+ }
  el('#weather').onclick=()=>{climate.toggleRain();seasonUI();draw(0)}
  el('#season').onclick=()=>{climate.set((climate.season+1)%4);seasonUI();draw(0)}
  el('#event').onclick=startEvent
@@ -265,9 +275,10 @@ async function init(){
   }else if(sport.playing){if(lobby.guest)lobby.send('tackle');else sport.tackle()}
   else if(atPitch()&&!climate.active){if(lobby.guest){notify('Mecz rozpoczyna gospodarz.');return}sport.start();warp(0,0,28.5,Math.PI);pitch=-.31}
  }
+ const budget=frameBudget()
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?Math.min(1.15,Math.sqrt(1050000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
+  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.15,Math.sqrt(1050000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
@@ -343,6 +354,7 @@ async function init(){
  })
  const dt=1/60
  function tick(){
+  lastYaw=yaw;lastTravel=travel
   clock+=dt;notice-=dt;chirp-=dt
   if(chirp<0){if(feet.z>0)sound('bird',false,Math.sin(clock));chirp=4+Math.random()*9}
   if(charge>=0)charge=Math.min(1,charge+dt*1.25)
@@ -411,11 +423,13 @@ async function init(){
   const level=Math.max(0,Math.round(feet.y/floorHeight))
   const hero=sport.playing?(red(lobby.slot)?redHero:blueHero):clothes.model(-1,clothes.selected)
   if(hero!==avatar){avatar.visible=false;avatar=hero}
-  avatar.position.lerpVectors(last,feet,Math.min(1,elapsed/dt))
+  const alpha=T.MathUtils.clamp(elapsed/dt,0,1)
+  const viewYaw=fleet.moving?T.MathUtils.lerp(lastYaw,yaw,alpha):yaw
+  avatar.position.lerpVectors(last,feet,alpha)
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
   motor.animate(avatar.userData,standing)
-  avatar.rotation.y=(standing&&!rig.close?motor.facing:yaw)+Math.PI
-  fleet.sync(avatar.position)
+  avatar.rotation.y=(standing&&!rig.close?motor.facing:viewYaw)+Math.PI
+  fleet.sync(avatar.position,viewYaw)
   if(fleet.index===1)avatar.position.y+=.16
   avatar.userData.pose=city.sitting||climate.sledding?'seat':city.riding?'ride':''
   if(city.sitting){
@@ -438,16 +452,16 @@ async function init(){
   ambience(delta,feet.x,feet.y,feet.z,yaw,inside(),ball.x,ball.z)
   eye.copy(avatar.position)
   const stride=ground&&rig.bob&&!fleet.moving&&!climate.sledding?Math.min(1,avatar.userData.speed/4):0
-  const head=eye.y+(city.sitting?1.2:city.riding?1.65:1.63-avatar.userData.squat*.44-avatar.userData.land*.16)+.018*stride*Math.sin(travel*4)
+  const head=eye.y+(city.sitting?1.2:city.riding?1.65:1.63-avatar.userData.squat*.44-avatar.userData.land*.16)+.018*stride*Math.sin(T.MathUtils.lerp(lastTravel,travel,alpha)*4)
   eyeHeight=T.MathUtils.damp(eyeHeight,head,ground?19:42,delta)
   eye.y=eyeHeight
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
-  rig.update(eye,yaw,pitch,delta,atPitch(),keys.has('KeyC'))
+  rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'))
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints,lobby.players,lobby.slot)
   animatePeople(delta,avatar,rig.close)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
-  env(delta,camera,feet,torch,level,climate.rain)
+  env(delta,camera,feet,torch,level,climate.rain,climate.period)
   if(notice<=0)msg('#notice','')
   el('#score').hidden=!sport.playing
   msg('#score',lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
@@ -491,7 +505,12 @@ async function init(){
   }
   if(!playing)return
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
-  sec+=diff;count++;if(sec>=1000){fps=Math.round(count*1000/sec);count=sec=0}
+  if(diff>500){count=sec=0}
+  sec+=diff;count++
+  if(sec>=1000){
+   fps=Math.round(count*1000/sec);count=sec=0
+   if(low&&budget.sample(fps))resize()
+  }
   const delta=Math.min(.12,diff*.001)
   elapsed+=delta
   while(elapsed>=dt&&playing){tick();elapsed-=dt}

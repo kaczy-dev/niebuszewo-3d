@@ -52,7 +52,7 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  sign('PUB   •   POD SUMEM',-27,3.34,11.68,6,.94,Math.PI)
  sign('TĘDY DO PUBU  →',-18.8,1.74,4.45,2.1,.56,Math.PI)
  box(-18.8,.82,4.5,.08,1.64,.08,metal)
- box(-27,.022,7.5,2.28,.04,9,0xa3937a)
+
  box(-30,.58,20.3,4,1,.7,wood,true);box(-30,1.14,20.3,4.25,.13,.86,0xb48149)
  for(let j=0;j<3;j++){
   box(-30,1.12+j*.52,21.64,4,.06,.36,metal)

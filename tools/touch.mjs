@@ -44,10 +44,17 @@ for(const mobile of [true]){
   const left=await point('#stick')
   await send('touchStart',[left]);await send('touchMove',[{...left,y:left.y-38}])
   try{await p.waitForFunction(([h,end])=>qa.state().y>=h&&qa.state().z<end,[y,z],{timeout:5500})}
+  catch(error){const {x,y,z,ground,speed,frames}=await state();console.log({x,y,z,ground,speed,last:frames.slice(-6)});throw error}
   finally{await send('touchEnd')}
  }
  await climb(0,-1.55)
  await warp(-.9,-2.52);await climb(1.33,-6.79)
+ await p.evaluate(()=>qa.warp(.9,1.44,-7.21,Math.PI))
+ await p.waitForTimeout(320)
+ const nextFlight=await point('#stick')
+ await send('touchStart',[nextFlight]);await send('touchMove',[{...nextFlight,y:nextFlight.y-38}])
+ try{await p.waitForFunction(()=>qa.state().y>2.78&&qa.state().z> -3.1,null,{timeout:5500})}
+ finally{await send('touchEnd')}
  await warp(0,29);await hit('KeyE')
  for(const [w,h] of [[320,660],[390,844],[568,320],[844,390]]){
   await screen(w,h);await shot('pitch'+w)

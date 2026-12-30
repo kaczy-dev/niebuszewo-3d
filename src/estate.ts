@@ -1,3 +1,4 @@
+import {groundLayer} from './ground'
 import {streets,streetName} from './west'
 import * as THREE from 'three'
 
@@ -43,7 +44,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     function tile(kind:string){
       const texture=loader.load('/materials/'+id+'-'+kind+'.webp')
       texture.wrapS=texture.wrapT=THREE.RepeatWrapping
-      texture.anisotropy=kind==='Diffuse'?4:2
+      texture.anisotropy=kind==='Diffuse'?8:4
       return texture
     }
     const map=tile('Diffuse')
@@ -70,6 +71,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   })
   // Batch repeated details by geometry and material, including contact shadows.
   const cube=new THREE.BoxGeometry(),pole=new THREE.CylinderGeometry(.42,.55,1,8),plane=new THREE.PlaneGeometry()
+  const lampGlass=new THREE.MeshStandardMaterial({roughness:.33})
+  lampGlass.userData.evening=0xffd697
   const paint=new THREE.MeshStandardMaterial({roughness:.82})
   const stone=new THREE.MeshStandardMaterial({map:concrete})
   const ao=new THREE.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false})
@@ -100,7 +103,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     for(let i=0;i<uv.count;i++) uv.setXY(i,(x+(uv.getX(i)-.5)*w)/tile,(-z+(uv.getY(i)-.5)*d)/tile)
     const mesh=new THREE.Mesh(g,material)
-    mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
+    mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;groundLayer(mesh,y);scene.add(mesh)
   }
   surface(0,0,360,360,0,grass,3.8)
   surface(16.7,-23,276.6,7,.005,asphalt,3.6)
@@ -114,7 +117,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     road.rotateX(-Math.PI/2);road.rotateY(-angle);road.translate(mx,.016+i*.0008,mz)
     const p=road.attributes.position
     for(let j=0;j<p.count;j++)road.attributes.uv.setXY(j,p.getX(j)/3.6,-p.getZ(j)/3.6)
-    const mesh=new THREE.Mesh(road,asphalt);mesh.receiveShadow=true;scene.add(mesh)
+    const mesh=new THREE.Mesh(road,asphalt);groundLayer(mesh,.016+i*.0008);scene.add(mesh)
     const nx=(v-z)/len,nz=(x-u)/len
     for(const s of [-1,1]){
       for(let j=4;j<len-4;j++){
@@ -140,6 +143,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   surface(-113,42,6,5,.018,asphalt,3.6)
   for(let n=0;n<6;n++)box(-111,.028,9+n*6,3.7,.01,.095,0xd4cfbb)
   for(let n=0;n<6;n++)shadow(-106+n*2.35,50,5.4,2.45)
+  surface(-27,7.5,2.28,9,.017,paving,2.4)
   surface(0,6.6,2.6,13.2,.018,paving,2.4)
   for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
@@ -175,7 +179,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     grit(c,s,21)
   })
-  const facemat=new THREE.MeshStandardMaterial({map:facade})
+  const facemats=[0,1,2].map(variant=>{
+  const interior=texture(512,(c,s)=>{
+    c.fillStyle='#000';c.fillRect(0,0,s,s)
+    for(let i=0;i<16;i++){
+      if(![[0,2,5,8,11,14],[1,4,6,9,10,15],[3,5,7,8,12,13]][variant].includes(i))continue
+      const x=i%4*128+29,y=Math.floor(i/4)*128+28
+      const glow=c.createLinearGradient(0,y,0,y+62)
+      glow.addColorStop(0,i===5?'#b9d1df':'#ffce94');glow.addColorStop(1,'#976445')
+      c.fillStyle=glow;c.fillRect(x,y,21,62);c.fillRect(x+24,y,47,62)
+      c.fillStyle='#4e291e70'
+      for(let j=0;j<71;j+=4)c.fillRect(x+j,y,1,62)
+    }
+  })
+  const facemat=new THREE.MeshStandardMaterial({map:facade,emissiveMap:interior})
+  facemat.userData.evening=0xffdbac
+  return facemat
+  })
   function block(x:number,z:number,side=false,floors=12){
     const height=floors*2.85,angle=side?Math.PI/2:0
     const put=(u:number,y:number,v:number,w:number,h:number,d:number,t:Tint,m:THREE.Material=paint)=>
@@ -190,7 +210,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         if(side)shadow(x+sign*6,z+n,6,26)
         else shadow(x+n,z+sign*6,26,6)
       }
-      const wall=new THREE.Mesh(new THREE.PlaneGeometry(64,height),facemat)
+      const wall=new THREE.Mesh(new THREE.PlaneGeometry(64,height),facemats[Math.abs(x+z+sign)%3])
       const uv=wall.geometry.attributes.uv
       for(let i=0;i<4;i++)uv.setXY(i,uv.getX(i)*5,uv.getY(i)*floors/4)
       wall.position.set(x+(side?sign*6.51:0),height/2,z+(side?0:sign*6.51))
@@ -219,15 +239,15 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
 
   const leafMap=texture(512,(c,s)=>{
     const clusters=Array.from({length:145},()=>{
-      const a=rand()*tau,r=Math.sqrt(rand())*185
+      const a=rand()*tau,r=Math.sqrt(rand())*(160+28*Math.sin(5*a)+8*Math.cos(9*a))
       return {x:s/2+r*Math.cos(a),y:s/2+r*Math.sin(a),depth:rand()}
     }).sort((a,b)=>a.depth-b.depth)
     for(const {x,y,depth} of clusters){
       c.strokeStyle='#393826';c.lineWidth=2;c.beginPath();c.moveTo(256,308);c.lineTo(x,y);c.stroke()
       for(let j=0;j<175;j++){
-        const a=rand()*tau,r=rand()**.55*49
+        const a=rand()*tau,r=rand()**.55*43
         const l=Math.round(24+depth*16+(256-y)/13-12*Math.sin(a)*r/49+rand()*15)
-        c.fillStyle='hsl('+Math.floor(69+rand()*24)+',44%,'+l+'%)'
+        c.fillStyle='hsl('+Math.floor(74+rand()*26)+',39%,'+l+'%)'
         c.beginPath();c.ellipse(x+r*Math.cos(a),y+r*Math.sin(a),rand()*6+3,rand()*3+2,a+rand(),0,tau);c.fill()
       }
     }
@@ -244,56 +264,80 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     grit(c,s,28)
   })
   coreMap.repeat.set(3,2)
-  const coreMat=new THREE.MeshLambertMaterial({map:coreMap})
+  const coreMat=new THREE.MeshLambertMaterial({map:coreMap,vertexColors:true})
   const volume=new THREE.IcosahedronGeometry(.44,1)
   const distantVolume=new THREE.IcosahedronGeometry(.47,0)
-  const vertices=volume.attributes.position
-  for(let i=0;i<vertices.count;i++){
-    const v=new THREE.Vector3().fromBufferAttribute(vertices,i)
-    v.multiplyScalar(1+.12*Math.sin(v.x*12+v.y*9)*Math.cos(v.z*22-v.x*7))
-    vertices.setXYZ(i,v.x,v.y,v.z)
+  // Bake deeper shade in the lower crown and round out the coarse LOD normals.
+  for(const geo of [volume,distantVolume]){
+    const vertices=geo.attributes.position
+    const colors=new THREE.BufferAttribute(new Float32Array(vertices.count*3),3)
+    for(let i=0;i<vertices.count;i++){
+      const v=new THREE.Vector3().fromBufferAttribute(vertices,i)
+      const lobe=Math.sin(v.x*12+v.y*9)*Math.cos(v.z*22-v.x*7)
+      const brightness=.69+.51*v.y+.095*lobe
+      colors.setXYZ(i,brightness,brightness,brightness)
+      v.multiplyScalar(.91+.14*lobe)
+      vertices.setXYZ(i,v.x,v.y,v.z)
+      v.normalize()
+      geo.attributes.normal.setXYZ(i,v.x,v.y,v.z)
+    }
+    geo.setAttribute('color',colors)
   }
   const spray=plane.clone()
   for(let i=0;i<4;i++)spray.attributes.normal.setXYZ(i,0,.82,.57)
-  const bark=new THREE.MeshStandardMaterial({map:concrete})
+  // Isolate the furrow pattern from the estate RNG so trees and cars stay put.
+  const barkMap=texture(256,(c,s)=>{
+    c.fillStyle='#cac4bc';c.fillRect(0,0,s,s)
+    for(let i=0;i<590;i++){
+      const x=(i*89)%s,y=(i*37)%s
+      c.beginPath();c.moveTo(x,y)
+      c.quadraticCurveTo(x+4*Math.sin(i),y+9,x+2*Math.cos(i),y+13+i%32)
+      c.strokeStyle=i%3?'#44372c66':'#ffeed999'
+      c.lineWidth=.5+(i%6)*.31;c.stroke()
+    }
+  })
+  barkMap.repeat.set(1,3)
+  const bark=new THREE.MeshStandardMaterial({map:barkMap,roughness:.96})
   function crown(x:number,y:number,z:number,w:number,h:number,tint:Tint){
     const a=rand()*tau
     const near=Math.hypot(x,z-25)<65&&w>1
-    part(near?volume:distantVolume,coreMat,x,y,z,w,h,w,tint,a)
-    if(near&&w>2&&h>2){
-      for(let j=0;j<7;j++){
-        const angle=a+2.4*j,spread=.32*w
+    const streetTree=x< -50&&z>0&&z<75&&w>2
+    part(near||streetTree?volume:distantVolume,coreMat,x,y,z,w,h*.93,w*.9,tint,a)
+    if((near||streetTree)&&w>2&&h>2){
+      for(let j=0;j<(near?5:3);j++){
+        const angle=a+2.4*j,spread=(.29+.065*Math.sin(angle*3))*w
         part(distantVolume,coreMat,x+spread*Math.sin(angle),y+h*(j-3)*.06,z+spread*Math.cos(angle),
-          w*.46,h*(.31+.12*Math.sin(angle)),w*.41,tint,angle)
+          w*.46,h*(.34+.1*Math.sin(angle)),w*.41,tint,angle)
       }
     }
-    const count=near?(w<2?24:18):5
+    const count=near?(w<2?20:18):streetTree?11:5
     for(let i=0;i<count;i++){
-      const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=.38*Math.sqrt(1-4*dy*dy)
-      part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.85,z+w*r*Math.cos(phi),
-        w*(w<2?.31:.5),h*(w<2?.75:.48),1,tint,phi,-dy*1.6)
+      const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=(.302+.026*Math.sin(3*phi))*Math.sqrt(1-4*dy*dy)
+      part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.71,z+w*r*Math.cos(phi),
+        w*(w<2?.34:.53),h*(w<2?.86:.5),1,tint,phi+.72,-dy*1.6,.46*Math.cos(phi*3))
     }
   }
   function tree(x:number,z:number,h:number){
     if(x>45&&x<67&&z>-19&&z<37||x>51&&x<112&&z>70&&z<106||x<-123&&Math.abs(z-33)<5||x>20&&x<34&&z>39&&z<52)return
     const w=h*(rand()*.41+.43),trunk=h*.042
-    const tint=pick([0xc2cb93,0x909e70,0xb4be94,0xadc2a6,0xe3d894])
+    const tint=pick([0xc2cb93,0x97ae89,0xb4be94,0xadc2a6,0xe3d894])
+    const lean=Math.sin(x*.71+z*.44)
     solid(x,h*.24,z,trunk,h*.48,trunk)
-    part(pole,bark,x,h*.31,z,trunk,h*.62,trunk,0x625445)
+    part(pole,bark,x,h*.31,z,trunk,h*.62,trunk,0x807367)
     shadow(x,z,w*1.35,w*1.22);shadow(x,z,2.4,2.4)
     shadow(x-w*.27,z-w*.17,w*1.48,w*1.3)
     if(Math.hypot(x,z-20)>62){
-      crown(x,h*.64,z,w,h*.87,tint)
-      crown(x+.11*w,h*.78,z,w*.66,h*.6,tint)
+      crown(x,h*.61,z,w,h*.71,tint)
+      crown(x+lean*.17*w,h*.78,z+.09*w,w*.74,h*.54,tint)
       return
     }
     for(let i=0;i<5;i++){
-      const a=tau*i/5,r=.22*w,y=(.49+rand()*.28)*h
+      const a=tau*i/5+lean,r=(.25+.058*Math.cos(a*3))*w,y=(.49+rand()*.28)*h
       const len=Math.hypot(y-h*.29,r)
       part(pole,bark,x+Math.sin(a)*r/2,(y+h*.29)/2,z+Math.cos(a)*r/2,trunk*.47,len,trunk*.47,0x56493a,a,Math.asin(r/len))
-      crown(x+Math.sin(a)*r,y,z+Math.cos(a)*r,w*.6,h*.48,tint)
+      crown(x+Math.sin(a)*r,y,z+Math.cos(a)*r,w*(.6+.1*Math.cos(a)),h*.42,tint)
     }
-    crown(x,h*.82,z,w*.76,h*.53,tint)
+    crown(x+lean*.095*w,h*.82,z,w*.79,h*.49,tint)
   }
   for(const sign of [-1,1]){
     for(const [x,z,h] of [[10,7,9],[26,8,11],[22,20,7],[30,27,10],[24,40,9],[31,51,13],[9,52,9],[34,-8,12]])
@@ -344,6 +388,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
     const h=.055+rand()*.16
     if(x< -20&&x> -34&&z>11&&z<23)continue
+    if(Math.abs(x+27)<1.36&&z<12){rand();continue}
     if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
     const angle=rand()*tau
     for(let j=0;j<3;j++){
@@ -371,7 +416,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       part(pole,stone,x,.42,z,.32,.84,.32,0x686967)
       box(x+sign*.64,5.57,z,1.41,.08,.08,0x555754)
       box(x+sign*1.4,5.54,z,.8,.17,.35,0x535953)
-      box(x+sign*1.4,5.45,z,.71,.12,.32,0xf5ebca)
+      box(x+sign*1.4,5.45,z,.71,.12,.32,0xf5ebca,0,lampGlass)
       shadow(x,z,.92,.92)
     }
     // Tubular carpet-beating frame.
@@ -467,36 +512,77 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       part(pipe,stone,31,2.06,17+.324*i,.052,1.16,.052,yellow,0,0,Math.PI/2)
     solid(31,2.06,17,1.26,.084,3.36)
   }
-  const wheels=new THREE.CylinderGeometry(.5,.5,1,12)
+  const wheels=new THREE.CylinderGeometry(.5,.5,1,18)
+  const lacquer=new THREE.MeshStandardMaterial({roughness:.36,metalness:.18})
+  const autoGlass=new THREE.MeshStandardMaterial({roughness:.19,metalness:.14,map:texture(128,(c,s)=>{
+    const tint=c.createLinearGradient(0,0,0,s)
+    tint.addColorStop(0,'#2c3b4b');tint.addColorStop(.21,'#89a4ad')
+    tint.addColorStop(.64,'#3b505b');tint.addColorStop(1,'#202a32')
+    c.fillStyle=tint;c.fillRect(0,0,s,s)
+    c.fillStyle='#cee1e925'
+    for(const x of [30,39,82]){
+      c.beginPath();c.moveTo(x,0);c.lineTo(x+6,0);c.lineTo(x-25,s);c.lineTo(x-31,s);c.fill()
+    }
+  })})
+  const cabin=cube.clone()
+  const verticesCab=cabin.attributes.position
+  for(let i=0;i<verticesCab.count;i++){
+    if(verticesCab.getY(i)>0)verticesCab.setXYZ(i,verticesCab.getX(i)*.866,.5,verticesCab.getZ(i)*.62)
+  }
+  cabin.computeVertexNormals()
+  // Two shared stamped shells, with the arch cut into the silhouette.
+  function shell(len:number,width:number){
+    const body=new THREE.Shape(),end=len/2-.022
+    body.moveTo(-end,.28)
+    for(const sign of [-1,1]){
+      const axle=sign*len*.315
+      body.lineTo(axle-.35,.28)
+      body.absarc(axle,.28,.35,Math.PI,0,true)
+    }
+    body.lineTo(end,.28);body.lineTo(end,.774);body.lineTo(end-.17,.863)
+    body.lineTo(len*.27,.899);body.lineTo(-len*.34,.899)
+    body.lineTo(-end,.83);body.closePath()
+    const geo=new THREE.ExtrudeGeometry(body,{depth:width-.044,bevelSegments:2,bevelSize:.022,bevelThickness:.022,curveSegments:6})
+    return geo.translate(0,0,-width/2+.022).rotateY(-Math.PI/2)
+  }
+  const compact=shell(3.12,1.44),saloon=shell(4.19,1.67)
+  const plates=['SZC 2681','SZA 5497','SZK 1632'].map(text=>new THREE.MeshLambertMaterial({map:texture(128,(c,s)=>{
+    c.fillStyle='#161717';c.fillRect(0,0,s,s);c.fillStyle='#efebdf'
+    c.scale(1,4);c.font='bold 24px monospace';c.textAlign='center';c.fillText(text,64,24,120)
+  })}))
   function car(x:number,z:number,dir:number,small:boolean){
     const len=small?3.12:4.19,width=small?1.44:1.67
     const color=pick([0xc84c25,0xedc55d,0xcac6a9,0x963639,0x648082,0x32608c,0xede7d6,0x7d8f46])
-    const trim=0x292a29, glass=0x394751
+    const trim=0x292a29, yaw=dir>0?0:Math.PI
     const piece=(u:number,y:number,v:number,w:number,h:number,d:number,t:Tint)=>box(x+u*dir,y,z+v*dir,w,h,d,t)
     solid(x,.72,z,width,1.44,len)
     shadow(x,z,width*1.72,len*1.37)
-    piece(0,.59,0,width,.6,len,color)
-    piece(0,.88,0,width-.05,.09,len-.05,color)
-    const cab=len*.54
-    piece(0,1.15,-.14,width-.15,.49,cab,glass)
-    piece(0,1.416,-.14,width-.18,.06,cab,color)
+    part(small?compact:saloon,lacquer,x,0,z,1,1,1,color,yaw)
+    piece(0,.29,0,width-.34,.17,len-.46,trim)
+    const cab=len*(small?.64:.58),span=width-.11
+    part(cabin,autoGlass,x,1.15,z-dir*.14,span,.49,cab,0xffffff,yaw)
+    piece(0,1.411,-.14,span*.88,.055,cab*.64,color)
+    const plate=plates[Math.abs(Math.round(x+z))%plates.length]
     for(const s of [-1,1]){
       const end=s*len/2
       piece(0,.39,end,width+.05,.14,.12,trim)
       piece(0,.638,end,width*.55,.21,.03,trim)
-      piece(0,.593,end+s*.024,.47,.115,.025,0x161715)
-      for(let j=0;j<7;j++)piece(j*.054-.17,.597,end+s*.039,.023,.059,.006,0xdedbc8)
+      part(plane,plate,x,.593,z+dir*(end+s*.026),.475,.118,1,0xffffff,yaw+(s<0?Math.PI:0))
+      for(const row of [.696,.741])piece(0,row,end+s*.023,width*.47,.012,.016,0x898982)
       for(const d of [-1,1]){
         piece(d*width*.38,.67,end,.29,.2,.05,s>0?0xe9e1c4:0xcb3420)
         piece(d*width*.45,.67,end+s*.029,.065,.18,.018,0xef9127)
-        piece(d*(width-.14)/2,1.155,-.14+s*cab*.48,.055,.49,.078,color)
+        const slope=.19*cab
+        part(cube,lacquer,x+dir*d*span*.466,1.15,z+dir*(-.14+s*cab*.405),
+          .069,Math.hypot(.49,slope),s<0?.12:.062,color,yaw,-s*Math.atan2(slope,.49),d*.182)
         for(const [r,t] of [[.552,0x1e1e1e],[.333,0xb9b5aa],[.185,0x666762]]){
-          if(z>65&&r<.4)continue
           part(wheels,paint,x+d*(width/2-(r>.5?.072:r>.3?.055:.048)),.29,z+s*len*.315,r,.22,r,t,0,0,Math.PI/2)
         }
       }
-      piece(s*(width-.14)/2,1.155,-.14,.055,.49,.072,trim)
-      piece(s*width/2,.56,0,.026,.057,len-.09,trim)
+      part(cube,paint,x+dir*s*span*.47,1.15,z-dir*.14,.041,.5,.078,trim,yaw,0,s*.183)
+      piece(s*width/2,.675,0,.026,.044,len-.09,trim)
+      piece(s*width/2,.494,-.14,.009,.42,.009,trim)
+      if(!small)piece(s*width/2,.816,-.87,.028,.04,.16,trim)
       piece(s*width/2,.816,.09,.028,.04,.16,trim)
       piece(s*(width/2+.033),.99,cab*.31,.18,.104,.126,trim)
     }
@@ -551,7 +637,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const dx=x===-114?-1:x< -120?1:0,dz=dx?0:1
     box(x+dx*.92,7.05,z+dz*.92,dx?2:.075,.08,dx?.075:2,0x494d4a)
     box(x+dx*1.94,7.02,z+dz*1.94,dx?.97:.41,.23,dx?.41:.97,0x596062)
-    box(x+dx*1.94,6.88,z+dz*1.94,dx?.86:.33,.09,dx?.33:.86,0xffefc7)
+    box(x+dx*1.94,6.88,z+dz*1.94,dx?.86:.33,.09,dx?.33:.86,0xffefc7,0,lampGlass)
     shadow(x,z,1.4,1.4)
   }
   for(const z of [12,18,24,36])car(-111,z,z===18?-1:1,z!==24)
@@ -561,7 +647,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
     const mesh=new THREE.InstancedMesh(geo,mat,mats.length)
     mats.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
-    mesh.userData.crown=mat===coreMat
+    mesh.userData.crown=mat===coreMat||mat===foliage
     mesh.castShadow=mat!==ao&&mat!==blades&&mat!==foliage
     mesh.receiveShadow=mat!==ao&&mat!==foliage
     scene.add(mesh)

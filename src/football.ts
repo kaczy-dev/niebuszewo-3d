@@ -1,3 +1,4 @@
+import {groundLayer} from './ground'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 
@@ -71,7 +72,7 @@ function pitch(scene:THREE.Scene,solid:Solid) {
   const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt())
   surface.rotation.x = -Math.PI/2
   surface.position.set(0,.014,30)
-  surface.receiveShadow=true
+  groundLayer(surface,.014)
   scene.add(surface)
   const paint = new THREE.MeshStandardMaterial({color:0xece9d3})
   const rust = new THREE.MeshStandardMaterial({color:0x985032})

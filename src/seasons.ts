@@ -1,3 +1,4 @@
+import {groundLayer} from './ground'
 import * as T from 'three'
 import type {Solid} from './places'
 export const seasons=['Lato','Jesień','Zima','Wiosna']
@@ -11,7 +12,7 @@ const points=[
 export function weather(scene:T.Scene,solid:Solid){
  let season=0,rain=false
  const snow=new T.Mesh(new T.PlaneGeometry(302,302),new T.MeshStandardMaterial({color:0xe6f2fa,roughness:.93}))
- snow.rotation.x=-Math.PI/2;snow.position.y=.003;snow.receiveShadow=true;scene.add(snow)
+ snow.rotation.x=-Math.PI/2;snow.position.y=.003;groundLayer(snow,.003);scene.add(snow)
  const terrain=new T.MeshStandardMaterial({color:0x869849})
  const slope=new T.Group();scene.add(slope)
  const unit=new T.BoxGeometry()
@@ -70,6 +71,7 @@ export function weather(scene:T.Scene,solid:Solid){
  scene.traverse(o=>{
   if(o instanceof T.Mesh&&o.material?.userData?.dryRoughness)surfaces.add(o.material)
  })
+ let period=0
  function lighting(){
   const wet=rain&&season!==2
   for(const material of surfaces){
@@ -79,6 +81,13 @@ export function weather(scene:T.Scene,solid:Solid){
   fog.color.set(rain?0x9caeb9:0xdce6e6)
   sun.intensity=rain?.82:[2.4,1.75,1.28,2.1][season]!
   fog.density=rain?(season===2?.035:.021):[.008,.012,.017,.009][season]!
+  sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][season]!)
+  if(period){
+   const night=period===2
+   sun.color.set(night?0x9dbfff:0xff9a53)
+   sun.intensity=night?(rain?.17:.41):(rain?.64:2.08)
+   fog.color.set(night?0x192844:rain?0x786577:0xc78772)
+  }
   fall.material.size=rain&&season===2?.128:[.02,.105,.068,.07][season]!
  }
  let run=false,index=0,passed=0,seconds=0,slide=0,velocity=0
@@ -91,7 +100,7 @@ export function weather(scene:T.Scene,solid:Solid){
    const mat=t.material as T.MeshLambertMaterial
    mat.color.set([0xffffff,0xff9637,0xbecdd4,0xc3ff98][n]!)
    if(!mat.userData.original)mat.userData.original=mat.map
-   mat.map=n===2?null:mat.userData.original
+   mat.map=n===2&&!mat.alphaTest?null:mat.userData.original
    if(t.instanceColor&&!t.userData.saved)t.userData.saved=t.instanceColor.array.slice()
    if(t.instanceColor){
     if(n===2)t.instanceColor.array.fill(1)
@@ -101,7 +110,6 @@ export function weather(scene:T.Scene,solid:Solid){
    mat.needsUpdate=true
   }
   lighting()
-  sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][n]!)
   fall.material.color.set([0xffffbb,0xe49139,0xffffff,0xffc9dd][n]!)
   geom.setDrawRange(0,[0,160,660,220][n]!)
   flags.forEach(g=>g.visible=n===2)
@@ -161,7 +169,7 @@ export function weather(scene:T.Scene,solid:Solid){
    g.position.set(x!,.9+Math.sin(t*3)*.14,z!);g.rotation.y=t*2
   })
  }
- return {get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
+ return {get period(){return period},timeOfDay(n:number){period=n;lighting()},get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
   get progress(){return season===2?'Bramki '+passed+'/5':events[season]+' · '+index+'/'+route().length+' · '+seconds.toFixed(1)+' s'},
   get goal():[string,number,number]{const [x,z]=route()[index]??route()[0]!;return [season===2?'Brama':events[season]!,x!,z!]}}
 }
