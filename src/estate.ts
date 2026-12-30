@@ -1,9 +1,9 @@
 import {elevation} from './panels'
 import {breeze} from './breeze'
 import {spatialBatches} from './visibility'
-import {streetIronwork} from './ironwork'
+import {streetSurface} from './support'
 import {groundLayer} from './ground'
-import {streets,streetName} from './west'
+
 import * as THREE from 'three'
 
 type Pen = CanvasRenderingContext2D
@@ -112,8 +112,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     return wear
   }
+  const paths=streetSurface()
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
     const divisions=material===grass?lawnX.length*2-2:1
+    if(y>0)paths.add(x,z-d/2+.35,x,z+d/2-.35,w,y)
     const walkway=material===paving
     const vertical=d>w
     const along=Math.min(48,Math.ceil(Math.max(w,d)/3))
@@ -165,6 +167,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   surface(0,56,70,2.4,.012,paving,2.4)
   for(const x of [-18,18])surface(x,29,2.3,55,.015,paving,2.4)
   surface(-100,52.7,14.4,5.4,.019,paving,2.4)
+  // Connect the existing zebra and pavement to the mapped access road.
+  surface(-119,30.5,7,61,.013,asphalt,3.6)
   surface(-114.38,29,2.12,60,.014,paving,2.4)
   surface(-111,24,3.8,31,.016,asphalt,3.6)
   surface(-113,42,6,5,.018,asphalt,3.6)
@@ -950,5 +954,5 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.count=bounds.distanceToPoint(eye)>22?0:mesh.instanceMatrix.count
     }
   }
-  return {lawn:grass,wind,updateDetail}
+  return {lawn:grass,wind,updateDetail,paths}
 }

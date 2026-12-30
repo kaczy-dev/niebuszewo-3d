@@ -85,35 +85,65 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
    }else{key(code,true);key(code,false)}
   }
  }
- const fingers=new Map<number,{x:number,z:number,dragging:boolean}>()
+ const fingers=new Map<number,{x:number,z:number,startX:number,startZ:number,dragging:boolean}>()
  const canvas=document.querySelector('canvas')!
+ let pinchBase=0,pinchFrame:number|undefined
  function span(){
   const [a,b]=fingers.values()
-  return Math.max(12,Math.hypot(a.x-b.x,a.z-b.z))
+  return Math.hypot(a.x-b.x,a.z-b.z)
+ }
+ function cancelPinch(){
+  if(pinchFrame!==undefined)cancelAnimationFrame(pinchFrame)
+  pinchFrame=undefined
+ }
+ function samplePinch(){
+  pinchFrame=undefined
+  const distance=span()
+  // When fingertips overlap or cross, re-anchor before resuming the zoom.
+  if(distance<18||pinchBase<18){pinchBase=distance;return}
+  if(Math.abs(distance-pinchBase)<1)return
+  zoom(Math.log(distance/pinchBase))
+  pinchBase=distance
  }
  canvas.onpointerdown=e=>{
   if(e.pointerType==='mouse'||fingers.size>=2)return
-  fingers.set(e.pointerId,{x:e.clientX,z:e.clientY,dragging:false});canvas.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,{x:e.clientX,z:e.clientY,startX:e.clientX,startZ:e.clientY,dragging:false})
+  if(fingers.size===2)pinchBase=span()
+  canvas.setPointerCapture(e.pointerId)
  }
  canvas.onpointermove=e=>{
   const last=fingers.get(e.pointerId)
   if(!last)return
-  const old=fingers.size===2?span():0
-  if(!old){
-   const dx=e.clientX-last.x,dy=e.clientY-last.z
-   // Accumulate small movements until a drag starts. Preserve subpixel
-   // adjustments once aiming, even on high refresh rate displays.
-   if(!last.dragging&&dx*dx+dy*dy<4)return
-   last.dragging=true
-   look(dx,dy)
-  }
+  const dx=e.clientX-(last.dragging?last.x:last.startX)
+  const dy=e.clientY-(last.dragging?last.z:last.startZ)
   last.x=e.clientX;last.z=e.clientY
-  if(old)zoom(Math.log(span()/old))
+  if(fingers.size===2){
+   // Both fingers deliver separate events. Measure their final separation
+   // once per frame so parallel swipes don't jitter at the zoom limits.
+   if(pinchFrame===undefined)pinchFrame=requestAnimationFrame(samplePinch)
+   return
+  }
+  if(!last.dragging){
+   const distance=Math.hypot(dx,dy)
+   if(distance<=2)return
+   last.dragging=true
+   const excess=1-2/distance
+   look(dx*excess,dy*excess)
+  }else look(dx,dy)
  }
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(fingers.delete(e.pointerId))for(const finger of fingers.values())finger.dragging=false
+  if(!fingers.has(e.pointerId))return
+  if(pinchFrame!==undefined){
+   cancelPinch()
+   if(e.type==='pointerup')samplePinch()
+  }
+  fingers.delete(e.pointerId)
+  for(const finger of fingers.values()){
+   finger.startX=finger.x;finger.startZ=finger.z;finger.dragging=false
+  }
  }
  function resetTouches(){
+  cancelPinch()
   for(const cancel of cancelButtons)cancel()
   input.x=input.z=0;nub.style.transform=''
   if(owner>=0&&stick.hasPointerCapture(owner))stick.releasePointerCapture(owner)

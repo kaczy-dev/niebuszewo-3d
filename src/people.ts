@@ -11,7 +11,7 @@ type Actor={
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
-  phase:number,time:number,pace:number,wave:number,blink:number[],eyes:()=>void,blinkPeriod:number,older:boolean
+  phase:number,time:number,pace:number,danceWeight:number,wave:number,blink:number[],eyes:()=>void,blinkPeriod:number,older:boolean
 }
 const actors:Actor[]=[]
 
@@ -101,6 +101,25 @@ function shoeSole(){
   g.userData.dye=dye
   smoothLathe(g,rows.length)
   return g
+}
+
+// Diagnostic only. Sample the same sole vertices and transforms as the model.
+export function soleProbe(){
+ const points=shoeSole().getAttribute('position'),v=new THREE.Vector3()
+ return (hero:THREE.Group,height:(x:number,z:number)=>number)=>{
+  const a=actors.find(a=>a.root===hero)!
+  return a.knees.map(knee=>{
+   knee.updateWorldMatrix(true,false)
+   let heel=Infinity,toe=Infinity
+   for(let i=0;i<points.count;i++){
+    v.fromBufferAttribute(points,i).applyMatrix4(knee.matrixWorld)
+    const gap=v.y-height(v.x,v.z)
+    if(points.getZ(i)>.05)toe=Math.min(toe,gap)
+    else heel=Math.min(heel,gap)
+   }
+   return {heel,toe}
+  })
+ }
 }
 
 // Shallow asymmetric creases on sleeves and trouser legs. Keep one surface per limb.
@@ -410,7 +429,6 @@ export function person(shirt:number,identity?:number){
   const browTone=new THREE.Color(hair).multiplyScalar(.78).getHex()
   for(const s of [-1,1]){
     face.custom(eyeLid(s,false),shadowTone)
-    face.oval(browTone,s*.066,.055,.111,.014,.0035,.005,0,-s*.22)
     if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
   }
   const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
@@ -476,36 +494,48 @@ export function person(shirt:number,identity?:number){
       face.oval(ink,s*.143,.016,0,.035,.063,.055)
       face.oval(0xe4ac4b,s*.172,.016,0,.009,.04,.034)
     }
-    face.oval(hair,s*.047,.057,.12,.028,older?.005:.0038,.006,0,s*(.04+.12*Math.sin(variant)))
+    // A single tapered arch follows the brow bone towards the temple.
+    const brow=smallOval.clone(),bp=brow.getAttribute('position')
+    const tint=new Float32Array(bp.count)
+    for(let i=0;i<bp.count;i++){
+      const u=bp.getX(i),v=bp.getY(i),t=.5+.5*s*u
+      const x=.017+.06*t
+      const arch=.0065*Math.sin(Math.PI*t)-.003*t*t+.002*t*Math.sin(variant)
+      bp.setXYZ(i,s*x,.056+arch+v*(older?.0056:.0047)*(1-.55*t),
+        .13-.033*(x/.077)**2+.004*bp.getZ(i))
+      tint[i]=1.06-.22*t+.09*v
+    }
+    brow.userData.dye=tint
+    brow.computeVertexNormals()
+    face.custom(brow,browTone)
     face.oval(shadowTone,s*.117,.009,.012,.008,.015,.005)
     face.oval(hair,s*.108,.077,-.021,.02,.061,.079)
   }
-  // Sweep the crown away from a shallow side part, fading into the temples.
-  const crown=ovalShape(.133,.107,.147)
+  // A continuous hairline replaces the intersecting fringe tufts. The
+  // lower ring folds under the scalp and the forehead opens at the temples.
+  const profile=[[.106,-.006],[.124,0],[.133,.018],[.133,.039],[.117,.067],
+    [.09,.091],[.056,.104],[.024,.112],[.001,.114]]
+  const crown=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),24)
   const cp=crown.getAttribute('position'),tone=new Float32Array(cp.count)
   const comb=variant%2?1:-1
   for(let i=0;i<cp.count;i++){
+    const ring=i%profile.length
+    const a=2*Math.PI*Math.floor(i/profile.length)/24
     const x=cp.getX(i),y=cp.getY(i),z=cp.getZ(i)
-    const top=THREE.MathUtils.smoothstep(y,-.012,.107)
-    const front=THREE.MathUtils.smoothstep(z,-.067,.105)
-    const part=Math.max(0,1-Math.abs(comb*x-.054+.17*y)/.033)*front
-    const wave=Math.sin(91*x+34*comb*y)
-    cp.setXYZ(i,x-comb*.012*top,.108+y-.009*part+.004*wave*front,
-      -.023+z+.003*wave*front)
-    tone[i]=.77+.53*top+.17*wave*front-.39*part
+    const top=THREE.MathUtils.smoothstep(y,0,.114)
+    const front=THREE.MathUtils.smoothstep(Math.cos(a),.04,.69)
+    const part=Math.exp(-((comb*x-.048+.16*y)**2)/.00048)*front
+    const wave=Math.sin(81*x+29*comb*y+style)
+    const line=.028+front*(.073+(older?.017:0)+.004*wave+.009*part)
+    const height=.104+y+(line-.104)*(1-top)
+    cp.setXYZ(i,x-comb*.012*top,height-.006*part*top,
+      -.004+z*1.092+.007*front*(1-top))
+    tone[i]=(.8+.41*top+.12*wave*front-.32*part)*(ring===0?.68:1)
   }
   crown.userData.dye=tone
-  // Keep the original continuous sphere normals across the UV seam and poles.
+  smoothLathe(crown,profile.length)
   face.custom(crown,hair)
   face.oval(hair,0,.049,-.087,.114,.118,.059)
-  if(!cap&&!older&&style%3!==2)face.oval(hair,.02,.129,.077,.113,.051,.068,0,.19)
-  if(!cap&&!older){
-    const highlight=new THREE.Color(hair).multiplyScalar(1.38).getHex()
-    for(let i=-4;i<=4;i++){
-      const x=i*.021
-      face.oval(i%3?hair:highlight,x,.143-.024*Math.abs(i)/4,.095-.003*i*i,.022,.047,.045,-.54,-.39)
-    }
-  }
   if(glasses)face.strip(ink,0,.039,.14,.029,.006,.006)
   if(longHair){
     face.oval(hair,0,-.026,-.118,.128,.162,.064)
@@ -581,7 +611,7 @@ export function person(shirt:number,identity?:number){
   root.userData.kick=0
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
-  actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
+  actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
     blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
   return root
 }
@@ -611,9 +641,15 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
     root.userData.kick=Math.max(0,root.userData.kick-dt)
     actor.wave=THREE.MathUtils.damp(actor.wave,root.userData.wave?1:0,11,dt)
+    // Crossfade over roughly a quarter second, even while off camera.
+    const target=dance&&!pose?1:0
+    if(actor.danceWeight!==target){
+      actor.danceWeight=THREE.MathUtils.damp(actor.danceWeight,target,target?10:14,dt)
+      if(Math.abs(target-actor.danceWeight)<.001)actor.danceWeight=target
+    }
     // Keep clocks and queued gestures current even outside the camera.
     if(hidden)return
-    const {time,pace}=actor
+    const {time,pace,danceWeight}=actor
     const phase=root===hero?(root.userData.gait??actor.phase):actor.phase
     const idle=1-THREE.MathUtils.smoothstep(pace,.05,1.1)
     const breath=Math.sin(time*1.72+.16*Math.sin(time*.49))
@@ -624,8 +660,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const strike=Math.sin(kick*Math.PI)*1.27*force
     const swing=ready*.68-strike
     const balance=ready*.15+strike*.1
-    if(dance)blend(clips.Dance,time*.68,1)
-    else{
+    if(danceWeight<1){
       // Skip fully overwritten clips when a faster gait has full weight.
       if(pace<1.5)blend(clips.Idle,time*.4,1)
       if(pace<4.2)blend(clips.Walk,phase,Math.min(1,pace/1.5))
@@ -634,6 +669,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       blend(tempoCrouch(pace),pace>.22?phase:time*.4,squat)
       blend(clips.Jump,root===hero?(root.userData.jumpPhase??0):time*.8,air)
     }
+    blend(clips.Dance,time*.68,danceWeight)
     const ride=pose==='ride'
     hips.position.y=pose?(ride?.94:.54):sample[0]*1.036-land*.18
     if(root.userData.window){
@@ -643,22 +679,29 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     upper.visible=root!==hero||!firstPerson
     upper.scale.set(1+.006*breath,.999+.008*breath,1+.019*breath)
     upper.rotation.set(pose?(ride?.26:0):sample[1]*.62+brake+land*.25-strike*.12,pose?0:sample[2]*.74,pose?0:lean)
-    const twist=root===hero&&!pose&&!dance?(root.userData.twist??0):0
+    const twist=root===hero&&!pose?(root.userData.twist??0)*(1-danceWeight):0
     hips.rotation.y=twist
     upper.rotation.y-=twist*.84+swing*.28
     upper.rotation.z+=balance
     upper.rotation.x+=ready*.16
-    if(!pose&&!dance&&!root.userData.window){
-      const shift=idle*(1-air)*(1-squat)
+    if(!pose&&!root.userData.window){
+      const shift=idle*(1-air)*(1-squat)*(1-danceWeight)
       upper.rotation.z+=.021*shift*Math.sin(time*1.35)
       upper.rotation.y+=.028*shift*Math.sin(time*.89)
     }
     const skid=root.userData.skid??0
     // In Walk the +X leg supports the body at cycle zero, the other at
     // half a cycle. Transfer weight without sliding both shoes sideways.
-    const walking=root!==hero&&!pose&&!dance&&!root.userData.window&&pace<4.2
-      ?(1-idle)*(1-THREE.MathUtils.smoothstep(pace,1.7,4.2))*(1-air)*(1-squat)*(1-skid)*(1-kick):0
-    const sway=walking?walking*Math.cos(phase*2*Math.PI)*(actor.older?.029:.022):0
+    const walking=!pose&&!root.userData.window&&pace<4.2
+      ?(1-danceWeight)*(1-idle)*(1-THREE.MathUtils.smoothstep(pace,1.7,4.2))*(1-air)*(1-squat)*(1-skid)*(1-kick):0
+    const danceShift=danceWeight?Math.sin(time*.68*2*Math.PI)*danceWeight:0
+    const sway=(walking?walking*Math.cos(phase*2*Math.PI)*(actor.older?.029:.022):0)+danceShift*.026
+    // Pelvis advances with the leading leg, shoulders counter-rotate.
+    const turn=walking*(sample[3]-sample[8])*.075+danceShift*.074
+    hips.rotation.y+=turn
+    upper.rotation.y-=turn*1.35
+    upper.rotation.z+=danceShift*.045-actor.wave*.045
+    upper.rotation.x+=actor.wave*.027
     hips.position.x=sway
     upper.rotation.z+=sway*.58
     upper.rotation.x-=.33*skid
@@ -672,7 +715,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const fixation=THREE.MathUtils.clamp((lookYaw-head.rotation.y)*1.45+glance,-1,1)
     actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
     actor.eyes()
-    const yaw=-(upper.rotation.y+twist)*.7+Math.sin(time*1.27)*.043+lookYaw
+    const yaw=-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
     head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)
@@ -690,8 +733,12 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         const angle=legs[i].rotation.x+knees[i].rotation.x
         const c=Math.cos(angle),s=Math.sin(angle)
         const reach=.403*Math.cos(legs[i].rotation.x)
-        const sole=Math.max(.513*c+(s>0?.12:-.071)*s,.503*c+(s>0?.199:-.099)*s)
-        hips.position.y=Math.max(hips.position.y,reach+sole)
+        // Support envelope of shoeSole's rounded toe and heel. The
+        // tilted shin also lowers one edge of the outsole during sway.
+        const sole=s>0?Math.max(.513*c+.121*s,.504*c+.19*s,.496*c+.199*s):
+          Math.max(.513*c-.072*s,.511*c-.091*s,.503*c-.099*s)
+        const edge=.069*Math.abs(legs[i].rotation.z)
+        hips.position.y=Math.max(hips.position.y,reach+sole+edge)
       }
       arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-side*swing*.38
       arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*balance*1.9
@@ -724,7 +771,7 @@ function tempoCrouch(speed:number){return speed>.22?clips.Crouch_Fwd:clips.Crouc
 
 // Share one draw call for distant silhouettes. The same animated joints drive
 // both representations, so stride and gesture phases survive a LOD change.
-export function crowdRenderer(scene:THREE.Scene){
+export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)=>number){
  const shell=new THREE.LatheGeometry([
   new THREE.Vector2(0,-.5),new THREE.Vector2(.41,-.38),new THREE.Vector2(.5,.32),new THREE.Vector2(0,.5)
  ],7)
@@ -807,7 +854,7 @@ export function crowdRenderer(scene:THREE.Scene){
    }
    animateActor(a,dt,hero,firstPerson,false)
    if(shadows.count<=381&&distance<38**2&&((pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
-    const surface=pos.y>1?deckHeight(pos.x,pos.z):0
+    const surface=pos.y>1?deckHeight(pos.x,pos.z):streetHeight(pos.x,pos.z)
     contact(pos.x,pos.z,1.08,surface)
     if(distance<12**2)for(const knee of a.knees){
      knee.localToWorld(foot.set(0,-.485,.045))

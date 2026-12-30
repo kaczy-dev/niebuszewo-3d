@@ -13,6 +13,16 @@ for(const mobile of [true,false]){
  const shot=async n=>p.screenshot({path:'../../work/'+n+(mobile?'m':'d')+'.png'})
  try{
  p.setDefaultNavigationTimeout(60000)
+ await p.addInitScript(()=>{
+  window.spoken=[]
+  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+   getVoices:()=>[{lang:'pl-PL',localService:true}],
+   speak:message=>spoken.push(message.text),cancel:()=>{}
+  }})
+  Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class {
+   constructor(text){this.text=text}
+  }})
+ })
  await p.goto((process.argv[2]||'http://127.0.0.1:4197')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
  const press=id=>mobile?p.locator('#'+id).tap():p.locator('#'+id).click()
@@ -20,6 +30,13 @@ for(const mobile of [true,false]){
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
  const click=locator=>mobile?locator.tap():locator.click()
  await press('go')
+ await p.waitForFunction(()=>!qa.music().paused)
+ if(mobile)await press('tune');else await p.keyboard.press('KeyT')
+ await click(p.locator('.radio-dj'))
+ assert.ok((await p.locator('.radio-report').innerText()).length>5)
+ assert.deepEqual(await p.evaluate(()=>spoken),[])
+ await click(p.locator('.radio-off'))
+ await click(p.locator('.radio-close'))
  const locals=()=>p.evaluate(()=>qa.state().yard.locals)
  const approach=async (i,d=1.65)=>{
   const [,x,z]=(await locals()).goals[i]
@@ -33,6 +50,10 @@ for(const mobile of [true,false]){
  await menus()
  await click(p.getByText('Tryb filmowy',{exact:true}))
  await p.waitForFunction(()=>qa.state().film)
+ await menus()
+ await click(p.getByText('Pomachaj',{exact:true}))
+ await p.waitForFunction(()=>qa.state().gesture===1)
+ await p.waitForFunction(()=>qa.state().gesture===0)
  await menus()
  await click(p.getByText('Tańcz',{exact:true}))
  await p.waitForFunction(()=>qa.state().gesture===2)
@@ -96,6 +117,7 @@ for(const mobile of [true,false]){
  }
  await p.getByText(/Trzy rundy/).waitFor()
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.osiedle96).xp[2]),1)
+ assert.deepEqual(await p.evaluate(()=>spoken),[])
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log(mobile?'neighbours touch OK':'neighbours desktop OK')
  }catch(e){await shot('neighboursIssue');console.log(await p.locator('body').innerText());throw e}

@@ -72,3 +72,10 @@ W Chrome WebGL 2 przy 390 × 844 po przygotowaniu widoku z boiska pierwszy widok
 Skrypt `tools/estate.mjs` zapisuje cztery strony bloku i portret Pana Romka. Tył i część północnej ściany zasłaniają drzewa. Kadr z boiska pokazuje wejście przez siatkę bramki.
 
 Skrypt `tools/touch.mjs` sprawdza obrót telefonu z przytrzymanym drążkiem. Test mobilny grafiki sprawdza ciszę przy oknie przed włączeniem tła, a potem zmianę głośności i klawisz M. Test windy wymaga zatrzymania muzyki po opuszczeniu dachu przy ustawieniach domyślnych.
+## Podparcie stóp, kamera i osobne ustawienie głosów
+
+Gra domyślnie odtwarza dźwięki otoczenia i muzykę. Poprzedni opis wyciszenia wieży dotyczył starszej wersji. Opcja głosów mieszkańców i prezentera jest domyślnie wyłączona. Test sąsiadów symuluje obecność polskiego syntezatora i wymaga zachowania napisów bez wywołania syntezy. Test dachu po powrocie na parter oczekuje wyciszenia imprezy oraz przywrócenia źródła dźwięku przy oknie.
+
+W końcowej kompilacji Chrome z WebGL 2 w widoku 390 × 844 pierwszy widok drzew osiągnął 32 ms, powrót 21 ms, a pierwszy widok fasady 37 ms. Podczas spaceru p95 wyniosło 21 ms, maksimum 22 ms. Przy zmianie sektorów p95 wyniosło 20 ms, maksimum 27 ms. W obu próbach ruchu nie zarejestrowano odstępów powyżej 50 ms. Na starcie pozostała pojedyncza klatka około 50 ms. Wynik zależy od sprzętu i stanu przeglądarki.
+
+W teście drogi najniższy punkt podeszwy w 35 próbkach marszu był 3,69 mm ponad powierzchnią na mobilnym WebGL i 3,62 mm w widoku komputerowym. Test dotyku po lądowaniu zarejestrował 24 mm odstępu, w kucki 13 mm. To pojedyncze próbki w trakcie animacji. Nie potwierdzają pełnej zgodności na schodach ani całej trasie po zboczu. Osobno sprawdzono wysokość początkową kapsuły na trzech punktach górki, na boisku i drodze OSM.

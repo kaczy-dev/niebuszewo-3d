@@ -20,6 +20,8 @@ const warnings=[
  'Kaczak wzywa cię na dywanik. Dywanik od rana wisi na trzepaku.'
 ]
 
+import {voiceAudio} from './sound'
+
 export function cityRadio(button:HTMLButtonElement,report:()=>string,reputation=()=>0){
  const dialog=document.createElement('dialog')
  dialog.id='cityRadio'
@@ -75,6 +77,9 @@ export function cityRadio(button:HTMLButtonElement,report:()=>string,reputation=
   if(voice){voice=undefined;synth.cancel()}
   audio.volume=Number(level.value)/100
  }
+ window.addEventListener('voices-off',()=>{
+  if(voice){voice=undefined;synth.cancel();audio.volume=Number(level.value)/100}
+ })
  function announce(){
   silence()
   const rep=reputation()
@@ -82,8 +87,8 @@ export function cityRadio(button:HTMLButtonElement,report:()=>string,reputation=
   const localNews=rep!==0&&(rep!==lastRep||edition%2===1)
   const line=localNews?'Radio Balkon. '+gossip[bulletin++%gossip.length]:hosts[edition%hosts.length]+' '+report()
   lastRep=rep;edition++
-  const local=polish()
-  news.textContent=line+(local?'':'  •  Brak lokalnego polskiego głosu.')
+  const local=voiceAudio?polish():undefined
+  news.textContent=line+(!voiceAudio||local?'':'  •  Brak lokalnego polskiego głosu.')
   if(local&&running&&!paused){
    const utterance=new SpeechSynthesisUtterance(line)
    voice=utterance

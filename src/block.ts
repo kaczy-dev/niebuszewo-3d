@@ -542,9 +542,20 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     box(s*17.69,H/2,-.12,28.62,H,.24,0x696861,render,true)
     box(s*31.5,H/2,-6.5,1,H,13,0x777366,render,true)
+    // Butt the panels together. Subpixel slits used to expose the dark
+    // concrete shell intermittently when looking up from the pavement.
     for(let i=0;i<4;i++)for(let f=0;f<12;f++){
-      box(s*32,f*floorHeight+1.44,-1.625-3.25*i,.08,2.85,3.22,f>=10?peach:f<4?lemon:i===1?0xeedda9:pick(panel),render)
+      const tint=new THREE.Color(f>=10?peach:f<4?lemon:i===1?0xeedda9:pick(panel))
+      const damp=f===0?.85:f===1?.95:f===11?.94:1
+      tint.multiplyScalar(damp*(.98+.02*Math.sin(i*31+f*7+s)))
+      box(s*32,(f+.5)*floorHeight,-1.625-3.25*i,.08,floorHeight,3.25,tint,render)
     }
+    // Continuous, low-contrast mastic in the existing plaster batch.
+    for(let i=1;i<4;i++)
+      box(s*32.04,H/2,-3.25*i,.016,H,.084,0xbfae8a,render)
+    for(let f=1;f<12;f++)
+      box(s*32.045,f*floorHeight,-6.5,.022,.073,13,f>10?0xb58a6d:0xb8a885,render)
+    box(s*32.04,.21,-6.5,.038,.42,13,0x897d6a,render)
   }
   for(const side of [-1,1]){
     plaque(side*32.06,26,-6.5,6.1,3.55,['ŁUCZNICZA','37 – 43'],'#234566','#f5eedb',side*Math.PI/2)

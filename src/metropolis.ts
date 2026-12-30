@@ -1,3 +1,4 @@
+import {streetSurface} from './support'
 import {pitchArrival} from './pitchFrame'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -57,19 +58,20 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   old.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose()})
  }
  // Retain one completed scene for direction reversals, with physics disabled.
- type Sector={group:T.Group,collider?:R.Collider,rows:Row[],blocks:Row[],cx:number,cz:number}
+ let surface=streetSurface()
+ type Sector={surface:ReturnType<typeof streetSurface>,group:T.Group,collider?:R.Collider,rows:Row[],blocks:Row[],cx:number,cz:number}
  let previous:Sector|undefined
  let builds=0,reuses=0
  function activate(next:Sector){
   const retired=previous
-  previous=group?{group,collider,rows,blocks,cx,cz}:undefined
+  previous=group?{surface,group,collider,rows,blocks,cx,cz}:undefined
   if(group)scene.remove(group)
   collider?.setEnabled(false)
   if(retired&&retired!==next){
    if(retired.collider)world.removeCollider(retired.collider,false)
    release(retired.group)
   }
-  ;({group,collider,rows,blocks,cx,cz}=next)
+  ;({surface,group,collider,rows,blocks,cx,cz}=next)
   collider?.setEnabled(true)
   group.visible=ground.visible
   scene.add(group)
@@ -112,6 +114,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     unique.set(key,r)
    }
    if(!unique.size)return false
+   const nextSurface=streetSurface()
    const next=Array.from(unique.values()),draw:Row[]=[]
    const mobile=matchMedia('(pointer:coarse)').matches
    const walls:number[]=[],indices:number[]=[]
@@ -155,7 +158,11 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
       const segment=[path[i-1],path[i]]
       // Preserve the residential access road and perpendicular walks in front of 37–43.
       const frontage=segment.every(([a,b])=>a>=-90&&a<=15.2&&b>=1.2&&b<=13.6)
-      if(frontage||!overlaps(segment))draw.push([kind,[p[i-1],p[i]],height,r[3]])
+      if(frontage||!overlaps(segment)){
+       draw.push([kind,[p[i-1],p[i]],height,r[3]])
+       const [a,b]=segment
+       nextSurface.add(a[0],a[1],b[0],b[1],height,kind===2?.049:.026)
+      }
      }
      continue
     }
@@ -246,14 +253,14 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     if(!goal){goal=[name,gx,gz];known.set(name,goal);doors.push(goal)}
     entryAngles.set(goal,angle)
    }
-   activate({group:nextGroup,collider:nextCollider,rows:next,blocks:buildings,cx:x,cz:z})
+   activate({surface:nextSurface,group:nextGroup,collider:nextCollider,rows:next,blocks:buildings,cx:x,cz:z})
    builds++
    cache.clear();ids.forEach((id,i)=>cache.set(id,tiles[i]))
 
    return true
   }finally{if(token===version)busy=false}
  }
- return {load,entryAngles,rows:()=>rows,metrics:()=>({cx,cz,busy,builds,reuses}),
+ return {streetHeight:(x:number,z:number)=>surface.at(x,z),load,entryAngles,rows:()=>rows,metrics:()=>({cx,cz,busy,builds,reuses}),
   occlude(hidden:boolean){
    if(group)group.visible=!hidden
    ground.visible=!hidden

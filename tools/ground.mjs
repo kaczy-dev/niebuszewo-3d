@@ -24,9 +24,41 @@ for(const mobile of [true,false]){
   await shot(name)
  }
  await press('go')
+ for(const [x,z,minY] of [[48,-9,1.825],[56,-14,2.345]]){
+  await warp(x,z)
+  await p.waitForFunction(()=>qa.state().ground)
+  assert.ok(await p.evaluate(y=>qa.state().y>=y,minY),'Spawn below slope')
+ }
+ await warp(56,6)
+ await p.waitForFunction(()=>qa.state().ground)
+ assert.ok((await p.evaluate(()=>qa.state().y))>=3.025,'Player inside the hill')
+ await warp(0,29)
+ await p.waitForFunction(()=>qa.state().ground)
+ assert.ok((await p.evaluate(()=>qa.state().modelY))>=.014,'Player below pitch')
  await frame('benchWear',-17.5,29,1.04,-.48)
  await frame('rackWear',23.5,35,-1.31,-.42)
  await frame('road',-119,57,0,-.076)
+ const road=await p.evaluate(()=>{const {streetHeight,modelY}=qa.state();return {streetHeight,modelY}})
+ console.log('road',road)
+ assert.ok(road.streetHeight>0&&road.modelY>=road.streetHeight)
+ await warp(-119,61)
+ await p.waitForFunction(()=>qa.state().ground)
+ assert.ok(await p.evaluate(()=>qa.state().streetHeight>.048&&qa.state().modelY>=qa.state().streetHeight),'OSM road height')
+ await p.keyboard.down('w')
+ try{
+  const result=await p.evaluate(async()=>{
+   let worst=Infinity,steps=0
+   for(let i=0;i<35;i++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    if(!qa.state().ground)continue
+    for(const {heel,toe} of qa.soles())worst=Math.min(worst,heel,toe)
+    steps++
+   }
+   return {worst,steps}
+  })
+  console.log('sole clearance',result)
+  assert.ok(result.steps>10&&result.worst>=-.01,'Sole sank into road')
+ }finally{await p.keyboard.up('w')}
  await frame('drain',-119,57.6,0,-.52)
  await frame('walk',-31,3,-Math.PI/2,-.08)
  await p.keyboard.down('KeyW')

@@ -1,3 +1,4 @@
+import {hillHeight as height,hillSurface} from './support'
 import {groundLayer} from './ground'
 import * as T from 'three'
 import type {Solid} from './places'
@@ -23,12 +24,12 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
   const m=new T.Mesh(unit,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.receiveShadow=m.castShadow=true;g.add(m);return m
  }
  // Forty-six metres of gradual descent plus a shorter approach behind the start.
- const height=(z:number)=>Math.max(0,Math.min(4.6,(36-z)*.1,(z+18)*.58))
+
  const profile=new T.PlaneGeometry(20,54,20,108)
  profile.rotateX(-Math.PI/2);profile.translate(56,0,9)
  const positions=profile.attributes.position
- const yAt=(x:number,z:number)=>height(z)*T.MathUtils.clamp((10-Math.abs(x-56))/5,0,1)
- for(let i=0;i<positions.count;i++)positions.setY(i,yAt(positions.getX(i),positions.getZ(i))+.025)
+
+ for(let i=0;i<positions.count;i++)positions.setY(i,hillSurface(positions.getX(i),positions.getZ(i)))
  const uv=profile.attributes.uv
  for(let i=0;i<positions.count;i++)uv.setXY(i,positions.getX(i)/3.8,-positions.getZ(i)/3.8)
  profile.computeVertexNormals()

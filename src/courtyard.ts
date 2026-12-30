@@ -1,4 +1,4 @@
-import {backgroundAudio} from './sound'
+import {voiceAudio} from './sound'
 import {landing} from './landing'
 import * as T from 'three'
 import {neighbours} from './neighbours'
@@ -52,7 +52,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
   subtitle.textContent=name+' · '+text
   until=time+3.6
   silence()
-  if(!backgroundAudio||muted||!('speechSynthesis' in window))return
+  if(!voiceAudio||muted||!('speechSynthesis' in window))return
   const polish=speechSynthesis.getVoices().filter(v=>v.localService&&v.lang.toLowerCase().startsWith('pl'))
   if(!polish.length)return
   voice=new SpeechSynthesisUtterance(text)

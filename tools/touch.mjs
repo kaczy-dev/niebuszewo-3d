@@ -60,10 +60,17 @@ for(const mobile of [true]){
  await p.waitForFunction(()=>qa.state().speed<.1)
  await send('touchEnd')
  await screen(390,844)
+ const checkSoles=async label=>{
+  const lowest=await p.evaluate(()=>Math.min(...qa.soles().flatMap(s=>[s.heel,s.toe])))
+  console.log(label,lowest)
+  assert.ok(lowest>=-.01,label+' sole below surface')
+ }
  await hit('Space')
  await p.waitForFunction(()=>qa.state().y>.28,null,{timeout:3500})
  await p.waitForFunction(()=>qa.state().ground)
+ await checkSoles('landing')
  await send('touchStart',[await point('#keyControlLeft')]);await p.waitForTimeout(330);assert.ok((await state()).crouch)
+ await checkSoles('crouch')
  await send('touchEnd');await p.waitForTimeout(380);assert.ok(!(await state()).crouch)
  await warp(0,1.48);await hit('KeyE')
  await p.waitForTimeout(600)

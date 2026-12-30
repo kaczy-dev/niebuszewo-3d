@@ -1,5 +1,6 @@
 import * as pitchFrame from './pitchFrame'
-import {onRoof as aboveBlock,roofHeight} from './roofSpace'
+import {hillSurface,treadSurface} from './support'
+import {onRoof as aboveBlock,roofHeight,deckHeight} from './roofSpace'
 import {roofParty} from './roofParty'
 import {pierzyna} from './pierzyna'
 import {rotation,toWorld,toLocal} from './pitchFrame'
@@ -32,11 +33,11 @@ import R from '@dimforge/rapier3d-compat'
 import {block} from './block'
 import {estate} from './estate'
 import {football} from './football'
-import {person,crowdRenderer} from './people'
+import {person,crowdRenderer,soleProbe} from './people'
 import {newYear,partyGoal} from './newYear'
 import {groundShade} from './ground'
 import {environment} from './world'
-import {backgroundAudio,setBackgroundAudio,sound,mute,unlock,ambience,pauseAudio} from './sound'
+import {backgroundAudio,setBackgroundAudio,setVoiceAudio,sound,mute,unlock,ambience,pauseAudio} from './sound'
 import {pitchRadar} from './radar'
 const hudNodes=new Map<string,HTMLElement>()
 function el(s:string){
@@ -72,17 +73,24 @@ async function init(){
  solid(0,-.5,0,50000,1,50000)
 
  const environmentReady=environment(scene,touch)
- const {lawn,wind,updateDetail}=estate(scene,solid,shade.canopy)
+ const {lawn,wind,updateDetail,paths}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const updateRoof=roofParty(scene)
  const updateWindow=pierzyna(scene)
- const renderCrowd=crowdRenderer(scene)
+
  const updateClub=pub(scene,solid)
  const updateShop=places(scene,solid)
  const district=street(scene,solid),fleet=vehicles(scene,Math.atan2(26.1,.8)),climate=weather(scene,solid,lawn)
  const town=metropolis(scene,world,district.doors)
  const [env]=await Promise.all([environmentReady,town.load(0,0)])
+ const streetHeight=(x:number,z:number)=>Math.max(paths.at(x,z),town.streetHeight(x,z))
+ const renderCrowd=crowdRenderer(scene,streetHeight)
+ function supportModel(p:T.Vector3,grounded:boolean){
+  if(p.y<.06)p.y=Math.max(p.y,streetHeight(p.x,p.z)+.002)
+  if(aboveBlock(p))p.y=Math.max(p.y,deckHeight(p.x,p.z))
+  else if(grounded)p.y=treadSurface(p.x,p.y,p.z)
+ }
  const profile=climate.profile
  world.createCollider(R.ColliderDesc.trimesh(new Float32Array(profile.attributes.position!.array),new Uint32Array(profile.index!.array)))
  let entry:Goal|undefined
@@ -128,6 +136,8 @@ async function init(){
  function warp(x:number,y:number,z:number,a=0){
   motor.reset(a);ground=false;twist=0
   if(crouch){crouch=false;center=.86;capsule.setHalfHeight(.57)}
+  const terrain=hillSurface(x,z)
+  if(terrain>0&&!climate.sledding)y=Math.max(y,terrain+.14)
   feet.set(x,y+.018,z);last.copy(feet);rig.snap();lastGait=gait;lastYaw=yaw=a;pitch=-.11;vy=0;eyeHeight=feet.y+1.63
   body.setTranslation({x,y:feet.y+.86,z},true)
   world.propagateModifiedBodyPositionsToColliders()
@@ -264,7 +274,8 @@ async function init(){
     }
     const t=m.visible?1-Math.exp(-delta*17):1
     m.userData.wave=p[8]===1;m.userData.dance=p[8]===2
-    m.position.x+=(p[0]-m.position.x)*t;m.position.y+=(p[1]-m.position.y)*t;m.position.z+=(p[2]-m.position.z)*t
+    m.position.x+=(p[0]-m.position.x)*t;m.userData.rawY=(m.userData.rawY??p[1])*(1-t)+p[1]*t;m.position.y=m.userData.rawY;m.position.z+=(p[2]-m.position.z)*t
+    supportModel(m.position,p[5]<.2)
     const angle=p[3]+Math.PI-m.rotation.y
     m.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*t;m.userData.speed=p[4];m.userData.air=p[5];m.userData.squat=p[6]
    }
@@ -437,6 +448,7 @@ async function init(){
    gesture=1;gestureUntil=clock+1.6
    return
   }
+  if(!sport.playing&&city.action()==='Usiądź'&&yard.neighbours96.talk())return
   if(!sport.playing&&city.interact()){
    if(city.sitting&&insideFlat())pitch=-.08
    else if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
@@ -454,11 +466,21 @@ async function init(){
  }
  const socialAllowed=()=>!party.active&&!climate.active&&!sport.playing&&!fleet.moving&&!city.riding&&!city.sitting
  const audioPref=el('#backgroundAudio') as HTMLInputElement
- try{audioPref.checked=localStorage.getItem('background96')==='on'}catch{}
+ const voicePref=el('#voiceAudio') as HTMLInputElement
+ try{
+  audioPref.checked=localStorage.getItem('ambience96')!=='off'
+  voicePref.checked=localStorage.getItem('voices96')==='on'
+ }catch{}
+ setVoiceAudio(voicePref.checked)
+ voicePref.onchange=()=>{
+  setVoiceAudio(voicePref.checked)
+  if(!voicePref.checked)yard.silence()
+  try{localStorage.setItem('voices96',voicePref.checked?'on':'off')}catch{}
+ }
  setBackgroundAudio(audioPref.checked)
  audioPref.onchange=()=>{
   setBackgroundAudio(audioPref.checked)
-  try{localStorage.setItem('background96',audioPref.checked?'on':'off')}catch{}
+  try{localStorage.setItem('ambience96',audioPref.checked?'on':'off')}catch{}
  }
  const budget=frameBudget()
  let bufferWidth=0,bufferHeight=0,bufferScale=0
@@ -603,6 +625,12 @@ async function init(){
   if(ground&&vy<0)vy=0
   if(vy>0&&m.y<move.y*.35)vy=0
   last.copy(feet);feet.add(m)
+  if(feet.y< -4){warp(0,0,6);world.step();return}
+  const base=hillSurface(feet.x,feet.z)
+  if(feet.y<base){
+   feet.y=base+.012
+   if(vy<=0){ground=true;vy=0}
+  }
   body.setNextKinematicTranslation({x:feet.x,y:feet.y+center,z:feet.z})
   avatar.userData.speed=Math.hypot(m.x,m.z)/dt
   if(ground&&walking&&avatar.userData.speed>.04&&!fleet.moving&&!city.riding&&!motor.sliding){
@@ -623,7 +651,7 @@ async function init(){
   }
   if(match&&!sport.playing)pitchWarp(0,14.5,Math.PI)
   if(sport.playing&&!atPitch()){if(lobby.guest)pitchWarp(0,30,yaw-rotation);else{leaving=true;menu(true)}}
-  if(feet.y< -4)warp(0,0,6)
+
  }
  const frames:number[]=[]
  let fps=0,prev=performance.now(),sec=0,count=0
@@ -634,7 +662,9 @@ async function init(){
   const alpha=T.MathUtils.clamp(elapsed/dt,0,1)
   const viewYaw=fleet.moving?T.MathUtils.lerp(lastYaw,yaw,alpha):yaw
   avatar.position.lerpVectors(last,feet,alpha)
+  const cameraBase=avatar.position.y
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
+  if(standing&&!city.riding)supportModel(avatar.position,ground)
   motor.animate(avatar.userData,standing)
   const phase=T.MathUtils.lerp(lastGait,gait,alpha)
   avatar.userData.gait=standing&&!city.riding?phase:undefined
@@ -670,6 +700,7 @@ async function init(){
   avatar.userData.windup=charge>=0&&ground&&Math.hypot(feet.x-ball.x,feet.z-ball.z)<1.95?charge:0
   ambience(delta,feet.x,feet.y,feet.z,yaw,inside(),ball.x,ball.z)
   eye.copy(avatar.position)
+  if(standing&&!city.riding)eye.y=cameraBase
   const stride=ground&&rig.bob&&standing&&!city.riding&&!motor.sliding?Math.min(1,avatar.userData.speed/4):0
   const head=eye.y+(city.sitting?1.2:city.riding?1.65:1.63-avatar.userData.squat*.44-avatar.userData.land*.16)+.018*stride*Math.sin(phase*Math.PI*4)
   eyeHeight=T.MathUtils.damp(eyeHeight,head,ground?19:42,delta)
@@ -720,7 +751,9 @@ async function init(){
   }
   msg('#place',onRoof()?'DACH 43 · IMPREZA':party.active?'SYLWESTER · 96/97':stats?backend+' · '+fps+' FPS · '+(1000/Math.max(1,fps)).toFixed(1)+' ms':fleet.moving?fleet.goals[fleet.index]![0]+' · '+fleet.kmh+' km/h':shop?'ANKA':inClub?'PUB POD SUMEM':insideFlat()?'MIESZKANIE 37':atPitch()?'BOISKO':Math.abs(feet.x)<4&&feet.z<0&&feet.z>-13?(entry?address.toUpperCase():'KLATKA 43')+'  /  '+(level?'PIĘTRO '+level:'PARTER'):roomName||(entrance()||undefined)?.[0]||streetLabel||streetName(feet.x,feet.z)|| (Math.hypot(feet.x-187.7,feet.z+332.3)<18?'SP 35':seasons[climate.season]!.toUpperCase()+' · ŁUCZNICZA'))
   const doorGoal=entrance(),vehicle=fleet.near(feet)
-  const act=party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||city.action()||yard.neighbours96.action||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':''))
+  const localAction=city.action()
+  const nearbyAction=localAction==='Usiądź'?yard.neighbours96.action||localAction:localAction||yard.neighbours96.action
+  const act=party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:yard.action()||nearbyAction||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':''))
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
@@ -814,9 +847,9 @@ async function init(){
   const fov=camera.fov,aspect=camera.aspect
   const position=camera.position.clone(),orientation=camera.quaternion.clone()
   try{
-   camera.position.set(-11,5,31)
-   camera.lookAt(-31,4,27)
-   camera.aspect=2;camera.fov=98;camera.updateProjectionMatrix()
+   camera.position.set(-18,1.65,28)
+   camera.lookAt(-44,5,26)
+   camera.aspect=2;camera.fov=78;camera.updateProjectionMatrix()
    updateDetail(camera.position,true,camera.fov)
    env(0,camera,feet,false,0,climate.rain,climate.period,true)
    renderCrowd(camera,avatar,true,0,rig.close,sport.sync(1))
@@ -844,7 +877,8 @@ async function init(){
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
- if(params.has('qa'))Object.assign(window,{qa:{music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ const probe=params.has('qa')?soleProbe():undefined
+ if(params.has('qa'))Object.assign(window,{qa:{soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

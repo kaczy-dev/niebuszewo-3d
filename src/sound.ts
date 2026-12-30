@@ -3,7 +3,12 @@
 let context:AudioContext, master:GainNode, noise:AudioBuffer, room:ConvolverNode
 let muted=false, paused=false, indoors=false, paved=false, foot=1
 let ballPan=0, ballGain=1, elapsed=0, nextUpdate=0
-export let backgroundAudio=false
+export let backgroundAudio=true
+export let voiceAudio=false
+export function setVoiceAudio(value:boolean){
+  voiceAudio=value
+  if(!value)window.dispatchEvent(new Event('voices-off'))
+}
 const beds:GainNode[]=[]
 export function setBackgroundAudio(value:boolean){
   backgroundAudio=value
