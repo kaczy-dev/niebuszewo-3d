@@ -1,0 +1,47 @@
+import {MathUtils,Vector3} from 'three'
+
+const {damp,clamp}=MathUtils
+export function motion(){
+ const velocity=new Vector3(),change=new Vector3()
+ let facing=0,grace=0,queued=0,air=0,compression=0,lean=0,brake=0,squat=0,slide=0
+ function reset(yaw:number){
+  facing=yaw;velocity.setScalar(0)
+  grace=queued=air=compression=lean=brake=squat=slide=0
+ }
+ function jump(){queued=.15}
+ function update(delta:number,wish:Vector3,yaw:number,ground:boolean,free:boolean,grip:number,crouch:boolean,bike:boolean){
+  grace=ground?.095:Math.max(0,grace-delta)
+  const launch=queued>0&&grace>0&&!crouch&&!bike
+  queued=launch?0:Math.max(0,queued-delta)
+  if(launch)grace=0
+  const speed=velocity.length(),goal=wish.length()
+  const decel=speed>goal||velocity.dot(wish)<0
+  const rate=ground?(bike?(decel?12:7):(decel?30:21))*grip:goal?6:1
+  change.copy(wish).sub(velocity).clampLength(0,rate*delta)
+  velocity.add(change)
+  const intended=free?(goal>.01?Math.atan2(-wish.x,-wish.z):facing):yaw
+  const difference=Math.atan2(Math.sin(intended-facing),Math.cos(intended-facing))
+  const limit=delta*(bike?5:ground?12:7)
+  facing+=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
+  lean=damp(lean,clamp(difference,-1,1)*Math.min(speed/7,1)*.32,10,delta)
+  brake=damp(brake,clamp((goal-speed)*.03,-.15,.12),11,delta)
+  squat=damp(squat,crouch?1:0,16,delta)
+  air=damp(air,!ground||launch?1:0,17,delta)
+  compression=damp(compression,0,10,delta)
+  wish.copy(velocity).multiplyScalar(delta)
+  return launch
+ }
+ function resolve(actual:{x:number,z:number},dt:number,impact:number){
+  // Drop blocked momentum while preserving motion parallel to a wall.
+  if(Math.abs(actual.x)<Math.abs(velocity.x*dt)*.5)velocity.x=actual.x/dt
+  if(Math.abs(actual.z)<Math.abs(velocity.z*dt)*.5)velocity.z=actual.z/dt
+  if(impact>2.6){compression=Math.min(1,impact/6);air=0}
+  slide=Math.hypot(actual.x,actual.z)/dt
+ }
+ function animate(data:Record<string,number>,onFoot:boolean){
+  data.speed=onFoot?slide:0
+  data.air=onFoot?air:0;data.land=onFoot?compression:0
+  data.squat=onFoot?squat:0;data.lean=onFoot?lean:0;data.brake=onFoot?brake:0
+ }
+ return {reset,jump,update,resolve,animate,get facing(){return facing},get speed(){return slide}}
+}

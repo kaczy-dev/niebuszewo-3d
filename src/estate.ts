@@ -3,7 +3,8 @@ import * as THREE from 'three'
 type Pen = CanvasRenderingContext2D
 type Tint = number | string | THREE.Color
 export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void):void {
-  let seed=43117
+  // Keep the existing tree and car layout after retiring three generated ground textures.
+  let seed=1885356232
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   const pick=<T>(a:T[])=>a[Math.floor(rand()*a.length)]
   const tau=Math.PI*2
@@ -35,45 +36,24 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
     }
   }
-  const grass=texture(1024,(c,s)=>{
-    mottled(c,s,'#737f3e')
-    for(let i=0;i<380;i++){
-      const x=rand()*s,y=rand()*s,r=12+rand()**2*102
-      const g=c.createRadialGradient(x,y,0,x,y,r)
-      g.addColorStop(0,pick(['#e4be6c7d','#424c1f75','#a992505d','#ede29461']))
-      g.addColorStop(1,'#96824300')
-      c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+  // Three shared material pairs for every road, path and lawn on the estate.
+  const loader=new THREE.TextureLoader()
+  function groundMaterial(id:string,roughness:number,strength:number){
+    function tile(kind:string){
+      const texture=loader.load('/materials/'+id+'-'+kind+'.webp')
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping
+      texture.anisotropy=kind==='Diffuse'?4:2
+      return texture
     }
-    for(let i=0;i<105000;i++){
-      const x=rand()*s,y=rand()*s
-      c.strokeStyle=pick(['#bcba52a0','#273a1b80','#30481855','#e4d27c90','#54642380'])
-      c.lineWidth=rand()+.7;c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*6-3,y-rand()*10);c.stroke()
-    }
-    grit(c,s,48)
-  })
-  const asphalt=texture(512,(c,s)=>{
-    mottled(c,s,'#686664')
-    for(let i=0;i<19;i++){
-      c.strokeStyle='#1b1b1b77';c.lineWidth=rand()*1.7
-      let x=rand()*s,y=rand()*s
-      c.beginPath();c.moveTo(x,y)
-      for(let j=0;j<20;j++) c.lineTo(x+=rand()*14-6,y+=rand()*14-5)
-      c.stroke()
-    }
-    grit(c,s,48)
-  })
-  const paving=texture(512,(c,s)=>{
-    mottled(c,s,'#bab5a7')
-    for(let x=0;x<s;x+=64) for(let y=0;y<s;y+=64){
-      c.strokeStyle='#585547';c.lineWidth=2;c.strokeRect(x,y,64,64)
-      c.fillStyle=pick(['#88775b23','#57463725','#fffee829','#fff3bd0f']);c.fillRect(x,y,64,64)
-      c.strokeStyle='#fffade77';c.lineWidth=1;c.strokeRect(x+2,y+2,60,60)
-      for(let i=0;i<8;i++){
-        c.fillStyle='#41462f9a';c.fillRect(x+rand()*64,y-1,rand()*8,rand()*4)
-      }
-    }
-    grit(c,s,37)
-  })
+    const map=tile('Diffuse')
+    map.colorSpace=THREE.SRGBColorSpace
+    return new THREE.MeshStandardMaterial({
+      map,normalMap:tile('nor_gl'),normalScale:new THREE.Vector2(strength,strength),roughness
+    })
+  }
+  const grass=groundMaterial('leafy_grass',.96,.79)
+  const asphalt=groundMaterial('asphalt_02',.87,.63)
+  const paving=groundMaterial('concrete_pavement_02',.92,.68)
   const concrete=texture(512,(c,s)=>{
     mottled(c,s,'#ede7da')
     for(let i=0;i<600;i++){
@@ -103,23 +83,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   }
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
-  function surface(x:number,z:number,w:number,d:number,y:number,map:THREE.Texture,tile:number){
+  function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
     const g=new THREE.PlaneGeometry(w,d),uv=g.attributes.uv
-    for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*w/tile,uv.getY(i)*d/tile)
-    const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map}))
+    for(let i=0;i<uv.count;i++) uv.setXY(i,(x+(uv.getX(i)-.5)*w)/tile,(-z+(uv.getY(i)-.5)*d)/tile)
+    const mesh=new THREE.Mesh(g,material)
     mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
   }
-  surface(0,0,360,360,0,grass,8)
-  for(const z of [-115,-23,64,132]) surface(0,z,310,7,.005,asphalt,6)
+  surface(0,0,360,360,0,grass,3.8)
+  for(const z of [-115,-23,64,132]) surface(0,z,310,7,.005,asphalt,3.6)
   for(const x of [-119,-42,42,119]){
-    surface(x,0,7,310,.008,asphalt,6)
+    surface(x,0,7,310,.008,asphalt,3.6)
     for(const sign of [-1,1]) for(const [a,b] of [[-111,-27],[-19,60],[68,128]])
       box(x+sign*3.55,.055,(a+b)/2,.18,.11,b-a,0xaaa79c,0,stone)
   }
-  for(const z of [3,56,-17,71,-107])surface(0,z,218,2.4,.012,paving,4)
-  for(const x of [-108,-67,-18,18,67,108]) surface(x,27,2.3,88,.015,paving,4)
-  surface(0,6.6,2.6,13.2,.018,paving,4)
-  for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,6)
+  for(const z of [3,56,-17,71,-107])surface(0,z,218,2.4,.012,paving,2.4)
+  for(const x of [-108,-67,-18,18,67,108]) surface(x,27,2.3,88,.015,paving,2.4)
+  surface(0,6.6,2.6,13.2,.018,paving,2.4)
+  for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
     box(x,.02,z,3.8,.01,.09,0xd5cfaf)
   shadow(0,0,72,5)

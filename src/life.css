@@ -50,3 +50,80 @@
 #tag{width:72%;font-size:16px;padding:7px}
 #ink{width:24%;height:34px;vertical-align:middle}
 @media(max-height:460px){.events{margin-top:5px}.mobile #menu .events button{padding:6px 10px}#menu{overflow:auto}}
+
+.preferences{display:grid;gap:10px;margin:18px 0;padding:14px;background:#ffffff0b;border-radius:6px}
+.preferences input{accent-color:#ffc361;vertical-align:middle}
+#percent{color:#ffcb77;float:right;font-weight:bold}
+.zoomKeys{position:absolute;pointer-events:auto;display:flex;gap:3px;bottom:15px;left:50%;transform:translateX(-50%)}
+#touch .zoomKeys button{min-width:40px;font-size:19px;padding:4px}
+#touch #keyKeyC,#touch #keyKeyG{font-size:12px}
+#touch #keyKeyG{min-width:52px;color:#ffda8b}
+@media(min-width:621px) and (max-width:740px){.zoomKeys{left:47%}}
+#touch .actions button{padding:3px;overflow-wrap:anywhere}
+@media(max-width:620px){.topkeys{gap:2px}#touch .topkeys button{padding:5px}}
+@media(max-width:360px){#touch .topkeys button{font-size:11px;padding:3px}.mobile #map,.mobile canvas#radar{width:75px}.mobile #target{top:87px}}
+
+#roomBadge{bottom:20px;left:20px;padding:8px 13px;background:#10292bd6;border-radius:6px;color:#ffd591;font:bold 14px monospace}
+.mobile #roomBadge{left:auto;right:10px;bottom:auto;top:137px}
+#online{width:min(410px,95vw);max-height:92dvh;background:#142b31;color:#fff4db;border:none;border-top:4px solid #ffc361;border-radius:8px;padding:24px}
+#online::backdrop{background:#071719b8}
+#online p{margin:12px 0;font:15px/1.45 Arial}
+#online button{padding:10px;font-size:15px}
+#online small{color:#ffcb77;letter-spacing:2px}
+#online h2{margin-top:8px}
+#online div{display:flex;gap:6px;margin-top:8px}
+#online input{width:55%;padding:8px;font:bold 18px monospace;text-transform:uppercase;letter-spacing:3px}
+#online output{display:block;color:#ffcb77;margin:14px 0;font-weight:bold}
+#online #enter,#online #host{background:#ffc361;color:#102326}
+.buttons{flex-wrap:wrap}
+@media(max-width:620px){.mobile #menu .buttons{gap:4px}}
+
+.mobile{--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
+.mobile #hud,.mobile #touch{inset:var(--top) var(--right) var(--bottom) var(--left);width:auto;height:auto}
+.mobile #map,.mobile canvas#radar{position:absolute}
+.mobile #menu{padding:max(3dvh,var(--top)) max(4vw,var(--right)) max(3dvh,var(--bottom)) max(4vw,var(--left));overflow:auto;gap:12px}
+.mobile #menu aside{max-height:68dvh;padding:14px}
+.mobile #menu .events button{min-height:40px}
+.mobile #menu .buttons:not(.events) button{min-height:44px}
+.mobile #touch button{min-height:44px}
+.mobile #touch .zoomKeys button{min-width:44px}
+.mobile #touch #keyKeyG{min-width:56px}
+.mobile #touch #keyKeyG[aria-pressed=true]{color:#102326;background:#ffd48d}
+.mobile #touch #keyEscape,.mobile #touch #keyKeyM{width:42px}
+.mobile #roomBadge{padding:5px;font-size:12px;top:140px}
+.mobile #online{padding:18px;max-height:85dvh}
+.mobile #online button{min-height:44px;margin:2px 0}
+.mobile #online p{font-size:14px}
+@media(orientation:portrait){
+ .mobile #menu section{display:grid;gap:12px}
+ .mobile #menu h1{font-size:12.3vw}
+ .mobile #subtitle{margin:0 0 16px}
+ .mobile #menu .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+ .mobile #menu #go,.mobile #menu #quit,.mobile #menu #event{grid-column:1/-1}
+ .mobile #menu #go{font-size:16px}
+ .mobile #place{max-width:65vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mobile #stick{left:14px;bottom:84px;width:clamp(104px,30vw,135px);height:auto;aspect-ratio:1}
+ .mobile .actions{right:12px;bottom:84px;grid-template-columns:repeat(2,min(22vw,88px))}
+ .mobile .zoomKeys{bottom:14px;gap:6px}
+ .mobile #score{top:96px;max-width:66vw;letter-spacing:1px}
+ .mobile #notice,.mobile #action{top:28%}
+ .mobile #target{max-width:48vw}
+}
+@media(max-width:390px){
+ .mobile #touch #keyEscape,.mobile #touch #keyKeyM{width:34px}
+ .mobile #touch .topkeys button{padding:3px;font-size:11px}
+}
+@media(orientation:landscape) and (max-width:640px){
+ .mobile .zoomKeys{left:46%;gap:2px}
+ .mobile #touch .zoomKeys button{min-width:35px}
+ .mobile #touch #keyKeyG{min-width:46px}
+ .mobile .actions{grid-template-columns:repeat(2,63px);right:6px}
+ .mobile #stick{left:10px;width:96px;height:96px}
+ .mobile #roomBadge{top:133px}
+}
+@media(orientation:landscape) and (max-height:440px){
+ .mobile #menu{gap:4px}
+ .mobile #menu .events button{padding:6px 12px}
+ .mobile #menu #quality{padding:7px}
+ .mobile #notice,.mobile #action{top:30%}
+}

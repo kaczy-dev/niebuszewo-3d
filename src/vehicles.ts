@@ -50,16 +50,17 @@ export function vehicles(scene:T.Scene){
  car.position.set(-42,.03,4);scooter.position.set(4,.03,2)
  const goals:Goal[]=[['Samochód',-42,4],['KuKirin',4,2]]
  const models=[car,scooter]
- let index=-1,speed=0,heading=0
+ let index=-1,speed=0,heading=0,steer=0
  function near(p:T.Vector3){return models.findIndex((m,i)=>p.distanceTo(m.position)<(i?1.52:2.45))}
  function mount(i:number){
-  index=i;speed=0
+  index=i;speed=steer=0
   if(i>=0)heading=models[i]!.rotation.y
  }
- function drive(gas:number,turn:number,dt:number,move:T.Vector3){
+ function drive(gas:number,turn:number,dt:number,move:T.Vector3,braking=false){
   const target=T.MathUtils.clamp(gas,-1,1)*(gas<0?4:index?8:16)
-  speed=T.MathUtils.damp(speed,target,gas*speed<0?6:gas?1.4:2.7,dt)
-  heading-=T.MathUtils.clamp(turn,-1,1)*T.MathUtils.clamp(speed*.45,-1,1)*dt*(index?2.45:1.55)
+  speed=T.MathUtils.damp(speed,braking?0:target,braking?9:gas*speed<0?6:gas?1.4:2.7,dt)
+  steer=T.MathUtils.damp(steer,T.MathUtils.clamp(turn,-1,1),10,dt)
+  heading-=steer*T.MathUtils.clamp(speed*.45,-1,1)*dt*(index?2.45:1.55)
   move.set(-Math.sin(heading)*speed*dt,0,-Math.cos(heading)*speed*dt)
   return heading
  }
@@ -68,5 +69,8 @@ export function vehicles(scene:T.Scene){
   const m=models[index]!,g=goals[index]!
   m.position.copy(pos);m.rotation.y=heading;g[1]=pos.x;g[2]=pos.z
  }
- return {goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
+ function contact(actual:number){
+  if(actual<Math.abs(speed)*.55)speed=Math.sign(speed)*actual
+ }
+ return {contact,goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
 }

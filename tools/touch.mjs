@@ -1,0 +1,65 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const server=process.argv[2]?null:await preview({preview:{port:4193,strictPort:true,host:'127.0.0.1'}})
+const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+for(const mobile of [true]){
+ const p=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1100,height:660},hasTouch:mobile,isMobile:mobile})
+ p.setDefaultTimeout(13000)
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ const warp=async(x,z,yaw=0)=>{await p.evaluate(([x,z,a])=>window.qa.warp(x,0,z,a),[x,z,yaw]);await p.waitForTimeout(340)}
+ const hit=async key=>mobile?p.locator('#key'+key).tap():p.keyboard.press(key)
+ const shot=async n=>p.screenshot({path:'../../work/'+n+(mobile?'m':'d')+'.png'})
+ try{
+ await p.goto((process.argv[2]||'http://127.0.0.1:4193')+'/?qa=1'+(mobile?'&gl=1':''),{waitUntil:'domcontentloaded'})
+ await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+ const state=()=>p.evaluate(()=>window.qa.state())
+ const screen=async (width,height)=>{await p.setViewportSize({width,height});await p.waitForTimeout(420)}
+ await screen(390,844);await shot('phoneMenu')
+ await p.locator('#go').tap();await hit('KeyG')
+ await p.waitForTimeout(480);await shot('phoneTop')
+ await hit('KeyG');await hit('KeyV')
+ const c=await p.context().newCDPSession(p)
+ const send=(type,touchPoints=[])=>c.send('Input.dispatchTouchEvent',{type,touchPoints})
+ const point=async(id,n=1)=>{const a=await p.locator(id).boundingBox();return {x:a.x+a.width/2,y:a.y+a.height/2,id:n}}
+ const center=await point('#stick')
+ await send('touchStart',[center]);await send('touchMove',[{...center,x:center.x+16}])
+ await p.waitForTimeout(410)
+ const walk=await state()
+ await send('touchMove',[{...center,x:center.x+48}]);await p.waitForTimeout(550)
+ await p.waitForFunction(()=>qa.state().speed>5,null,{timeout:2000})
+ const run=await state()
+ assert.ok(walk.speed>0&&walk.speed<3&&run.speed>5&&run.facing<-1,JSON.stringify([walk.speed,run.speed,run.facing]))
+ await send('touchEnd');await p.waitForTimeout(500)
+ assert.ok((await state()).speed<.1)
+ await hit('Space')
+ await p.waitForFunction(()=>qa.state().y>.28,null,{timeout:3500})
+ await p.waitForFunction(()=>qa.state().ground)
+ await send('touchStart',[await point('#keyControlLeft')]);await p.waitForTimeout(330);assert.ok((await state()).crouch)
+ await send('touchEnd');await p.waitForTimeout(380);assert.ok(!(await state()).crouch)
+ await warp(0,1.48);await hit('KeyE')
+ await p.waitForTimeout(600)
+ const climb=async (y,z)=>{
+  const left=await point('#stick')
+  await send('touchStart',[left]);await send('touchMove',[{...left,y:left.y-38}])
+  try{await p.waitForFunction(([h,end])=>qa.state().y>=h&&qa.state().z<end,[y,z],{timeout:5500})}
+  finally{await send('touchEnd')}
+ }
+ await climb(0,-1.55)
+ await warp(-.9,-2.52);await climb(1.33,-6.79)
+ await warp(0,29);await hit('KeyE')
+ for(const [w,h] of [[320,660],[390,844],[568,320],[844,390]]){
+  await screen(w,h);await shot('pitch'+w)
+  const blocked=await p.evaluate(()=>Array.from(document.querySelectorAll('#touch button,#stick')).filter(el=>{
+   const r=el.getBoundingClientRect()
+   return r.width>0&&(!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))||r.x<0||r.right>innerWidth||r.bottom>innerHeight)
+  }).map(el=>el.id))
+  assert.deepEqual(blocked,[])
+ }
+ console.log('analog walk, sprint, jump, crouch, portrait and landscape OK')
+ assert.deepEqual(errors,[]);console.log(mobile?'touch OK':'desktop OK')
+ }catch(e){await shot('issue');console.log(await p.locator('body').innerText());throw e}
+ await p.close()
+}
+}finally{await browser.close();await server?.close()}

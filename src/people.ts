@@ -1,8 +1,9 @@
+import clips from './moves.json'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
-const actors: {root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],phase:number,time:number,pace:number}[]=[]
+const actors: {root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],phase:number,time:number,pace:number}[]=[]
 
 function joint(parent:THREE.Group,x:number,y:number,z=0) {
   const part=new THREE.Group()
@@ -48,7 +49,7 @@ export function person(shirt:number){
   const hips=joint(root,0,.92)
   const upper=joint(hips,0,.04)
   const head=joint(upper,0,.64,.012)
-  const legs:THREE.Group[]=[],knees:THREE.Group[]=[],arms:THREE.Group[]=[]
+  const legs:THREE.Group[]=[],knees:THREE.Group[]=[],arms:THREE.Group[]=[],elbows:THREE.Group[]=[]
   const sport=shirt===0x2864c0 || shirt===0xc03126
   const skin=[0xe5a87f,0xf2bc92,0xbf8157,0xd99570][id%4]
   const hair=[0x3e281b,0x90542e,0x271e1a,0xb58850,0x563222][id%5]
@@ -133,61 +134,74 @@ export function person(shirt:number){
     arm.taper(trim,0,-.174,0,.075,.075,.022)
     arm.taper(fabric,0,-.238,0,.064,.047,.149)
     arm.oval(fabric,0,-.302,0,.05,.058,.055)
-    arm.taper(fabric,0,-.416,.052,.054,.034,.262,1,-.43)
-    arm.oval(skin,0,-.58,.129,.041,.081,.05,-.38)
-    arm.oval(skin,-s*.033,-.555,.154,.018,.046,.021,-.45)
     arm.finish()
+    const elbow=joint(shoulder,0,-.302)
+    elbows.push(elbow)
+    const forearm=tailor(elbow)
+    forearm.taper(fabric,0,-.133,0,.054,.034,.269)
+    forearm.oval(skin,0,-.306,0,.041,.081,.05)
+    forearm.oval(skin,-s*.033,-.283,.033,.018,.046,.021)
+    forearm.finish()
   }
   root.userData.speed=0
   root.userData.kick=0
-  actors.push({root,hips,upper,head,legs,knees,arms,phase:id*1.6,time:id*2,pace:0})
+  actors.push({root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0})
   return root
+}
+
+// Local joint angles in radians, sampled offline from Quaternius UAL.
+const sample=new Float32Array(13)
+function blend(clip:number[][],cycle:number,weight:number){
+  if(weight<=0)return
+  const t=(cycle%1)*clip.length,index=Math.floor(t)
+  const a=clip[index],b=clip[(index+1)%clip.length]
+  for(let i=0;i<sample.length;i++)sample[i]+=weight*(a[i]+(b[i]-a[i])*(t-index)-sample[i])
 }
 
 export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
   for(const actor of actors){
-    const {root,hips,upper,head,legs,knees,arms}=actor
+    const {root,hips,upper,head,legs,knees,arms,elbows}=actor
+    if(!root.visible)continue
+    const {air=0,squat=0,land=0,lean=0,brake=0,pose,dance}=root.userData
     const speed=Math.abs(root.userData.speed||0)
     actor.time+=dt
-    actor.phase+=dt*(4.4+speed*1.4)
-    actor.pace+= (Math.min(speed/1.6,1)-actor.pace)*(1-Math.exp(-14*dt))
+    actor.phase+=dt*Math.min(2.05,.48+speed*.26)
+    actor.pace=THREE.MathUtils.damp(actor.pace,speed,13,dt)
     const {time,phase,pace}=actor
-    const run=Math.min(speed/7,1)
     const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
     root.userData.kick=Math.max(0,root.userData.kick-dt)
     const strike=Math.sin(kick*Math.PI)*1.27
-    const swing=Math.sin(phase)*pace
-    const stride=swing*(.33+run*.24)
-    // Compensate for the heel and toe arcs while the planted leg swings.
-    hips.position.y=.926+.004*Math.sin(time*3)-.73*(1-Math.cos(stride))
-    hips.rotation.y=swing*.112
-    upper.visible=root!==hero || !firstPerson
-    upper.rotation.y=-swing*.235+strike*.16
-    upper.rotation.x=run*.23+Math.sin(time*2.7)*.011-strike*.12
+    if(dance)blend(clips.Dance,time*.68,1)
+    else{
+      blend(clips.Idle,time*.4,1)
+      blend(clips.Walk,phase,Math.min(1,pace/1.5))
+      blend(clips.Jog_Fwd,phase,THREE.MathUtils.smoothstep(pace,1.7,4.2))
+      blend(clips.Sprint,phase,THREE.MathUtils.smoothstep(pace,4.2,7.2))
+      blend(tempoCrouch(pace),phase,squat)
+      blend(clips.Jump,time*.8,air)
+    }
+    const ride=pose==='ride'
+    hips.position.y=pose?(ride?.94:.54):sample[0]*1.036-land*.18
+    upper.visible=root!==hero||!firstPerson
+    upper.rotation.set(pose?(ride?.26:0):sample[1]*.62+brake+land*.25-strike*.12,pose?0:sample[2]*.74,pose?0:lean)
     head.rotation.x=-upper.rotation.x*.74
-    head.rotation.y=swing*.105+(1-pace)*.115*Math.sin(time*1.27)
+    head.rotation.y=-upper.rotation.y*.7+Math.sin(time*1.27)*.043
     for(let i=0;i<2;i++){
-      const side=i===0?-1:1
-      const step=side*swing
-      const flex=.062+Math.max(0,-side*Math.cos(phase))*pace*(.73+run*.88)
-      legs[i].rotation.x=side*stride-flex*.5-(i===1?strike:0)
+      const side=i===0?-1:1,base=3+i*5
+      const pedal=ride?.39*side*Math.sin(phase*6.28):0
+      legs[i].rotation.x=pose?(ride?-.84:-1.55)+pedal:sample[base]-land*.55-(i===1?strike:0)
       legs[i].rotation.z=side*.035
-      knees[i].rotation.x=flex
-      const angle=legs[i].rotation.x+flex
-      const reach=.403*Math.cos(legs[i].rotation.x)+.49*Math.cos(angle)+.05*Math.sin(angle)
-      const sole=Math.hypot(.023*Math.cos(angle),.146*Math.sin(angle))
-      hips.position.y=Math.max(hips.position.y,reach+sole)
-      arms[i].rotation.x=-step*(.46+run*.43)-pace*.08
-      arms[i].rotation.z=side*(.14+run*.13+strike*.31)
-      if(root.userData.pose){
-        const ride=root.userData.pose==='ride'
-        const pedal=ride?.39*step:0
-        hips.position.y=ride?.94:.54
-        upper.rotation.x=ride?.26:0
-        legs[i].rotation.x=(ride?-.84:-1.55)+pedal
-        knees[i].rotation.x=(ride?1.2:1.55)-pedal*.72
-        arms[i].rotation.x=ride?-1.28:-.24
+      knees[i].rotation.x=pose?(ride?1.2:1.55)-pedal*.72:sample[base+1]+land*1.1
+      if(!pose&&air<.2){
+        const angle=legs[i].rotation.x+knees[i].rotation.x
+        const reach=.403*Math.cos(legs[i].rotation.x)+.49*Math.cos(angle)+.05*Math.sin(angle)
+        const sole=Math.hypot(.023*Math.cos(angle),.146*Math.sin(angle))
+        hips.position.y=Math.max(hips.position.y,reach+sole)
       }
+      arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-strike*.22
+      arms[i].rotation.z=pose?side*.12:sample[base+4]*.78
+      elbows[i].rotation.x=pose?-.43:sample[base+3]
     }
   }
 }
+function tempoCrouch(speed:number){return speed>.22?clips.Crouch_Fwd:clips.Crouch_Idle}

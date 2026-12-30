@@ -91,7 +91,7 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const crowd=locals.map(([,x,z,color])=>{const p=person(color);p.position.set(x,x<-120?.56:x<-20?.1:.016,z);scene.add(p);return p})
  const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,i===7?2.67:2.12,crowd[i].position.z,1.52,.38))
  const dancers=[person(0x487990),person(0xb72d4b)]
- dancers.forEach(p=>club.add(p))
+ dancers.forEach(p=>{p.userData.dance=true;club.add(p)})
  const color=new T.Color()
  return (feet:T.Vector3,t:number,hidden:number,yaw:number)=>{
   const near=feet.distanceToSquared(ball.position)<70*70

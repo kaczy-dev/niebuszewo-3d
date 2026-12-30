@@ -161,6 +161,13 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     scene.add(group)
     return {group,side,index:i<2?i:i-2,p:group.position}
   })
+  const occupied=new Set<number>()
+  function seats(entries:number[]){
+    occupied.clear()
+    if(playing)for(const i of entries)occupied.add(i)
+    bots.forEach((b,i)=>b.group.visible=!occupied.has(i))
+    if(taker&&!taker.group.visible)taker=undefined
+  }
   const hero=new THREE.Vector3(), aim=new THREE.Vector3(0,0,1)
   let playing=false,blue=0,red=0,cool=0,lock=0,slide=0,clock=0
   let lastTouch=1,passWait=0,pace=0
@@ -262,7 +269,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   }
   function restart(side:number){
     const p=ball.translation()
-    const mates=bots.filter(b=>b.side===side)
+    const mates=bots.filter(b=>b.side===side&&b.group.visible)
+    if(!mates.length){lock=0;lastTouch=side;return}
     const gap=(b:typeof bots[number])=>Math.hypot(b.p.x-p.x,b.p.z-p.z)
     const receiver=mates.reduce((a,b)=>gap(a)<gap(b)?a:b)
     taker=receiver
@@ -338,8 +346,10 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     if(!playing) return
     for(const side of [1,-1]){
       const team=bots.filter(b=>b.side===side)
-      const chase=team.reduce((a,b)=>near(a.p)<near(b.p)?a:b)
-      for(const b of team){
+      const available=team.filter(b=>b.group.visible)
+      if(!available.length)continue
+      const chase=available.reduce((a,b)=>near(a.p)<near(b.p)?a:b)
+      for(const b of available){
         const {group,index,p:a}=b
         const keeper=index===0
         let x=keeper?clamp(p.x*.42,-2.1,2.1):index===1?5:-5
@@ -401,5 +411,30 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     }
   }
   reset()
-  return {step,sync,start,stop,kick,tackle,reset,ball,get playing(){return playing},get score(){return score()}}
+  function remoteDribble(p:number[],side:number){
+    if(!playing||taker||cool>0||p[4]<.25||(lock>0&&lastTouch!==side))return
+    const q=ball.translation(),x=-Math.sin(p[3]),z=-Math.cos(p[3])
+    const dx=q.x-p[0],dz=q.z-p[2]
+    if(Math.hypot(dx,dz)>=1.12||Math.abs(q.y-p[1])>=.8||dx*x+dz*z<=-.2)return
+    const v=ball.linvel()
+    if(Math.hypot(v.x,v.z)>=8)return
+    hit(x*1.5-dx,z*1.5-dz,clamp(p[4],3,7.2)+1.25,.25,9,side)
+    cool=6
+  }
+  function remote(p:number[],side:number,kind:string,power:number){
+    const q=ball.translation()
+    if(taker||cool>0||Math.hypot(p[0]-q.x,p[2]-q.z)>2.35||Math.abs(p[1]-q.y)>1.55)return
+    const shot=kind==='shot'
+    hit(-Math.sin(p[3]),-Math.cos(p[3]),shot?10+16*power:kind==='pass'?12:7,shot?1+3.1*power:.62,12,side)
+    cool=13;kickSound()
+  }
+  function mirror(match:boolean,score:number[],pos:number[],others:number[][]){
+    taker=undefined;playing=match;blue=score[0];red=score[1]
+    ball.setTranslation({x:pos[0],y:pos[1],z:pos[2]},true)
+    ball.setLinvel({x:0,y:0,z:0},true)
+    bots.forEach(({group,p},i)=>{
+      const [x,z,a,v]=others[i];p.set(x,0,z);group.rotation.y=a;group.userData.speed=v
+    })
+  }
+  return {step,sync,start,stop,kick,tackle,reset,ball,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
 }

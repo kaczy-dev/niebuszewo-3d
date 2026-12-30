@@ -1,0 +1,152 @@
+import type {DataConnection,Peer} from 'peerjs'
+export type Pose=[number,number,number,number,number,number,number]
+export type Snapshot={ball:number[],bots:number[][],match:boolean,score:number[],season:number,rain:boolean,door:boolean,visited:number}
+export const botSlots=[-1,3,1,4,0]
+export const red=(slot:number)=>slot===1||slot===3
+const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===size&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<10000)
+function pose(a:unknown):a is Pose{
+ return valid(a,7)&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=151&&Math.abs(a[2])<=151&&a[1]>=-5&&a[1]<40
+}
+type Packet={type:string,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
+export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
+ action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean){
+ let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
+ const guests=new Map<number,DataConnection>(),players=new Map<number,Pose>()
+ const ready=new Set<number>()
+ const panel=document.querySelector<HTMLDialogElement>('#online')!
+ const input=panel.querySelector<HTMLInputElement>('input')!
+ const status=panel.querySelector('output')!,badge=document.querySelector('#roomBadge')!
+ const button=(id:string)=>document.querySelector<HTMLButtonElement>('#'+id)!
+ const send=(c:DataConnection|undefined,data:object)=>{if(c?.open&&c.dataChannel.bufferedAmount<64000)c.send(data)}
+ function ui(message='',busy=false){
+  const active=slot>=0
+  status.textContent=message||(active?'Kod '+code+' · '+players.size+'/5 · '+(slot?'Gracz '+(slot+1):'Gospodarz'):'')
+  badge.textContent=active?code+' · '+players.size+'/5':''
+  button('leave').hidden=!active&&!busy
+  button('host').disabled=button('join').disabled=input.disabled=busy||active
+  button('enter').hidden=button('invite').hidden=!active
+  button('room').textContent=active?'Online · '+players.size+'/5':'Multiplayer'
+ }
+ function leave(message=''){
+  ++attempt;clearInterval(timer);timer=0
+  const was=slot>=0
+  for(const c of guests.values())send(c,{type:'end'})
+  guests.clear();players.clear();ready.clear();slot=-1;link=undefined
+  peer?.destroy();peer=undefined
+  if(was)reset()
+  ui(message)
+ }
+ function tick(){
+  if(slot<0)return
+  const p=read()
+  players.set(slot,p)
+  if(slot===0){
+   if(!guests.size)return
+   const frame={type:'frame',players:Array.from(players),ready:Array.from(ready),world:snapshot()}
+   for(const c of guests.values())send(c,frame)
+  }else{
+   if(performance.now()-last>15000){leave('Utracono połączenie. Dołącz ponownie kodem.');return}
+   send(link,{type:'move',pose:p,playing:playing()})
+  }
+ }
+ function accept(c:DataConnection){
+  let id=-1,previous=0
+  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);ready.delete(id);ui()}}
+  c.on('close',drop);c.on('error',drop)
+  c.on('open',()=>{
+   if(slot!==0){c.close();return}
+   id=[1,2,3,4].find(i=>!guests.has(i))??-1
+   if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
+   guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0]);ui()
+   send(c,{type:'welcome',slot:id})
+  })
+  c.on('data',data=>{
+   const m=data as Packet
+   if(!m||guests.get(id)!==c||!pose(m.pose))return
+   if(m.type==='move'){
+    players.set(id,m.pose)
+    if(m.playing===true)ready.add(id)
+    else ready.delete(id)
+    return
+   }
+   if(performance.now()-previous<140)return
+   previous=performance.now()
+   if(['shot','pass','tackle','door'].includes(m.type)&&Number.isFinite(m.power))action(id,m.pose,m.type,Math.max(0,Math.min(1,m.power)))
+  })
+ }
+ function receive(data:unknown){
+  const m=data as Packet
+  if(!m)return
+  if(m.type==='full')return leave('Pokój pełny · zajęto 5 z 5 miejsc.')
+  if(m.type==='end')return leave('Gospodarz zakończył sesję.')
+  if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
+   slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
+  }
+  if(slot<=0||m.type!=='frame'||!Array.isArray(m.players)||m.players.length>5)return
+  const w=m.world
+  if(!w||typeof w.match!=='boolean'||typeof w.rain!=='boolean'||typeof w.door!=='boolean'||!Number.isInteger(w.visited)||w.visited<0||w.visited>7||!valid(w.ball,3)||!valid(w.score,2)||!Array.isArray(w.bots)||w.bots.length!==5||!w.bots.every(b=>valid(b,4))||![0,1,2,3].includes(w.season))return
+  const count=players.size
+  players.clear()
+  ready.clear()
+  if(Array.isArray(m.ready)&&m.ready.length<=4)for(const id of m.ready)if([1,2,3,4].includes(id))ready.add(id)
+  for(const row of m.players)if(Array.isArray(row)&&[0,1,2,3,4].includes(row[0])&&pose(row[1]))players.set(row[0],row[1])
+  if(count!==players.size)ui()
+  last=performance.now();apply(w,slot)
+ }
+ async function start(host:boolean){
+  if(!host&&!/^[A-Z0-9]{6}$/.test(input.value.trim().toUpperCase())){ui('Wpisz sześć znaków kodu.');return}
+  leave()
+  const token=attempt
+  code=host?Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join(''):input.value.trim().toUpperCase()
+  input.value=code;ui('Łączenie…',true)
+  const fail=(msg:string)=>{if(token===attempt)leave(msg)}
+  setTimeout(()=>{if(slot<0)fail('Brak połączenia. Sprawdź kod lub sieć.')},20000)
+  try{
+   const {Peer}=await import('peerjs')
+   if(token!==attempt)return
+   const name='niebo96-v2-'+code
+   const node=peer=new Peer(host?name:name+'-'+crypto.randomUUID(),{secure:true})
+   node.on('connection',accept)
+   node.on('error',e=>{
+    if(slot>=0&&e.type!=='network'&&e.type!=='server-error')return
+    if(slot<0)fail(e.type==='peer-unavailable'?'Nie znaleziono pokoju.':'Nie udało się połączyć. Spróbuj ponownie.')
+   })
+   node.on('disconnected',()=>{if(!node.destroyed&&token===attempt)setTimeout(()=>{if(node.disconnected&&!node.destroyed)node.reconnect()},1500)})
+   node.on('open',()=>{
+    if(token!==attempt||timer)return
+    if(host){slot=0;players.set(0,read());ui()}
+    else{
+     const c=link=node.connect(name,{reliable:true,serialization:'json'})
+     c.on('data',receive)
+     c.on('close',()=>fail('Rozłączono. Możesz dołączyć ponownie.'))
+     c.on('error',()=>fail('Połączenie niedostępne.'))
+    }
+    timer=window.setInterval(tick,67)
+   })
+  }catch{fail('Nie udało się uruchomić sieci.')}
+ }
+ const invite=location.hash.match(/^#pokoj=([A-Z0-9]{6})$/i)
+ if(invite){
+  input.value=invite[1].toUpperCase()
+  history.replaceState(null,'',location.pathname+location.search)
+  panel.showModal()
+ }
+ input.onkeydown=e=>{if(e.key==='Enter')button('join').click()}
+ button('invite').onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(location.origin+location.pathname+'#pokoj='+code)
+   button('invite').textContent='Skopiowano'
+   setTimeout(()=>button('invite').textContent='Kopiuj link',2000)
+  }catch{status.textContent='Przekaż znajomym kod '+code}
+ }
+ button('room').onclick=()=>panel.showModal()
+ button('host').onclick=()=>void start(true)
+ button('join').onclick=()=>void start(false)
+ button('leave').onclick=()=>leave()
+ button('enter').onclick=()=>{panel.close();button('go').click()}
+ button('dismiss').onclick=()=>panel.close()
+ addEventListener('pagehide',()=>leave())
+ ui()
+ return {players,ready,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
+  send:(type:string,power=0)=>send(link,{type,power,pose:read()})}
+}

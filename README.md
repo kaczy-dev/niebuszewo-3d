@@ -2,9 +2,11 @@
 
 [Zagraj w przeglądarce](https://niebuszewo-3d.vercel.app/)
 
-Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra jednoosobowa na komputer i telefon.
+Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra solo lub online dla maksymalnie pięciu osób na komputerze i telefonie.
 
 ## Nowe miejsca i zadania
+
+Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palcem po scenie, aby się rozglądać. Sterowanie uwzględnia bezwładność, skok, lądowanie, kucanie i słabszą przyczepność na śniegu.
 
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 
@@ -26,15 +28,27 @@ W menu wybierz porę roku, pogodę i wydarzenie. Zimą A i D lub drążek steruj
 
 [Tarczowa 1](https://sprawdzadres.pl/zachodniopomorskie/szczecin/tarczowa/1) posłużyła za odniesienie dla zabudowy. [SP 35 przy Świętoborzyców 40](https://nabor.pcss.pl/szczecin/szkolapodstawowa/Info/89189) została przesunięta bliżej podwórka, ponieważ [odległość od Łuczniczej 43](https://sprawdzadres.pl/zachodniopomorskie/szczecin/lucznicza/43) przekracza zasięg mapy. Gra obejmuje fragment ulicy. Budynki i górka są autorskimi modelami.
 
-## Multiplayer w planie
+## Kamera
 
-Pokój dla maksymalnie pięciu osób łącznie z gospodarzem. Proponowane wejście przez kod, wspólne osiedle, synchronizacja piłki i wyników na serwerze. W meczu 3 na 3 boty uzupełniają wolne miejsca. Szósta osoba otrzyma komunikat o zajętym pokoju. Tryb sieciowy nie jest jeszcze dostępny.
+**G** lub **Z góry** przełącza między widokiem z lotu ptaka a poprzednim ustawieniem. V przechodzi do następnego widoku, Shift+V do poprzedniego. Klawisze 1–5 wybierają kolejno widok z oczu, zza pleców, znad ramienia, szeroki i z góry. W samochodzie pierwszy widok jest z dachu.
+
+- Kółko myszy, +/− oraz rozsuwanie lub zsuwanie dwóch palców zmieniają zoom osobno dla każdego widoku. 0 lub ⟲ przywraca domyślne przybliżenie i kąt patrzenia.
+- B przełącza ramię, przytrzymanie C lub przycisku Tył pozwala spojrzeć za siebie. Strzałki obracają kamerę.
+- W samochodzie i na hulajnodze Spacja hamuje. Po rozglądaniu kamera sama wraca za pojazd. Menu „Sterowanie i kamera” zapisuje czułość, odwrócenie osi pionowej i kołysanie w tej przeglądarce.
+
+## Multiplayer do 5 osób
+
+1. W menu wybierz **Multiplayer → Utwórz pokój**. Przekaż sześć znaków kodu znajomym lub użyj przycisku **Kopiuj link**. Każdy wybiera **Multiplayer → Dołącz**, a następnie **Graj online**.
+2. Kolorowe punkty na minimapie wskazują graczy. Odwiedźcie wspólnie pub, balkon i szkołę. Każdy z was może zaliczyć dowolny punkt trasy „Razem”.
+3. Na boisku gospodarz naciska E, aby zacząć wspólny mecz. Goście dołączają automatycznie. Boty uzupełniają składy. Po rozłączeniu można ponownie użyć kodu, o ile jest wolne miejsce.
+
+**Ograniczenia wersji testowej.** Gra korzysta z WebRTC i publicznej sygnalizacji PeerJS. Graj z zaufanymi znajomymi, którzy mogą poznać twój adres IP. Niektóre sieci mogą blokować połączenie. Symulacja meczu działa w przeglądarce gospodarza. Pauza u gospodarza wstrzymuje mecz, zamknięcie jego gry kończy pokój. Pozycje, piłka, wynik, pogoda, główne drzwi i wspólna trasa są synchronizowane. Pozostałe zadania, pojazdy, zakupy i mural pozostają lokalne. Wydarzenia sezonowe dostępne są solo.
 
 ## Uruchomienie
 
 Użyj Node.js 24. W katalogu projektu wykonaj kolejno `npm ci`, `npm test` oraz `npm run dev`. Otwórz adres podany przez Vite w Chrome lub Edge z włączoną akceleracją sprzętową. WebGPU wymaga HTTPS lub localhost. Parametr `?gl=1` wymusza WebGL 2.
 
-Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalogu dist. Do lokalnego sprawdzenia służy `npm run preview`. Zasoby są lokalne. Gra nie wysyła zapisu ani nie potrzebuje kluczy API.
+Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalogu dist. Do lokalnego sprawdzenia służy `npm run preview`. Zasoby gry są lokalne. Połączenia przez PeerJS uruchamia się wyłącznie w trybie online.
 
 ## Sterowanie
 
@@ -44,7 +58,7 @@ Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalo
 | Shift, Ctrl, spacja | Bieg, kucanie, skok |
 | E | Otwórz lub zamknij drzwi z odległości około dwóch metrów. Przy boisku zacznij mecz. W meczu odbierz piłkę |
 | Q, H | Cele i umiejętności, ukrycie podpowiedzi i minimapy |
-| V | Widok z oczu lub zza pleców |
+| V, G | Kolejna kamera, widok z góry |
 | LPM, PPM | Przytrzymaj i puść, żeby strzelić. Prawy przycisk podaje |
 | R | W treningu przywołaj piłkę na boisku |
 | F, M, P | Latarka, dźwięk, licznik FPS |
@@ -65,6 +79,6 @@ Po zbudowaniu uruchom `npm run preview`, a w osobnym terminalu `node tools/qa.mj
 
 ## Materiały i ograniczenia
 
-Mapa 300 × 300 m jest autorską interpretacją miejsca. [Zdjęcie bloku z 2022 r.](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), [widok okolicy z 2011 r.](https://zbc.ksiaznica.szczecin.pl/publication/55229) oraz [dane o wysokości](https://cleanwhale.pl/budynki/szczecin/ulica/lucznicza/43) są współczesnymi punktami odniesienia. Położenie boiska, elewacje, szczegóły klatki i okoliczne drogi są przybliżone. Modele i materiały powstały dla tej gry. Nie dołączono cudzych zdjęć ani tekstur z map.
+Mapa 300 × 300 m jest autorską interpretacją miejsca. [Zdjęcie bloku z 2022 r.](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), [widok okolicy z 2011 r.](https://zbc.ksiaznica.szczecin.pl/publication/55229) oraz [dane o wysokości](https://cleanwhale.pl/budynki/szczecin/ulica/lucznicza/43) są współczesnymi punktami odniesienia. Położenie boiska, elewacje, szczegóły klatki i okoliczne drogi są przybliżone. Autorską scenę uzupełniają [materiały i animacje CC0](MATERIALS.md). Nie dołączono cudzych zdjęć ani tekstur z map.
 
-Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Tekstury są generowane w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Jeden czerwony samochód przy zachodniej ulicy jest grywalny. Pozostałe auta stanowią element scenerii.
+Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Część tekstur jest generowana w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Jeden czerwony samochód przy zachodniej ulicy jest grywalny. Pozostałe auta stanowią element scenerii.

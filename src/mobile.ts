@@ -1,35 +1,54 @@
 import type {Routes} from './routes'
 import type {Vector3} from 'three'
 export const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void){
+export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(amount:number)=>void){
  const pad=document.createElement('div')
  pad.id='touch';hud.append(pad)
- pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div>'
+ pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div><div class="zoomKeys"></div>'
  const input={x:0,z:0}
  const stick=pad.querySelector('#stick') as HTMLElement
  const nub=stick.firstChild as HTMLElement
  const move=(e:PointerEvent)=>{
   const rect=stick.getBoundingClientRect()
   let x=e.clientX-rect.left-rect.width/2,z=e.clientY-rect.top-rect.height/2
-  const r=Math.max(rect.width*.36,Math.hypot(x,z));x/=r;z/=r
+  const length=Math.hypot(x,z)
+  const strength=Math.min(1,Math.max(0,(length-5)/(rect.width*.36-5)))
+  x=x*strength/(length||1);z=z*strength/(length||1)
   input.x=x;input.z=z;nub.style.transform='translate('+x*34+'px,'+z*34+'px)'
  }
- stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);move(e)}
+ let owner=-1
+ stick.onpointerdown=e=>{if(owner>=0)return;owner=e.pointerId;stick.setPointerCapture(owner);move(e)}
  stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e)}
- stick.onlostpointercapture=()=>{input.x=input.z=0;nub.style.transform=''}
+ stick.onlostpointercapture=()=>{owner=-1;input.x=input.z=0;nub.style.transform=''}
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
- for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij']]){
+ for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
   const b=document.createElement('button');b.textContent=label;b.id='key'+code
-  pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':'.actions')!.append(b)
+  pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
+  const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
+  if(names[code])b.setAttribute('aria-label',names[code])
   b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId)
    if(code.length===1)window.dispatchEvent(new MouseEvent('mousedown',{button:code==='L'?0:2}));else key(code,true)}
   b.onlostpointercapture=()=>{if(code==='L')window.dispatchEvent(new MouseEvent('mouseup',{button:0}));else key(code,false)}
  }
- let id=-1,x=0,y=0
+ const fingers=new Map<number,{x:number,z:number}>()
  const canvas=document.querySelector('canvas')!
- canvas.onpointerdown=e=>{if(e.pointerType==='mouse')return;id=e.pointerId;x=e.clientX;y=e.clientY;canvas.setPointerCapture(id)}
- canvas.onpointermove=e=>{if(id===e.pointerId){look(e.clientX-x,e.clientY-y);x=e.clientX;y=e.clientY}}
- canvas.onlostpointercapture=()=>{id=-1}
+ function span(){
+  const [a,b]=fingers.values()
+  return Math.max(12,Math.hypot(a.x-b.x,a.z-b.z))
+ }
+ canvas.onpointerdown=e=>{
+  if(e.pointerType==='mouse'||fingers.size>=2)return
+  fingers.set(e.pointerId,{x:e.clientX,z:e.clientY});canvas.setPointerCapture(e.pointerId)
+ }
+ canvas.onpointermove=e=>{
+  const last=fingers.get(e.pointerId)
+  if(!last)return
+  const old=fingers.size===2?span():0
+  if(!old)look(e.clientX-last.x,e.clientY-last.z)
+  last.x=e.clientX;last.z=e.clientY
+  if(old)zoom(Math.log(span()/old))
+ }
+ canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId)}
  if(touch)document.body.classList.add('mobile')
  return input
 }
@@ -39,7 +58,7 @@ export function mapView(hud:HTMLElement,routes:Routes){
  const c=map.getContext('2d')!
  const tag=document.createElement('div');tag.id='target';hud.append(tag)
  let until=0
- return (pos:Vector3,yaw:number,goal:[string,number,number],show:boolean)=>{
+ return (pos:Vector3,yaw:number,goal:[string,number,number],show:boolean,friends:ReadonlyMap<number,number[]>,self:number)=>{
   tag.hidden=map.hidden=!show
   if(!show||performance.now()<until)return
   until=performance.now()+66
@@ -74,6 +93,14 @@ export function mapView(hud:HTMLElement,routes:Routes){
   for(const [x,z] of path)c.lineTo(x!,z!)
   c.lineTo(gx,gz);c.stroke()
   c.fillStyle=search?'#ffbf4a60':'#ffbf4a';c.beginPath();c.arc(gx,gz,search?15:10/scale,0,7);c.fill()
+  for(const [id,p] of friends){
+   if(id===self)continue
+   const x=p[0]-pos.x,z=p[2]-pos.z
+   const shrink=Math.min(1,145/(scale*Math.hypot(x,z)))
+   c.beginPath();c.arc(pos.x+x*shrink,pos.z+z*shrink,10/scale,0,Math.PI*2)
+   c.fillStyle=id%2?'#ff795a':'#68ccff';c.fill()
+   c.strokeStyle='#13292c';c.lineWidth=2/scale;c.setLineDash([]);c.stroke()
+  }
   c.restore();c.save();c.translate(160,160);c.rotate(-yaw)
   c.beginPath();c.moveTo(0,-19);c.lineTo(12,13);c.lineTo(0,7);c.lineTo(-12,13);c.closePath()
   c.fillStyle='white';c.strokeStyle='#123';c.lineWidth=4;c.stroke();c.fill();c.restore()

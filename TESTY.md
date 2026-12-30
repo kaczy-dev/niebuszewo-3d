@@ -23,3 +23,9 @@ Skrypt `node tools/expansion.mjs` sprawdza na komputerze i w emulacji dotyku czt
 - Weryfikacja MCP objęła menu w Playwright i Chrome DevTools, statystyki GLB i ponowny eksport roweru przez Blender, odczyt dokumentacji Three.js przez Context7 oraz przeliczenie punktu adresowego przez QGIS.
 
 Do ręcznej oceny pozostają historyczna zgodność widoków, komfort prowadzenia piłki i zachowanie kamery w ciasnych przejściach.
+
+## Kamera i sieć
+
+Po kompilacji uruchom `node tools/camera.mjs` i `node tools/online.mjs`. Oba skrypty przyjmują opcjonalny adres wdrożenia. Pierwszy testuje zoom myszą i gestem, pięć trybów, skrót G, kolizję przy drzwiach i niezależną kamerę w aucie. Drugi uruchamia dwie pełne instancje gry i cztery dodatkowe połączenia PeerJS, w tym próbę zajęcia szóstego miejsca. Sprawdza trasę, mecz, strzał, ponowne dołączenie i odejście gospodarza. Testy na jednej maszynie nie mierzą stabilności pomiędzy różnymi sieciami.
+
+Skrypt `node tools/touch.mjs` testuje drążek, kierunek obrotu, sprint, hamowanie, skok, kucanie, drzwi i pierwszy bieg schodów. Sprawdza też dostępność środków przycisków na boisku w rozmiarach 320 × 660, 390 × 844, 568 × 320 i 844 × 390. To emulacja w Edge.
