@@ -249,8 +249,13 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
   if(wall.index.length){
     const [walls,caps]=buildingMaterials()
     if(yieldFrame)await yieldFrame()
-    wall.add(group,walls);roof.add(group,caps)
-    for(const detail of cells.values())detail.add(group,walls,true)
+    wall.add(group,walls)
+    if(yieldFrame)await yieldFrame()
+    roof.add(group,caps)
+    for(const detail of cells.values()){
+      if(yieldFrame&&performance.now()>deadline){await yieldFrame();deadline=performance.now()+3}
+      detail.add(group,walls,true)
+    }
   }
   return group
 }

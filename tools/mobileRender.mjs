@@ -85,20 +85,31 @@ try{
  }finally{await p.keyboard.up('w')}
  // Stream a neighbouring area while recording the cost of the transition.
  const streaming=await p.evaluate(async()=>{
-  const delta=[]
+  for(let i=0;i<8;i++)await new Promise(resolve=>requestAnimationFrame(resolve))
+  const delta=[],sectors=[]
   let prev=performance.now()
-  for(const x of [-120,0]){
+  for(const x of [-180,0,-180,0]){
+   const start=delta.length
    qa.warp(x,0,9,0)
-   for(let i=0;i<60;i++){
+   for(let i=0;i<90;i++){
     await new Promise(resolve=>requestAnimationFrame(resolve))
     const now=performance.now()
     delta.push(now-prev);prev=now
    }
+   const times=delta.slice(start)
+   sectors.push({...qa.stream(),peak:Math.round(Math.max(...times)),frame:times.indexOf(Math.max(...times))})
   }
   delta.sort((a,b)=>a-b)
-  return {p95:Math.round(delta[113]),worst:Math.round(delta[119]),over50ms:delta.filter(t=>t>50).length}
+  return {sectors,p95:Math.round(delta[Math.ceil(.95*delta.length)-1]),worst:Math.round(delta.at(-1)),over50ms:delta.filter(t=>t>50).length}
  })
  console.log('streaming',streaming)
+ assert.ok(streaming.sectors.every(s=>!s.busy),'Unfinished map transition')
+ assert.equal(streaming.sectors.at(-1).builds,streaming.sectors[0].builds)
+ assert.ok(streaming.sectors.at(-1).reuses-streaming.sectors[0].reuses>=3,'Return trips rebuilt cached geometry')
+ await warp(4.8,7.3,0)
+ await p.evaluate(()=>{qa.warp(4.8,19.65,7.3,0);qa.look(-.1);document.querySelector('#hud').hidden=true})
+ await p.waitForTimeout(500)
+ await shot('profile-fiszu')
  await warp(-46,11,Math.PI/2)
  await p.evaluate(()=>qa.look(-.24))
  await p.waitForTimeout(350)

@@ -123,7 +123,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    options.push(['Ukradnij',()=>{progress.goods++;progress.rep-=2;progress.debt=true;save();shop('Basia zauważyła kradzież. Reputacja −2. Oddaj towar lub zapłać.')}])
    if(progress.goods)options.push(['Zjedz batonik',()=>{progress.goods--;save();shop('Został tylko papierek.')}])
   }
-  page('Sklep u Basi',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b>'+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
+  page('ANKA · Pani Basia',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b>'+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
  }
  function paint(){
   const {p,canvas,map}=streetData.mural

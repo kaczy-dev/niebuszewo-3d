@@ -1,0 +1,50 @@
+# Plan grafiki Niebuszewa 1996
+
+Pierwszy odcinek do dopracowania prowadzi od numeru 43 przez boisko i trzepak w stronę Tarczowej i Sosnowej. Najpierw oceniamy go na ekranie telefonu z wysokości oczu pieszego. Drugie przejście obejmuje kamerę zza pleców, widok z góry i jazdę. Wnętrza pozostają poza tym etapem.
+
+## P0. Zebrać materiał porównawczy
+
+1. Dla każdej strony bloku 37–43, placu, boiska i obu skrzyżowań założyć kartę widoku. Zapisać autora, adres źródła, datę wykonania, licencję, kierunek, wysokość aparatu, przybliżony kąt widzenia i elementy rozpoznawcze. Odróżniać datę fotografii od daty jej publikacji.
+2. W pierwszej kolejności szukać ujęć z lat 1993–1999 w archiwach Szczecina, bibliotekach cyfrowych i zbiorach mieszkańców udostępnionych za zgodą. Dla charakterystycznych szczegółów szukać drugiego niezależnego ujęcia. Do czasu potwierdzenia oznaczać wariant jako interpretację.
+3. [Zdjęcie Łuczniczej 37–43 z 2022 r.](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg) wykorzystać do porównania proporcji, rytmu balkonów, podziału bryły i położenia klatek. [Widok okolicy z 2011 r.](https://zbc.ksiaznica.szczecin.pl/publication/55229) i współczesne dane [OpenStreetMap](https://www.openstreetmap.org/copyright) służą do kontroli przestrzennej. Kolory po termomodernizacji, wymienione okna, nawierzchnie, parkowanie i wysokość drzew wymagają osobnego potwierdzenia dla roku 1996.
+4. W QGIS sprawdzić obrysy i osie ulic. W grze dopasować kamerę do co najmniej trzech stałych punktów zdjęcia. Osobno zaznaczyć różnice wynikające z kompresji mapy, pomniejszone pole do gry 3 na 3 na boisku OSM i fikcyjne lokale. Przed włączeniem zasobu do gry udokumentować prawa w [MATERIALS.md](MATERIALS.md). Zdjęcia porównawcze mogą pozostać wyłącznie odnośnikami.
+
+Odbiór wymaga zapisania pochodzenia każdej zmiany historycznej oraz par ujęć z tym samym kadrem. Gdy perspektywa zdjęcia jest wiarygodna, docelowy błąd położenia osi klatek i krawędzi dachu wynosi do 5% szerokości kadru. Przy nieznanej ogniskowej zapisać niepewność.
+
+### Łucznicza 43 — porównanie ze zdjęciem z 2022 r.
+
+- [ ] Dopasować kadr do narożników dachu i osi przeszklonej klatki. Nałożyć obrysy. Na innym, niewykorzystanym przy dopasowaniu pionie balkonów zmierzyć odchylenie u dołu i u góry kadru.
+- [ ] Policzyć kondygnacje od parteru. Porównać szerokość wnęki balkonu po prawej stronie klatki z szerokością sąsiedniego okna. Sprawdzić tę proporcję na dwóch piętrach widocznych w obu ujęciach.
+- [ ] W skośnym ujęciu porównać wysunięcie płyt i bocznych ścianek. Gdy zdjęcie nie pokazuje ich krawędzi, odłożyć korektę głębokości do uzyskania drugiego ujęcia.
+- [ ] Po zmianach sprawdzić w grze czytelność baneru Fiszu z chodnika i jego mocowanie w zbliżeniu `profile-fiszum` (x = 4,8 m, y = 19,65 m, z = 7,3 m). Pominąć fikcyjny baner przy pomiarach zgodności z fotografią.
+
+## P0. Ustalić koszt bieżącej wersji
+
+W [TESTY.md](TESTY.md) wcześniejsza scena na komputerze z kartą NVIDIA Turing osiągała około 60 FPS i 16,8 ms w 95. percentylu. W starszej emulacji widoku boiska przy 390 × 844 liczba trójkątów spadła z około 1,10 mln do 747 tys. Od tego czasu zmieniły się mapa, cienie i modele. Oba wyniki są historyczne. Przed każdą serią zmian powtórzyć pomiar na tej samej wersji przeglądarki, sprzęcie, trasie i profilu.
+
+| Próba | Proponowany próg odbioru |
+| --- | --- |
+| Średniej klasy Android z WebGL 2 i iPhone z Safari, profil płynny | Mediana co najmniej 30 FPS, 95. percentyl czasu klatki do 40 ms, poniżej 2% klatek dłuższych niż 50 ms podczas spaceru |
+| Komputer 1920 × 1080, wysoka jakość, WebGPU i WebGL 2 osobno | Mediana co najmniej 55 FPS, 95. percentyl do 22 ms |
+| Obrót kamery i pięć kadrów powtarzalnych | Średnie liczby trójkątów i wywołań rysowania do 105% nowej wartości bazowej, szczyt trójkątów do 110%. Wyjątek opisać porównaniem obrazu i czasu GPU |
+| Przejazd przez granicę sektorów i powrót | Po rozgrzaniu brak znikających budynków, utraty kontekstu i przerw powyżej 150 ms. Po trzech powrotach liczba geometrii i tekstur stabilizuje się |
+
+Wykonać trzy próby po 90 sekund po 10 sekundach rozgrzewki oraz 10 minut ciągłej gry na telefonie. Osobno zmierzyć zimny start i doczytywanie podczas szybkiej podróży. Zapisać wersję kodu, model urządzenia, rozdzielczość bufora, skalę dynamiczną, pogodę, backend i liczbę NPC. Emulacja Edge pokazuje koszt sceny i błędy interfejsu. Wynik płynności raportować dopiero z fizycznych urządzeń.
+
+## Kolejność prac
+
+| Priorytet i obszar | Zmiana | Jak ocenić |
+| --- | --- | --- |
+| P1. Drzewa i krzewy | W ujęciu `profile-treesm` widać ostre końce płaszczyzn liści. Rozbić jednolite bryły na nieregularne piętra gałęzi, dopasować kąt i szerokość skupisk liści, rozjaśnić krawędzie pod światło. Zachować wspólny wiatr z `breeze.ts` i ograniczyć liczbę nakładających się przezroczystych warstw. | Obejść trzy drzewa w pełnym kole, sprawdzić pod światło, z dołu i z 30 m. Brak prostych cięć, odklejonych liści i drgań przy zmianie szczegółowości. |
+| P1. Elewacje | W `block.ts` ograniczyć widoczne powtórzenia smug i zasłon. Przypisać zabrudzenia do spoin, parapetów i odpływów. Dopasować odbicia panoramy do pory dnia. W `panels.ts` i `cityBuildings.ts` sprawdzić skalę okien oraz ciągłość między ręcznie zbudowaną sceną a budynkami z mapy. | Porównać wejście, widok pod kątem i przeciwległy chodnik. Odbicie przesuwa się względem firanki. Nocą oświetlenie kończy się na ramie okna. Brak nakładających się fasad. |
+| P1. Podłoże | Połączyć wydeptane przejścia, piach pod trzepakiem i przy ławkach z murawą. Ograniczyć powtarzalność jednakowych kępek. Wykorzystać istniejącą mapę przyciemnienia i współrzędne świata. Zachować test głębi pochyłości. | Wideo z niskiej kamery podczas biegu wzdłuż krawężnika i przy boisku. Brak migoczących styków, pasów i przecinania sylwetek przez górkę. Powtórzyć po deszczu i zimą. |
+| P2. Mieszkańcy | Porównać ujęcie Pana Romka sprzed korekty barków z nowym krojem rękawa. Poprawić przejście szyja–kołnierz–bark, profil dłoni, łuk powiek, linię włosów i zróżnicowanie materiałów. Szczegóły twarzy dodać tylko blisko kamery. | Ocenić rozmowę z 1,5 m, bieg z 6 m, grupę z 20 m i zoom. Sprawdzić krok, obrót, kopnięcie i gest. Stopy dotykają ziemi, ręce nie przebijają ubrania, zmiana modelu zachowuje fazę ruchu. |
+| P2. Oświetlenie | Porównać światło południa, zachodu i latarni na tej samej fasadzie. Zmniejszyć wypłowienie dalekich bloków bez utraty perspektywy powietrznej. Utrzymać stabilizację cieni i ograniczenie aktualizacji w profilu mobilnym. | Zmiana pogody, szybki obrót i powrót z mapy nie pozostawiają starego cienia. Przy pokazie sylwestrowym zachować czytelne sylwetki i obsługę dotykową. |
+
+## Kontrola przed wydaniem
+
+1. Po `npm test` i `npm run build` uruchomić kolejno `node tools/mobileRender.mjs`, `node tools/estate.mjs`, `node tools/ground.mjs` i `node tools/lighting.mjs`. Zachować wyniki oraz zrzuty przed kolejną próbą. Osobno potwierdzić rzeczywiście użyty backend.
+2. Powtórzyć kadry z `mobileRender.mjs`. Kolejno są to elewacja (2, 9), podwórko (−17, 7), drzewa (−21, 32), sąsiad (6, 5,25) i zawodnicy (314, 433). Wartości oznaczają x i z w metrach. Zachować kąty kamery ze skryptu. Ujęcie `profile-blockm` bywa przesłonięte przez koronę, więc do oceny samej ściany dobrać drugi stały punkt po drugiej stronie drzewa.
+3. Dla zmian postaci i efektów uruchomić `node tools/neighbours.mjs`, `node tools/wardrobe.mjs`, `node tools/newYear.mjs` i `node tools/touch.mjs`. Sprawdzić pion i poziom, tryb płynny oraz wysoki. Porównać wersje z interfejsem i bez niego.
+4. Do porównań statycznych zablokować czas, pogodę, ziarno i ustawienia kamery w środowisku testowym. Osobno obejrzeć nagranie z normalnym ruchem. Automatyczna różnica pikseli ma wskazywać miejsca do oceny. Nie odrzucać kadru tylko dlatego, że przeszedł przechodzień.
+5. Zapisać pary obrazów, tabelę pomiarów i nierozwiązane odstępstwa. Warunki odbioru obejmują zero błędów shaderów, brak zasłoniętych interakcji i potwierdzony koszt na obu profilach. Przy przekroczeniu budżetu w pierwszej kolejności ograniczyć niewidoczną geometrię, odległe detale i nakładanie warstw liści.

@@ -36,7 +36,6 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
  scene.add(ground)
  const entryAngles=new Map<Goal,number>()
  const known=new Map<string,Goal>()
- const mat=new T.MeshStandardMaterial({color:0x29544e})
  const signs=new Map<string,T.MeshBasicMaterial>()
  function numberPlate(name:string){
   const cached=signs.get(name)
@@ -51,10 +50,31 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   const material=new T.MeshBasicMaterial({map})
   signs.set(name,material);return material
  }
- const concrete=new T.MeshStandardMaterial({color:0xabaaa0})
+ const entranceMaterial=new T.MeshStandardMaterial({roughness:.83})
  const hashes=new WeakMap<Row,string>()
  function release(old:T.Group){
   old.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose()})
+ }
+ // Retain one completed scene for direction reversals, with physics disabled.
+ type Sector={group:T.Group,collider?:R.Collider,rows:Row[],blocks:Row[],cx:number,cz:number}
+ let previous:Sector|undefined
+ let builds=0,reuses=0
+ function activate(next:Sector){
+  const retired=previous
+  previous=group?{group,collider,rows,blocks,cx,cz}:undefined
+  if(group)scene.remove(group)
+  collider?.setEnabled(false)
+  if(retired&&retired!==next){
+   if(retired.collider)world.removeCollider(retired.collider,false)
+   release(retired.group)
+  }
+  ;({group,collider,rows,blocks,cx,cz}=next)
+  collider?.setEnabled(true)
+  group.visible=ground.visible
+  scene.add(group)
+  retryAt=retryDelay=0
+  const [a,b]=fromOSM(cx,cz)
+  ground.position.set(Math.round(a/5)*5,-.075,Math.round(b/5)*5)
  }
  async function load(x:number,z:number,stream=false){
   if(!stream&&!busy&&group&&Math.hypot(x-cx,z-cz)<65)return true
@@ -62,6 +82,9 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   const token=++version
   busy=true
   try{
+   if(previous&&Math.hypot(x-previous.cx,z-previous.cz)<75){
+    activate(previous);reuses++;return true
+   }
    const ids:string[]=[]
    for(let a=Math.floor((x-360)/640);a<=Math.floor((x+360)/640);a++)
     for(let b=Math.floor((z-360)/640);b<=Math.floor((z+360)/640);b++)ids.push(a+'_'+b)
@@ -74,7 +97,13 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    }))
    if(token!==version)return false
    const unique=new Map<string,Row>()
+   let cutoff=performance.now()+2
    for(const tile of tiles)for(const r of tile){
+    if(yieldFrame&&performance.now()>cutoff){
+     await yieldFrame()
+     if(token!==version)return false
+     cutoff=performance.now()+2
+    }
     const p=r[1]
     if(p.every(([u])=>u<x-360)||p.every(([u])=>u>x+360)||p.every(([,v])=>v<z-360)||p.every(([,v])=>v>z+360))continue
     let key=hashes.get(r)
@@ -135,14 +164,21 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    if(token!==version){release(nextGroup);return false}
    nextGroup.rotation.y=Math.PI/2;nextGroup.position.set(-.2,.001,-6.1)
    const paths=next.filter(r=>r[0]===3)
+   const discovered:[string,number,number,number][]=[]
+   deadline=performance.now()+2
    const entrances=new T.Group()
    const trim:T.Matrix4[]=[],colors:number[]=[]
-   function part(root:T.Mesh,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
+   function part(root:T.Group,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
     trim.push(root.matrix.clone().multiply(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)))
     colors.push(color)
    }
    for(const [k,[[u,v]],,name] of next){
     if(k!==7||!name.startsWith('Łucznicza ')||name==='Łucznicza 43')continue
+    if(yieldFrame&&performance.now()>deadline){
+     await yieldFrame()
+     if(token!==version){release(nextGroup);return false}
+     deadline=performance.now()+2
+    }
     const road=nearest(paths,u,v)
     const footprint=buildings.find(r=>inside(r[1],u,v))
     if(!footprint||road.dist>60)continue
@@ -169,16 +205,18 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
      ;[px,pz]=toOSM(a,b);nx=-j;nz=i
     }
     const [gx,gz]=fromOSM(px+nx*1.5,pz+nz*1.5)
-    let goal=known.get(name)
-    if(!goal){goal=[name,gx,gz];known.set(name,goal);doors.push(goal)}
-    entryAngles.set(goal,Math.atan2(-nz,nx))
-    const door=new T.Mesh(new T.BoxGeometry(1.75,2.4,.22),mat)
+    discovered.push([name,gx,gz,Math.atan2(-nz,nx)])
+    const door=new T.Group()
     door.position.set(px,1.2,pz);door.rotation.y=Math.atan2(nx,nz)
     door.updateMatrix()
+    part(door,0,0,0,1.75,2.4,.22,0x29544e)
+    part(door,0,1.3,.7,2.5,.16,1.65,0xabaaa0)
+    part(door,0,1.25,1.51,2.52,.11,.06,0x59645f)
     for(const side of [-1,1]){
      part(door,side*.415,.34,.12,.72,1.32,.04,0x516875)
      part(door,side*.415,.01,.15,.73,.05,.04,0xd4d3c4)
      part(door,side*.415,-.76,.12,.71,.64,.04,0x233d3a)
+     part(door,side*.415,-1.01,.15,.72,.13,.025,0x818580)
      part(door,side*.94,0,.03,.13,2.4,.33,0xafa596)
     }
     part(door,.13,-.17,.19,.04,.45,.07,0xddb785)
@@ -187,29 +225,31 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     part(door,0,-1.15,.42,2.16,.11,1.03,0x918e85)
     const plate=new T.Mesh(new T.PlaneGeometry(1.05,.525),numberPlate(name))
     plate.position.set(-1.61,.64,.225);door.add(plate)
-    const hood=new T.Mesh(new T.BoxGeometry(2.5,.16,1.65),concrete)
-    hood.position.set(0,1.3,.7);door.add(hood);entrances.add(door)
+    entrances.add(door)
    }
    if(trim.length){
-    const details=new T.InstancedMesh(new T.BoxGeometry(),concrete,trim.length)
+    const details=new T.InstancedMesh(new T.BoxGeometry(),entranceMaterial,trim.length)
     trim.forEach((m,i)=>{details.setMatrixAt(i,m);details.setColorAt(i,new T.Color(colors[i]))})
     entrances.add(details)
    }
    nextGroup.add(entrances)
-   if(group){
-    scene.remove(group)
-    release(group)
+   if(yieldFrame)await yieldFrame()
+   if(token!==version){release(nextGroup);return false}
+   const shape=walls.length?R.ColliderDesc.trimesh(new Float32Array(walls),new Uint32Array(indices)):undefined
+   const nextCollider=shape?world.createCollider(shape):undefined
+   for(const [name,gx,gz,angle] of discovered){
+    let goal=known.get(name)
+    if(!goal){goal=[name,gx,gz];known.set(name,goal);doors.push(goal)}
+    entryAngles.set(goal,angle)
    }
-   if(collider)world.removeCollider(collider,false)
-   collider=walls.length?world.createCollider(R.ColliderDesc.trimesh(new Float32Array(walls),new Uint32Array(indices))):undefined
-   group=nextGroup;scene.add(group);rows=next;blocks=buildings;cx=x;cz=z
-   retryAt=retryDelay=0
+   activate({group:nextGroup,collider:nextCollider,rows:next,blocks:buildings,cx:x,cz:z})
+   builds++
    cache.clear();ids.forEach((id,i)=>cache.set(id,tiles[i]))
-   const [a,b]=fromOSM(x,z);ground.position.set(Math.round(a/5)*5,-.075,Math.round(b/5)*5)
+
    return true
   }finally{if(token===version)busy=false}
  }
- return {load,entryAngles,rows:()=>rows,
+ return {load,entryAngles,rows:()=>rows,metrics:()=>({cx,cz,busy,builds,reuses}),
   occlude(hidden:boolean){
    if(group)group.visible=!hidden
    ground.visible=!hidden
@@ -236,6 +276,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   },
   arrival(x:number,z:number){
    const [a,b]=fromOSM(x,z)
+   if(Math.hypot(a-22,b-15.5)<.1)return [22,15.5] as const
    if(Math.hypot(a-319.6,b-419.65)<30||Math.hypot(a-187.7,b+332.3)<3)return [a,b] as const
    const address=rows.find(([k,[[u,v]],,name])=>k===7&&name.startsWith('Łucznicza ')&&Math.hypot(x-u,z-v)<.4)
    const door=address&&doors.find(d=>d[0]===address[3])

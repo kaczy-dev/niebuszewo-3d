@@ -69,6 +69,21 @@ function smoothLathe(mesh:THREE.LatheGeometry,rings:number){
   }
 }
 
+// One continuous sleeve cap, sloping inward towards the collar, with the
+// shoulder pivot just below the top seam so arm swings keep it attached.
+function sleeve(side:number){
+  const rows=[[-.184,0,0],[-.182,.066,0],[-.14,.067,0],[-.095,.071,0],
+    [-.052,.074,0],[-.015,.072,-.006],[.014,.064,-.015],[.037,.048,-.034],[.053,0,-.067]]
+  const g=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),12)
+  const p=g.getAttribute('position')
+  for(let i=0;i<p.count;i++){
+    p.setX(i,p.getX(i)+side*rows[i%rows.length][2])
+    p.setZ(i,p.getZ(i)*1.17)
+  }
+  smoothLathe(g,rows.length)
+  return g
+}
+
 // Bake every rigid piece into a single draw call, including trims and facial features.
 function tailor(target:THREE.Group,material=cloth){
   const pieces:THREE.BufferGeometry[]=[]
@@ -170,7 +185,7 @@ export function person(shirt:number,identity?:number){
   const hips=joint(root,0,.92)
   const upper=joint(hips,0,.04)
   upper.name='chest'
-  const head=joint(upper,0,.64,.012)
+  const head=joint(upper,0,.624,.012)
   const legs:THREE.Group[]=[],knees:THREE.Group[]=[],arms:THREE.Group[]=[],elbows:THREE.Group[]=[]
   const sport=shirt===0x2864c0 || shirt===0xc03126
   const skin=[0xe5a87f,0xf2bc92,0xbf8157,0xd99570][variant%4]
@@ -197,8 +212,8 @@ export function person(shirt:number,identity?:number){
   }else{
     torso.custom(jacketMesh(),0xffffff)
   }
-  torso.taper(skin,0,.487,0,.077,.088,.148)
-  torso.taper(trim,0,.46,0,.094,.116,.032,.92)
+  torso.taper(skin,0,.487,0,.06,.073,.152)
+  torso.taper(trim,0,.46,0,.077,.114,.032,.92)
   if(sport){
     torso.strip(white,.102,.331,.13,.048,.055,.013)
     torso.strip(shirt,.102,.339,.139,.032,.012,.008)
@@ -235,7 +250,7 @@ export function person(shirt:number,identity?:number){
   }
   torso.finish()
   const face=tailor(head)
-  head.scale.set(older?1.055:longHair?.952:1,1+(style%3-1)*.042,1)
+  head.scale.set(older?.794:longHair?.74:.77,.83+(style%3-1)*.026,.815)
   const jaw=older?1.06:longHair?.89:1+(variant%3-1)*.05
   // Rings form the jaw, cheekbones, temples and crown as one continuous surface.
   const contour=[[-.12,.025,.048],[-.098,.077,.087],[-.056,.099,.108],[-.016,.111,.12],[.009,.115,.126],[.036,.117,.127],[.055,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
@@ -270,7 +285,17 @@ export function person(shirt:number,identity?:number){
   face.oval(lip,0,-.041,.136,mouthWidth,.005,.004)
   for(const s of [-1,1])face.oval(lip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
   face.oval(0x57352b,0,-.037,.139,.032,.002,.003)
-  face.oval(skin,0,.013,.131,.017,.041,.021,-.31)
+  // Narrow bridge widening towards the tip, with side planes for the light.
+  const nose=new THREE.LatheGeometry([
+    new THREE.Vector2(0,-.018),new THREE.Vector2(.014,-.011),new THREE.Vector2(.016,-.004),
+    new THREE.Vector2(.011,.013),new THREE.Vector2(.009,.039),new THREE.Vector2(0,.053)
+  ],9)
+  const bridge=nose.getAttribute('position')
+  for(let i=0;i<bridge.count;i++){
+    bridge.setZ(i,.136-.39*bridge.getY(i)+1.15*bridge.getZ(i))
+  }
+  smoothLathe(nose,6)
+  face.custom(nose,skin)
 
   for(const s of [-1,1]){
     face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
@@ -362,16 +387,15 @@ export function person(shirt:number,identity?:number){
     calf.strip(sport?shirt:accent,s*.069,-.444,.043,.007,.012,.084,.31)
     calf.strip(sport?shirt:accent,s*.068,-.441,-.017,.007,.012,.054,-.52)
     calf.finish()
-    const shoulder=joint(upper,s*.226,.384)
+    const shoulder=joint(upper,s*.213,.384)
     arms.push(shoulder)
     const arm=tailor(shoulder)
     const fabric=sport?skin:shirt
-    arm.oval(shirt,0,-.032,0,.087,.104,.09)
-    arm.taper(shirt,0,-.105,0,.086,.073,.156)
-    arm.taper(trim,0,-.174,0,.075,.075,.022)
+    arm.custom(sleeve(s),shirt)
+    arm.taper(trim,0,-.174,0,.069,.068,.017,1.17)
     arm.taper(fabric,0,-.238,0,.064,.047,.149)
     arm.oval(fabric,0,-.302,0,.05,.058,.055)
-    if(jacket||denim)arm.taper(accent,0,-.074,0,.089,.089,.037)
+    if(jacket||denim)arm.taper(accent,0,-.074,0,.075,.073,.024,1.17)
     arm.finish()
     const elbow=joint(shoulder,0,-.302)
     elbow.name=s===1?'hand':'leftHand'
@@ -464,6 +488,13 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       upper.rotation.y+=.028*shift*Math.sin(time*.89)
     }
     const skid=root.userData.skid??0
+    // In Walk the +X leg supports the body at cycle zero, the other at
+    // half a cycle. Transfer weight without sliding both shoes sideways.
+    const walking=root!==hero&&!pose&&!dance&&!root.userData.window&&pace<4.2
+      ?(1-idle)*(1-THREE.MathUtils.smoothstep(pace,1.7,4.2))*(1-air)*(1-squat)*(1-skid)*(1-kick):0
+    const sway=walking?walking*Math.cos(phase*2*Math.PI)*(actor.older?.029:.022):0
+    hips.position.x=sway
+    upper.rotation.z+=sway*.58
     upper.rotation.x-=.33*skid
     upper.rotation.z+=.18*skid
     if(actor.older&&!pose)upper.rotation.x+=.053
@@ -482,7 +513,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       const side=i===0?-1:1,base=3+i*5
       const pedal=ride?.39*side*Math.sin(phase*6.28):0
       legs[i].rotation.x=pose?(ride?-.84:-1.55)+pedal:sample[base]-land*.55+(i===1?swing:-balance*.65)
-      legs[i].rotation.z=side*.035
+      legs[i].rotation.z=side*.035-sway/.9
       knees[i].rotation.x=pose?(ride?1.2:1.55)-pedal*.72:sample[base+1]+land*1.1+(i===1?ready*.64:balance*1.28)
       if(skid){
         legs[i].rotation.x=THREE.MathUtils.lerp(legs[i].rotation.x,i?-1.35:-1.64,skid)
@@ -619,7 +650,7 @@ export function crowdRenderer(scene:THREE.Scene){
     segment(a.legs[i],-.2,0,.22,.52,.245,shorts)
     segment(a.knees[i],-.205,0,.156,.54,.161,sport?0xf0f0eb:shorts)
     segment(a.knees[i],-.45,.05,.16,.135,.32,0x263344)
-    segment(a.arms[i],-.123,0,.168,.435,.169,shirt)
+    segment(a.arms[i],-.123,0,.145,.388,.169,shirt)
     segment(a.elbows[i],-.161,0,.105,.421,.11,sport?skin:shirt)
     segment(a.elbows[i],-.31,0,.089,.136,.096,skin)
    }

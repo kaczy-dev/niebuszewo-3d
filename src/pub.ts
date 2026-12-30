@@ -11,7 +11,7 @@ export const locals=[
  ['Pan Romek',6,3.9,0x797c83,'Zagadka'],
  ['Wiesiek',-126.25,33,0x346080,'Balkon na Tarczowej'],
  ['Pan Henio',187.7,-332.3,0x696b79,'SP 35'],
- ['Pani Basia',22,2.4,0xb25233,'Sklep spożywczy']
+ ['Pani Basia',22,2.4,0xb25233,'ANKA']
 ] as const
 export const spots=[[-17,46],[20,35],[27,31],[-30,24],[13,53],[28,15]] as const
 export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){

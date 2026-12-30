@@ -386,6 +386,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const h=.055+rand()*.16
     if(x< -20&&x> -34&&z>11&&z<23)continue
     if(Math.abs(x+27)<1.36&&z<12){rand();continue}
+    if(x>16.9&&x<27.1&&z<8.6)continue
     if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
     const angle=rand()*tau
     const tint=Math.sin(x*.75+z*.21)>.55?0xc6bb88:h>.15?0x97ad81:0xb3bf97

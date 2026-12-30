@@ -482,6 +482,32 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   })
   const towels=new THREE.InstancedMesh(wash,new THREE.MeshLambertMaterial({map:weave,side:THREE.DoubleSide}),128)
   towels.count=0;towels.receiveShadow=true;front.add(towels)
+  // Two rows on a single cloth mesh, tied to the seventh-floor rail at no. 43.
+  const bannerMap=canvasMap(1024,512,c=>{
+    c.fillStyle='#ffefc3';c.fillRect(0,0,1024,512)
+    c.strokeStyle='#932118';c.lineWidth=12;c.strokeRect(21,21,982,470)
+    c.fillStyle='#171d28';c.textAlign='center'
+    c.font='900 148px Arial';c.fillText('TU MIESZKA',512,158,917)
+    c.font='900 130px Arial';c.fillText('SZEF OSIEDLA',512,292,925)
+    c.fillStyle='#a5130e';c.font='900 192px Arial';c.fillText('- FISZU',512,463,905)
+    for(const x of [44,980])for(const y of [44,468]){
+      c.fillStyle='#766855';c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill()
+      c.fillStyle='#2d2119';c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fill()
+    }
+    for(let i=0;i<1024;i+=4){c.fillStyle='#563d2310';c.fillRect(i,0,1,512)}
+  })
+  const bannerCloth=new THREE.PlaneGeometry(3.08,1.48,30,6)
+  const clothPos=bannerCloth.attributes.position
+  for(let i=0;i<clothPos.count;i++){
+    const u=clothPos.getX(i),v=clothPos.getY(i),slack=1-(u/1.54)**2
+    clothPos.setY(i,v-.065*slack)
+    clothPos.setZ(i,.043*slack+.021*Math.sin(u*13+v*.5))
+  }
+  bannerCloth.computeVertexNormals()
+  const banner=new THREE.Mesh(bannerCloth,new THREE.MeshLambertMaterial({map:bannerMap}))
+  banner.name='TU MIESZKA SZEF OSIEDLA - FISZU'
+  banner.receiveShadow=true
+  front.add(banner)
   const flowerShape=new THREE.IcosahedronGeometry(1,0)
   const flowerMat=new THREE.MeshLambertMaterial()
   for(const s of [1,-1]){
@@ -496,23 +522,32 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         box(x,y+1.44,z,3.17,2.85,.115,balcony?0xcbbd91:elevationColor(x,f),panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
         if(balcony){
+          const fiszu=s===1&&f===7&&i===9
+          if(fiszu){
+            banner.position.set(x,y+.54,z+1.714)
+            for(const a of [-1,1])box(x+a*1.41,y+1.25,z+1.64,.019,.19,.19,ivory)
+          }
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
-          const shield=(i+f*7)%11===0?0xe9e5d4:i%2?0xcac764:0xd9d569
-          box(x,y+.65,z+s*1.52,3.03,.83,.09,shield,parapet)
-          box(x,y+.204,z+s*1.57,3.16,.104,.074,ivory)
-          box(x,y+1.068,z+s*1.57,3.06,.04,.055,0x9c9b89)
+          // Recessed loggias have pale slab edges, a chartreuse apron and a
+          // slim open band between the apron and the galvanised handrail.
+          const shield=(i+f*7)%11===0?0xe9e5d4:i%2?0xc3ca54:0xd3d75b
+          box(x,y+.606,z+s*1.52,2.94,.76,.082,shield,parapet)
+          box(x,y+.106,z+s*1.618,3.16,.174,.046,ivory)
+          box(x,y+.996,z+s*1.52,2.98,.034,.105,0x99978c)
           // A few owners have fitted sliding panes within the balcony reveal.
           if((i*3+f*5)%13===2){
             box(x,y+1.94,z+s*1.43,2.93,1.63,.036,0x80999e,windows[(i+f)%4])
-            for(const a of [-1.46,-.49,.49,1.46])box(x+a,y+1.95,z+s*1.467,.047,1.72,.05,ivory)
+            for(const a of [-1.42,-.49,.49,1.42])box(x+a,y+1.95,z+s*1.467,.047,1.72,.05,ivory)
             box(x,y+1.11,z+s*1.46,2.97,.057,.06,ivory)
           }
+          if(f===11)box(x,H+.06,z+s*.79,3.17,.16,1.64,peach,render)
           for(const a of [-1,1]){
-            box(x+a*1.49,y+.73,z+s*.81,.072,1.05,1.48,0xe9e1ba,render)
-            box(x+a*1.49,y+1.27,z+s*.81,.065,.055,1.48,dark)
+            const cheek=f>=10?peach:f<4?lemon:0xeee2ba
+            box(x+a*1.515,y+1.54,z+s*.81,.12,2.68,1.5,cheek,render)
+            box(x+a*1.515,y+1.54,z+s*1.577,.124,2.68,.04,cheek)
           }
           box(x,y+1.27,z+s*1.52,3.06,.055,.065,dark)
-          for(const k of [-1,0,1])box(x+k*1.49,y+.74,z+s*1.58,.035,1.09,.04,0x85836e)
+          for(const k of [-1,0,1])box(x+k*1.4,y+.74,z+s*1.58,.032,1.09,.04,0x85836e)
           if(s===1&&f<=5&&(i+f*3)%4===0){
             for(const a of [-1,1])box(x+a*1.43,y+2.32,1.16,.025,.78,.026,dark)
             box(x,y+1.94,1.16,2.88,.012,.012,dark)
@@ -524,7 +559,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
               for(const a of [-1,1])box(u+.29*a,y+1.95,1.19,.031,.102,.033,0xb98251)
             }
           }
-          if(rand()<.24){
+          if(rand()<.24&&!fiszu){
             box(x-.66,y+1.24,z+s*1.65,1.13,.21,.23,0x945139)
             box(x-.66,y+1.335,z+s*1.65,1.19,.048,.274,0xb16b4b)
             for(let k=0;k<8;k++){
@@ -697,6 +732,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   parent=scene
   // The terrain extends beneath the whole building at y=0.
   box(0,.01,-1.7,6.79,.02,3.4,0xbfb8a7,landing)
+  // Ribbed rubber mat and a worn aluminium threshold in the entry reveal.
+  box(0,.026,-.622,1.71,.012,.88,0x353330)
+  for(let i=-9;i<=9;i++)box(0,.035,-.622+i*.043,1.67,.008,.021,0x524f45)
+  box(0,.025,-.105,1.78,.018,.112,chrome)
+  for(const z of [-.134,-.109,-.084])box(0,.035,z,1.74,.005,.006,dark)
   box(0,-.015,-6.1,6.79,.08,5.4,0x6a645c,landing)
   box(.92,.65,-3.44,1.72,1.3,.1,dado,wall,true)
   box(.92,1.316,-3.44,1.74,.052,.152,0x55534b,stone)
@@ -749,7 +789,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   door.position.set(-.9,0,.026)
   scene.add(door)
   const steel=new THREE.MeshStandardMaterial({color:green,roughness:.5})
-  const wired=new THREE.MeshStandardMaterial({color:0x71928b,transparent:true,opacity:.38,depthWrite:false})
+  const wireMap=canvasMap(256,256,c=>{
+    c.fillStyle='#cee1d6a0';c.fillRect(0,0,256,256)
+    c.strokeStyle='#25312bd9';c.lineWidth=.85
+    c.beginPath()
+    for(let i=-256;i<=512;i+=12){
+      c.moveTo(i,0);c.lineTo(i+256,256)
+      c.moveTo(i,0);c.lineTo(i-256,256)
+    }
+    c.stroke()
+    c.strokeStyle='#394943da';c.lineWidth=7;c.strokeRect(0,0,256,256)
+  })
+  const wired=new THREE.MeshStandardMaterial({map:wireMap,color:0x92aba1,transparent:true,opacity:.63,depthWrite:false})
   const handle=new THREE.MeshStandardMaterial({color:chrome,metalness:.4})
   const leaves=new Map<THREE.Material,THREE.Matrix4[]>()
   function leaf(x:number,y:number,z:number,w:number,h:number,d:number,m=steel){
@@ -758,6 +809,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   }
   leaf(.9,1.41,0,1.67,1.83,.022,wired)
   leaf(.9,.26,0,1.79,.5,.067)
+  for(const y of [.22,1.125,2.19])leaf(.01,y,.063,.056,.147,.053,handle)
+  for(const a of [-1,1]){
+    leaf(.9,.162,a*.038,1.65,.23,.012,handle)
+    leaf(1.6,1.116,a*.054,.118,.614,.031)
+    for(const x of [.126,1.674])for(const y of [.082,.244])leaf(x,y,a*.047,.016,.016,.007)
+  }
   for(const x of [.046,.9,1.749])leaf(x,1.44,0,.088,1.89,.089)
   for(const y of [.51,1.055,1.99,2.347])leaf(.9,y,0,1.79,.084,.085)
   for(const a of [-1,1]){

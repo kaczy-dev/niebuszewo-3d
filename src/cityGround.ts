@@ -56,10 +56,21 @@ function crownShape(detail:number){
  g.setAttribute('color',shades)
  return g
 }
-function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
+// One time budget across layers, including sparse ones. Only allocate a
+// promise when a frame is actually needed, never once per road or tree.
+function streamBudget(yieldFrame:()=>Promise<void>){
+ let deadline=performance.now()+3
+ return {
+  due:()=>performance.now()>=deadline,
+  async pause(){await yieldFrame();deadline=performance.now()+3}
+ }
+}
+async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:ReturnType<typeof streamBudget>){
  const mobile=matchMedia('(pointer:coarse)').matches
  const close:Row[]=[],far:Row[]=[]
- for(const row of rows)if(row[0]===6){
+ for(let i=0;i<rows.length;i++){
+  if(budget&&i%256===0&&budget.due())await budget.pause()
+  const row=rows[i]
   const [x,z]=row[1][0]
   const distance=Math.hypot(x-cx,z-cz)
   if(distance<(mobile?250:320))(distance<(mobile?105:145)?close:far).push(row)
@@ -77,7 +88,10 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
   if(!near)trunks.userData.distant=crowns.userData.distant=true
   group.add(trunks,crowns)
   if(sprays)group.add(sprays)
-  trees.forEach(([,[[x,z]]],i)=>{
+  const stride=near?8:64
+  for(let i=0;i<trees.length;i++){
+   if(budget&&i%stride===0&&budget.due())await budget.pause()
+   const [x,z]=trees[i][1][0]
    const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
    const shape=Math.sin(x*8.01-z*3.23),w=h*(1+.17*shape),hue=.224+.039*Math.cos(x*7+z)
    transform.position.set(x,h*.27,z);transform.rotation.set(0,0,0)
@@ -86,7 +100,7 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
     transform.position.set(x,h*.665,z)
     transform.scale.set(w*.32,h*.346,w*.317);transform.rotation.y=seed*6
     set(crowns,i);crowns.setColorAt(i,tint.setHSL(hue,.35,.326+.024*seed))
-    return
+    continue
    }
    for(let j=0;j<3;j++){
     const a=j*2.094+seed*8,r=w*(.147-.026*j),y=h*(.575+j*.086)
@@ -102,7 +116,7 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
     set(crowns,i*3+j)
     crowns.setColorAt(i*3+j,tint.setHSL(hue,.35,.29+j*.038+.024*seed))
    }
-   if(!sprays)return
+   if(!sprays)continue
    for(let j=0;j<cardCount;j++){
     const a=2.4*j+seed*6,dy=(j+.5)/cardCount-.5
     const radius=w*(.277+.024*Math.sin(a*3))*Math.sqrt(1-4*dy*dy)
@@ -111,41 +125,71 @@ function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
     transform.scale.set(w*(.385+.069*Math.sin(a*4)),h*.362,1);set(sprays,i*cardCount+j)
     sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
    }
-  })
+  }
+  // Avoid deferring a whole sector's instance bounds to its first draw.
+  if(budget)for(const mesh of [trunks,crowns,sprays]){
+   if(!mesh)continue
+   if(budget.due())await budget.pause()
+   mesh.computeBoundingSphere()
+  }
  }
 }
 export async function terrain(rows:Row[],centerX:number,centerZ:number,yieldFrame?:()=>Promise<void>){
- const group=await cityBuildings(rows.filter(r=>r[0]===1),yieldFrame)
+ const layers:Row[][]=Array.from({length:7},()=>[])
+ const budget=yieldFrame?streamBudget(yieldFrame):undefined
+ for(let i=0;i<rows.length;i++){
+  if(budget&&i%512===0&&budget.due())await budget.pause()
+  const row=rows[i]
+  layers[row[0]]?.push(row)
+ }
+ const group=await cityBuildings(layers[1],yieldFrame)
  for(const k of [2,3,4,5]){
-  if(yieldFrame)await yieldFrame()
+  if(!layers[k].length)continue
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
   const y=[0,0,.048,.025,0,.012][k]
-  function add(x:number,z:number){points.push(x,y,z);uv.push(x/5,z/5)}
-  for(const [kind,path,w] of rows){
-   if(kind!==k)continue
+  // Accumulate bounds while the work is still split across frames. Use
+  // the same precision as the GPU buffers so the bounds enclose every edge.
+  let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
+  function add(x:number,z:number){
+   const px=Math.fround(x),pz=Math.fround(z)
+   minX=Math.min(minX,px);maxX=Math.max(maxX,px)
+   minZ=Math.min(minZ,pz);maxZ=Math.max(maxZ,pz)
+   points.push(px,y,pz);uv.push(x/5,z/5)
+  }
+  let processed=0
+  for(const [,path,w] of layers[k]){
+   if(budget&&(k>=4||processed++%32===0)&&budget.due())await budget.pause()
    if(k>=4){
     const base=points.length/3
     for(const [x,z] of path)add(x,z)
     for(const tri of T.ShapeUtils.triangulateShape(path.map(([x,z])=>new T.Vector2(x,z)),[]))
      indices.push(base+tri[0],base+tri[2],base+tri[1])
    }else for(let i=1;i<path.length;i++){
+    if(budget&&i%64===0&&budget.due())await budget.pause()
     const [x,z]=path[i-1],[u,v]=path[i],len=Math.hypot(u-x,v-z)
     if(len<.01)continue
     const a=(u-x)/len,b=(v-z)/len,r=w/2,base=points.length/3
-    for(const [px,pz,d] of [[x,z,-.35],[u,v,.35]])
-     for(const s of [-r,r])add(px+a*d-b*s,pz+b*d+a*s)
+    const ax=x-a*.35,az=z-b*.35,bx=u+a*.35,bz=v+b*.35
+    const dx=b*r,dz=a*r
+    add(ax+dx,az-dz);add(ax-dx,az+dz)
+    add(bx+dx,bz-dz);add(bx-dx,bz+dz)
     indices.push(base,base+1,base+2,base+2,base+1,base+3)
    }
   }
   if(!points.length)continue
+  if(budget&&budget.due())await budget.pause()
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices)
-  g.setAttribute('normal',new T.Float32BufferAttribute(points.map((_,i)=>+(i%3===1)),3))
+  const normals=new Float32Array(points.length)
+  for(let i=1;i<normals.length;i+=3)normals[i]=1
+  g.setAttribute('normal',new T.BufferAttribute(normals,3))
+  const py=Math.fround(y)
+  g.boundingBox=new T.Box3(new T.Vector3(minX,py,minZ),new T.Vector3(maxX,py,maxZ))
+  g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere())
   group.add(new T.Mesh(g,mats[k]))
  }
- if(yieldFrame)await yieldFrame()
- plantTrees(group,rows,centerX,centerZ)
+ await plantTrees(group,layers[6],centerX,centerZ,budget)
  group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=!o.userData.distant&&o.material!==fronds&&o.material!==lawn&&o.material!==mats[2]&&o.material!==mats[3]&&o.material!==mats[5];o.receiveShadow=true}})
  return group
 }

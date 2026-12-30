@@ -55,7 +55,7 @@ export function street(scene:T.Scene,solid:Solid){
  shop(27,.51,47,5,1,.65,0x4e8884,true)
  shop(27,1.05,47,5.2,.09,.8,cream)
  shop(28.6,1.27,47,.57,.37,.45,0x353639)
- sign('SPOŻYWCZY',22,3.06,8.72,5.8,.85,0)
+ sign('ANKA',22,3.06,8.72,3.55,.98,0)
  sign('6 – 22',23.3,1.65,8.68,.54,.33,0)
  // A weathered painted panel in place of a UI-style sign.
  const mural=sign('',-9,1.47,.38,4,1.5)
