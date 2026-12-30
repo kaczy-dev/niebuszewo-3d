@@ -126,7 +126,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
    say('Pan Józek','Łapcie go! Zabrał mi portfel!')
   }
   neighbours96.update(dt,free,time>until&&(!nearby()||time>10)&&stage!=='return',wave,crouched)
-  halls.update(dt,free&&primary,time>until)
+  halls.update(dt,free&&primary,time>until,wave,crouched)
   const active=stage!=='waiting'
   senior.visible=runner.visible=active
   if(!active)return

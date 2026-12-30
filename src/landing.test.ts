@@ -4,6 +4,40 @@ import {landing} from './landing'
 
 vi.mock('./people',()=>({person:()=>new Group()}))
 
+it('answers one wave in a group, remembers the player and respects occupied subtitles',()=>{
+ const scene=new Scene(),feet=new Vector3(0,7*2.88,-1),say=vi.fn()
+ const halls=landing(scene,feet,say)
+ for(let i=0;i<8;i++)halls.update(.05,true,false)
+ halls.update(.05,true,true,true)
+ expect(say).toHaveBeenLastCalledWith('Witek',expect.stringContaining('ciszą'))
+ halls.update(.2,true,true,true)
+ expect(scene.getObjectByName('Witek')!.userData.wave).toBe(true)
+ expect(scene.getObjectByName('Darek')!.userData.wave).toBe(false)
+ halls.update(.6,true,true,true)
+ expect(scene.getObjectByName('Darek')!.userData.wave).toBe(true)
+ expect(scene.getObjectByName('Zbyszek')!.userData.wave).toBe(false)
+ halls.update(5,true,true,true)
+ expect(say).toHaveBeenCalledTimes(1)
+ halls.update(.1,false,true)
+ halls.update(.1,true,true,true)
+ expect(say).toHaveBeenLastCalledWith('Witek',expect.stringContaining('Znowu'))
+ halls.update(5,true,false)
+ halls.update(.1,true,false,true)
+ halls.update(.2,true,false,true)
+ expect(scene.getObjectByName('Witek')!.userData.wave).toBe(true)
+ expect(say).toHaveBeenCalledTimes(2)
+})
+
+it('looks down at a crouching player without replacing the normal conversation',()=>{
+ const scene=new Scene(),feet=new Vector3(-1.43,2.88,-1),say=vi.fn()
+ const halls=landing(scene,feet,say)
+ halls.update(.1,true,true,false,true)
+ expect(say).toHaveBeenLastCalledWith('Pan Heniek',expect.stringContaining('Fiszu'))
+ expect(scene.getObjectByName('Pan Heniek')!.userData.lookPitch).toBe(.4)
+ halls.talk()
+ expect(say).toHaveBeenLastCalledWith('Pan Heniek',expect.stringContaining('domofon'))
+})
+
 it('requires a knock at 9, a conversation with Tomek and a second knock to finish the call',()=>{
  const feet=new Vector3(),say=vi.fn(),reward=vi.fn()
  const halls=landing(new Scene(),feet,say,reward)

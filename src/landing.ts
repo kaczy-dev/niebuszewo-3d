@@ -93,7 +93,9 @@ const answers=[
   'Nie otworzę, bo kot ucieknie. Ostatnio wrócił windą.',
 ]
 export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:string)=>void,reward?:()=>void){
-  const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveUntil:0,explainUntil:0}))
+  const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveFrom:0,waveUntil:0,explainUntil:0}))
+  const greetedByHand=new Set<Neighbor>()
+  let waving=false,low=false,nextReaction=0
   let floor=0,time=0,nearest:Neighbor|undefined,greeted=false
   let nextChat=0,reply=false,focusUntil=0,delivery=0
   let tape:'idle'|'borrow'|'rewind'|'return'|'done'='idle'
@@ -165,7 +167,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   function speak(n:Neighbor,manual=false){
     const [slot,name,first,second]=n
     const actor=pool[slot]
-    actor.waveUntil=time+.95
+    actor.waveFrom=time;actor.waveUntil=time+.95
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
@@ -185,8 +187,10 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     }else if(replies.delete(n)) say(name,second)
     else {replies.add(n);say(name,first)}
   }
-  function update(dt:number,active:boolean,canSpeak:boolean){
+  function update(dt:number,active:boolean,canSpeak:boolean,wave=false,crouched=false){
     time+=dt
+    const hello=wave&&!waving,duck=crouched&&!low
+    waving=wave;low=crouched
     door=active?threshold(feet):0
     nearest=undefined
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
@@ -216,7 +220,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       if(!model)continue
       const [,x,z,rest]=spots[i]
       if(changed||pending===i){
-        actor.waveUntil=actor.explainUntil=0
+        actor.waveFrom=actor.waveUntil=actor.explainUntil=0
         model.name=name
         model.position.set(x,floor*2.88+(z<-6?1.44:0),z)
         model.rotation.y=rest
@@ -246,9 +250,33 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const delta=yaw-model.rotation.y
       model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-5*dt))
       model.userData.lookYaw=attentive?0:.32*Math.sin(time*1.6+i*2)
-      model.userData.lookPitch=yielding?.16:0
-      model.userData.wave=time<actor.waveUntil
+      model.userData.lookPitch=attentive&&crouched?.4:yielding?.16:0
+      model.userData.wave=time>=actor.waveFrom&&time<actor.waveUntil
       model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil
+    }
+    if(nearest&&!door&&time>=nextReaction&&(hello||duck)){
+      const [slot,name]=nearest
+      const actor=pool[slot]
+      nextReaction=time+4
+      if(hello){
+        // Nearby bystanders follow the first wave, without calling down the stairs.
+        for(const [i] of group){
+          const other=pool[i],p=other.model?.position
+          if(!p||Math.abs(p.y-feet.y)>.48||p.distanceToSquared(feet)>3.2**2)continue
+          other.waveFrom=time+(i===slot?.12:.35+i*.09)
+          other.waveUntil=other.waveFrom+1.25
+        }
+      }else actor.explainUntil=time+1.8
+      if(canSpeak){
+        greeted=true;reply=false;focusUntil=time+3.8;nextChat=time+12
+        if(hello){
+          const again=greetedByHand.has(nearest)
+          greetedByHand.add(nearest)
+          say(name,again?'Znowu się widzimy! Ty tu mieszkasz czy robisz obchód?':
+            floor===7?'Dzień dobry! Ręka w górze, zapisuję głos za ciszą nocną.':'Dzień dobry! Wreszcie ktoś, kto się na klatce wita.')
+        }else say(name,floor===1?'Szukasz drobnych? Fiszu już tu zamiatał.':
+          'Sznurówka? Zawiąż na dwa supełki, bo do windy jeszcze kawałek.')
+      }
     }
     if(!canSpeak||door)return
     if(nearest&&!greeted){speak(nearest);return}

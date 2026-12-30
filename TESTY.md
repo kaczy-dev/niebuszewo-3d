@@ -138,3 +138,9 @@ W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono
 104 testy jednostkowe. W tools/touch.mjs zapis pomiarów do work/stair-contacts.json obejmuje pięty, czubki, położenie kapsuły, stan podparcia i fazę kroku. Przed zmianą zagłębienie przy wejściu sięgało 17 cm. Po korekcie w próbkach z obu biegów w górę i w dół poniżej 1 mm. Maksymalny prześwit niższej podeszwy 8,3 cm. Przeniesienie między biegami jest programowe. Ciągłe przejście z nawrotem i nagranie boczne pozostają do sprawdzenia.
 
 tools/city.mjs weryfikuje pozycję na parterze i po wyjściu dla numerów 31, 33, 35, 37, 39 i 41. Chrome WebGL 390 × 844 na komputerze, mediana trzech startów przed zmianami 4664 ms, po 4738 ms. Brak potwierdzonego przyspieszenia. Marsz i streaming p95 19 ms, pierwszy widok drzew maksymalnie 23 ms. Atlas tabliczek dla ekranów dotykowych ma 1536 × 768 pikseli.
+
+### Ciągłe przejście przez półpiętro
+
+107 testów jednostkowych. tools/touch.mjs w emulacji dotyku przeszedł bez przenoszenia między biegami. Po korekcie prześwitu na schodach maksymalny odstęp niższego buta w próbkach z podparciem wyniósł 3,01 cm w górę i 0,8 cm w dół. Nie zarejestrowano penetracji większej niż 1 mm. tools/online.mjs potwierdził odwołanie zbiórki na obu klientach.
+
+Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Pierwsze otwarcia w trzech procesach 4734, 4614 i 4650 ms. Odświeżenia w jednym procesie w trzech kontekstach 2917, 3098 i 3353 ms. Marsz i doczytywanie p95 19 ms, pierwszy widok drzew maksymalnie 24 ms, powrót 19 ms. W pierwszych dwunastu klatkach po starcie maksimum 50 ms.

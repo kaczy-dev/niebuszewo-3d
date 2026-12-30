@@ -33,3 +33,7 @@ Gospodarz synchronizuje porę dnia. Każdy gracz przesyła identyfikator klatki.
 - Sprawdzono przydział samochodu i hulajnogi, konflikt kierowców oraz zwolnienie auta po rozłączeniu. W v7 sprawdzono zajęcie roweru, jazdę, odstawienie i przejęcie przez drugiego gracza.
 - Włączono wspólne trasy i start zimowego slalomu. Wyniki zjazdu są indywidualne.
 - Pięć pełnych klientów na jednym komputerze widziało się wzajemnie. Oddzielny test potwierdził odrzucenie szóstego połączenia. Pozostaje test między dwiema sieciami.
+
+### Aktualizacja prób schodów
+
+W tools/touch.mjs wejście na piętro i powrót na parter odbywają się na jednym przebiegu joystickiem, z przejściem przez półpiętro bez przenoszenia gracza. Kamera pozostaje skierowana w tę samą stronę. Kolejne próby powinny objąć obrót kamery z graczem, nagranie z boku oraz wejście po skoku. RELOAD_BOOT=1 w tools/boot.mjs pozwala osobno zapisać czas pierwszego otwarcia w nowym kontekście i odświeżenia.

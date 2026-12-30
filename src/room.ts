@@ -50,6 +50,14 @@ export function rendezvous(){
    if(current&&current.until<=now)current=undefined
    return current?.hall===hall?current:undefined
   },
+  timeLeft(now:number){
+   return current?Math.max(0,Math.ceil((current.until-now)/1000)):0
+  },
+  cancel(slot:number,now:number){
+   if(slot!==0||!current||current.until<=now)return false
+   current=undefined
+   return true
+  },
   progress(local:Pose,players:ReadonlyMap<number,Pose>,now:number){
    if(!current||now>=current.until||local[9]!==current.hall)return ''
    const {x,z,hall}=current
@@ -87,9 +95,9 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  badge.setAttribute('role','button');badge.setAttribute('aria-controls',choices.id)
  badge.setAttribute('aria-expanded','false');badge.title='Sygnały do graczy'
  let hideTimer=0,choiceTimer=0
- function show(id:number,index:number){
+ function show(id:number,index:number|null){
   const sender=peerBadge(id)
-  banner.textContent=sender.label+' · '+signals[index]
+  banner.textContent=index===null?'Gospodarz odwołał zbiórkę':sender.label+' · '+signals[index]
   banner.style.borderColor=sender.color
   clearTimeout(hideTimer)
   hideTimer=window.setTimeout(()=>{banner.textContent=''},signalDuration)
@@ -115,6 +123,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function toggleChoices(){
   if(!choices.hidden||slot<0){closeChoices();return}
+  refreshCancel()
   choices.hidden=false;badge.setAttribute('aria-expanded','true')
   choiceTimer=window.setTimeout(closeChoices,5500)
  }
@@ -128,6 +137,26 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   item.onclick=()=>{signal(index);closeChoices()}
   choices.append(item)
  })
+ const cancel=document.createElement('button')
+ cancel.id='cancelMeeting'
+ cancel.setAttribute('aria-label','Odwołaj zbiórkę')
+ cancel.hidden=true
+ choices.append(cancel)
+ function refreshCancel(){
+  const seconds=slot===0?meeting.timeLeft(performance.now()):0
+  cancel.hidden=!seconds
+  const label='Odwołaj zbiórkę · '+seconds+' s'
+  if(seconds&&cancel.textContent!==label)cancel.textContent=label
+ }
+ cancel.onclick=()=>{
+  closeChoices()
+  if(!meeting.cancel(slot,performance.now()))return
+  updateBadge()
+  show(0,null)
+  // A separate host message keeps signal IDs stable and works immediately
+  // even when a player has called the wrong meeting during the cooldown.
+  for(const c of guests.values())if(c.open)c.send({type:'cancelMeeting'})
+ }
  function updateBadge(){
   const local=players.get(slot)
   const progress=local?meeting.progress(local,players,performance.now()):''
@@ -158,6 +187,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function tick(){
   if(slot<0)return
+  if(!choices.hidden)refreshCancel()
   const p=read()
   players.set(slot,p)
   if(meeting.at(p[9],performance.now()))updateBadge()
@@ -207,6 +237,12 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
   if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
    slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
+  }
+  if(slot>0&&m.type==='cancelMeeting'){
+   meeting.clear()
+   updateBadge()
+   show(0,null)
+   return
   }
   if(slot>0&&m.type==='signal'){
    if(players.has(m.slot)&&Number.isInteger(m.signal)&&m.signal>=0&&m.signal<signals.length){

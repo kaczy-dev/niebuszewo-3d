@@ -115,6 +115,10 @@ try{
  await host.locator('#teamChoices').getByRole('button',{name:'Boisko',exact:true}).click()
  for(const page of [host,guest])await page.waitForFunction(()=>qa.state().meeting?.z===16,null,{timeout:6500})
  console.log('Shared pitch destination OK')
+ await host.locator('#roomBadge').click()
+ await host.locator('#cancelMeeting').click()
+ for(const page of [host,guest])await page.waitForFunction(()=>!qa.state().meeting,null,{timeout:6500})
+ console.log('Meeting cancelled on both clients')
  const car=async page=>{
   await page.evaluate(()=>qa.warp(-51,0,11.4))
   await page.waitForFunction(()=>qa.state().ground)

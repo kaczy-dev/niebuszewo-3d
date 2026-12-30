@@ -100,26 +100,26 @@ for(const mobile of [true]){
   window.steps=[]
   function collect(){
    steps.push(stepSample())
-   if(steps.length<900)window.stepFrame=requestAnimationFrame(collect)
+   if(steps.length<1800)window.stepFrame=requestAnimationFrame(collect)
   }
   collect()
  })
- await climb(1.33,-6.79)
- await p.evaluate(()=>qa.warp(.9,1.44,-7.21,Math.PI))
- await p.waitForTimeout(320)
- const nextFlight=await point('#stick')
- await send('touchStart',[nextFlight]);await send('touchMove',[{...nextFlight,y:nextFlight.y-38}])
- try{await p.waitForFunction(()=>qa.state().y>2.78&&qa.state().z> -3.1,null,{timeout:5500})}
- finally{await send('touchEnd')}
- const split=await p.evaluate(()=>steps.length)
- for(const [x,y,z,yaw] of [[.9,2.88,-2.52,0],[-.9,1.44,-7.21,Math.PI]]){
-  await p.evaluate(args=>qa.warp(...args),[x,y,z,yaw])
-  await p.waitForTimeout(330)
+ // Keep the camera fixed and steer across both landings without repositioning.
+ async function steer(dx,dz,arrived){
   const stick=await point('#stick')
-  await send('touchStart',[stick]);await send('touchMove',[{...stick,y:stick.y-38}])
-  try{await p.waitForFunction(([x,y])=>qa.state().y<y-1.30&&(x>0?qa.state().z< -6.68:qa.state().z> -3.1),[x,y],{timeout:8000})}
+  await send('touchStart',[stick]);await send('touchMove',[{...stick,x:stick.x+dx,y:stick.y+dz}])
+  try{await p.waitForFunction(arrived,null,{timeout:9500})}
+  catch(error){const {x,y,z,yaw}=await state();console.log({x,y,z,yaw});throw error}
   finally{await send('touchEnd')}
+  await p.waitForTimeout(260)
  }
+ await steer(0,-38,()=>qa.state().y>1.33&&qa.state().z< -7)
+ await steer(31,0,()=>qa.state().x>.73)
+ await steer(0,38,()=>qa.state().y>2.78&&qa.state().z> -2.95)
+ const split=await p.evaluate(()=>steps.length)
+ await steer(0,-38,()=>qa.state().y<1.53&&qa.state().z< -7)
+ await steer(-31,0,()=>qa.state().x< -.73)
+ await steer(0,38,()=>qa.state().y<.1&&qa.state().z> -2.95)
  const trace=await p.evaluate(()=>{cancelAnimationFrame(stepFrame);return steps})
  await writeFile('../../work/stair-contacts.json',JSON.stringify(trace))
  for(const run of [trace.slice(0,split),trace.slice(split)])for(const side of [-1,1]){

@@ -6,9 +6,12 @@ try{
 for(let i=0;i<Number(process.argv[2]||1);i++){
 const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
 const c=await p.context().newCDPSession(p)
+for(const reload of process.env.RELOAD_BOOT?[false,true]:[false]){
 if(process.env.PROFILE_BOOT){await c.send('Profiler.enable');await c.send('Profiler.start')}
-await p.goto('http://127.0.0.1:4224/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
+if(reload)await p.reload({waitUntil:'domcontentloaded'})
+else await p.goto('http://127.0.0.1:4224/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
 await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+console.log(reload?'reload':'fresh',i+1,await p.evaluate(()=>qa.state().backend))
 console.log(await p.evaluate(()=>performance.getEntriesByType('mark').filter(e=>/boot-|game-ready|pitch-|sector-/.test(e.name)).map(e=>[e.name,Math.round(e.startTime)])))
 if(process.env.PROFILE_BOOT){
  const {profile}=await c.send('Profiler.stop')
@@ -18,6 +21,7 @@ if(process.env.PROFILE_BOOT){
   counts[k]=(counts[k]||0)+n.hitCount
  }
  console.log(Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,20))
+}
 }
 await p.close()
 }

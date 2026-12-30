@@ -168,24 +168,29 @@ const shoePoint=new THREE.Vector3()
 function fitStairs(a:Actor,dt:number){
  const enabled=a.root.userData.onStairs
  const lifts=a.root.userData.stairLifts??=[0,0]
+ let clearance=Infinity
  for(let i=0;i<2;i++){
   const leg=a.legs[i],knee=a.knees[i]
   leg.position.y=0
   if(!enabled){lifts[i]=0;continue}
   const points=solePoints??=shoeSole().getAttribute('position')
   knee.updateWorldMatrix(true,false)
-  let lift=0
+  let lift=-Infinity
   for(let j=0;j<points.count;j++){
    const v=shoePoint.fromBufferAttribute(points,j).applyMatrix4(knee.matrixWorld)
    const h=stairContact(v.x,a.root.position.y,v.z)
-   if(h>v.y)lift=Math.max(lift,h-v.y)
+   if(Number.isFinite(h))lift=Math.max(lift,h-v.y)
   }
-  lifts[i]=Math.max(Math.min(.18,lift),lifts[i]-dt*1.6)
+  lifts[i]=Math.max(0,Math.min(.18,lift),lifts[i]-dt*1.6)
+  clearance=Math.min(clearance,lifts[i]-lift)
  }
  if(!enabled)return
  // Share the rise between pelvis and legs while keeping the rear foot planted.
  const rise=(lifts[0]+lifts[1])*.5
- a.hips.position.y+=rise
+ // On descent both soles can clear the next step while the controller
+ // is still on its ramp. Lower only the visual pose, keeping the stride.
+ const settle=Number.isFinite(clearance)?THREE.MathUtils.clamp(clearance-.008,0,.085):0
+ a.hips.position.y+=rise-settle
  for(let i=0;i<2;i++)a.legs[i].position.y=lifts[i]-rise
 }
 

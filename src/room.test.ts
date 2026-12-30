@@ -1,6 +1,21 @@
 import {expect,it} from 'vitest'
 import {signalGate,signals,signalTarget,rendezvous,type Pose} from './room'
 
+it('allows only the host to cancel a live gathering, including another player’s landmark',()=>{
+ const pin=rendezvous()
+ expect(pin.cancel(0,1)).toBe(false)
+ pin.mark(3,signalTarget(5)!,100,5)
+ expect(pin.timeLeft(101)).toBe(90)
+ expect(pin.cancel(3,102)).toBe(false)
+ expect(pin.at(0,102)?.id).toBe(3)
+ expect(pin.cancel(0,103)).toBe(true)
+ expect(pin.at(0,104)).toBeUndefined()
+ expect(pin.timeLeft(104)).toBe(0)
+ pin.mark(2,signalTarget(4)!,200)
+ expect(pin.timeLeft(30199)).toBe(1)
+ expect(pin.cancel(0,30200)).toBe(false)
+})
+
 it('keeps wire IDs and navigates to landmarks independently of sender location',()=>{
  const remote:Pose=[215,6,-75,0,0,0,0,0,0,41*32,-1]
  expect(signals.slice(0,3)).toEqual(['Chodź tu','Pomocy','Podaj'])

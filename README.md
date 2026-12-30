@@ -211,3 +211,9 @@ W menu sygnałów wybierz „Winda 43”, „Dach 43” lub „Boisko”. Cel po
 W klatce 43 zapukaj do mieszkania nr 9 na drugim piętrze. Porozmawiaj z Tomkiem na ósmym i wróć pod dziewiątkę po 5 zł.
 
 W pozostałych klatkach mapa uwzględnia położenie gracza i drużyny względem osi wejścia. Rozmieszczenie wnętrz nadal wykorzystuje wspólny model.
+
+### Powitania i zbiórki
+
+W klatce 43 pomachaj sąsiadowi z menu gestów. Obserwuj osoby obok niego i spróbuj ponownie po kilku sekundach. Kucnięcie w pobliżu sąsiada też wywołuje reakcję. Na siódmym piętrze podniesienie ręki może zostać uznane za głos za ciszą nocną.
+
+Gospodarz pokoju może otworzyć menu sygnałów przy kodzie pokoju i wybrać „Odwołaj zbiórkę”. Licznik przy przycisku pokazuje pozostały czas. Odwołanie usuwa cel u wszystkich uczestników.

@@ -6,6 +6,7 @@ type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number
 
 export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group,updateFacade:(eye:THREE.Vector3)=>void}{
   const floorHeight=2.88, H=floorHeight*12
+  const interiorScale=matchMedia('(pointer:coarse)').matches?.75:1
   let seed=4317
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function canvasMap(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
@@ -80,7 +81,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // backends share the same finish without any full-screen post-processing.
   function shaded(base:THREE.MeshStandardMaterial,cols:number,rows:number,strength:number,joints=false){
     const w=cols*256,h=rows*256
-    const map=canvasMap(w,h,c=>{
+    // Keep the grout and edge shadows in design coordinates. A smaller
+    // landing tile also reduces the normal map scan on touch devices.
+    const map=canvasMap(w*interiorScale,h*interiorScale,c=>{
+      c.scale(interiorScale,interiorScale)
       for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
         c.drawImage(base.map!.image as HTMLCanvasElement,i*256,j*256,256,256)
       }
@@ -94,7 +98,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         grad.addColorStop(0,'rgba(24,18,14,'+strength+')')
         grad.addColorStop(.28,'rgba(24,18,14,'+strength*.42+')')
         grad.addColorStop(1,'rgba(24,18,14,0)')
-        c.fillStyle=grad;c.fillRect(0,0,w,h)
+        c.fillStyle=grad;c.fillRect(x,y,dx||w,dy||h)
       }
     })
     return new THREE.MeshStandardMaterial({map,roughness:base.roughness})
@@ -163,6 +167,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const chip=()=>((seamSeed=Math.imul(seamSeed,1664525)+1013904223>>>0)/4294967296)
       for(const y of [0,512]){
         const inward=y?-1:1
+        // Water gathers below the horizontal seal. Keep a soft contact
+        // shadow under the joint so the panels still read at smaller mips.
+        if(!y){
+          const dripEdge=c.createLinearGradient(0,0,0,14)
+          dripEdge.addColorStop(0,'#2c221a70')
+          dripEdge.addColorStop(.32,'#46342935')
+          dripEdge.addColorStop(1,'#563e2a00')
+          c.fillStyle=dripEdge;c.fillRect(0,0,512,14)
+        }
         c.fillStyle='#50463464';c.fillRect(0,y,512,inward*2)
         c.fillStyle='#fff9e579';c.fillRect(0,y+inward*2,512,inward)
         for(let i=0;i<32;i++){
@@ -956,10 +969,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // One enamel atlas for all landings. Keep one mesh per three floors
   // so the existing stair visibility test still removes distant floors.
   const plates=document.createElement('canvas')
-  const plateScale=matchMedia('(pointer:coarse)').matches?.75:1
-  plates.width=2048*plateScale;plates.height=1024*plateScale
+  plates.width=2048*interiorScale;plates.height=1024*interiorScale
   const pen=plates.getContext('2d',{willReadFrequently:true})!
-  pen.scale(plateScale,plateScale)
+  pen.scale(interiorScale,interiorScale)
   const enamel=new THREE.CanvasTexture(plates)
   enamel.colorSpace=THREE.SRGBColorSpace;enamel.anisotropy=2
   const signMaterial=new THREE.MeshBasicMaterial({map:enamel})
