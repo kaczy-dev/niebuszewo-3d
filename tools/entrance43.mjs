@@ -12,7 +12,7 @@ try{
  })
  await p.goto('http://127.0.0.1:4227/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
- assert.ok(await p.evaluate(()=>performance.getEntriesByName('pitch-fallback').length===1))
+ assert.ok(await p.evaluate(()=>['pitch-fallback','sector-fallback'].every(id=>performance.getEntriesByName(id).length===1)))
  await p.locator('#go').tap()
  const cash=()=>p.evaluate(()=>JSON.parse(localStorage.osiedle96).cash)
  await p.evaluate(()=>qa.warp(0,0,1.58))

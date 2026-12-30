@@ -18,7 +18,7 @@ import {lift,liftFloor} from './lift'
 import {courtyard} from './courtyard'
 import {wardrobe} from './wardrobe'
 import {motion,gaitAdvance,stepDirection} from './motion'
-import {room,botSlots,red} from './room'
+import {room,botSlots,red,signals} from './room'
 import {cameraRig} from './camera'
 import {places} from './places'
 import {weather,events,seasons} from './seasons'
@@ -235,14 +235,15 @@ async function init(){
  }
  try{setFilm(localStorage.getItem('film96')==='1')}catch{}
  function gestureMenu(){
-  if(sport.playing||climate.active)return
+  if(sport.playing||climate.active){if(lobby.active)lobby.toggleChoices();return}
   city.gestures(id=>{
+   if(id>=5){if(!lobby.signal(id-5))notify('Odczekaj chwilę przed kolejnym sygnałem');return}
    if(id===4){setFilm(!film);notify(film?'Tryb filmowy':'Naturalne kolory');return}
    if(id===3){gesture=0;return}
    if(fleet.moving||city.sitting||city.riding||!ground){notify('Stań na ziemi');return}
    if(!rig.mode){rig.select(1);pitch=-.17}
    gesture=id;gestureUntil=clock+(id===1?2:11)
-  })
+  },lobby.active?signals:[])
  }
  // The street and the original stairwell 43 share one continuous space.
  // Reused interiors need a separate identifier to hide unrelated occupants.
@@ -614,6 +615,7 @@ async function init(){
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
  function menu(on:boolean){
+  if(on)lobby.closeChoices()
   if(on){
    seasonUI()
    ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active||party.active||fleet.moving||city.riding)
@@ -644,6 +646,13 @@ async function init(){
  document.addEventListener('pointerlockchange',()=>{if(!touch&&!document.pointerLockElement&&playing)menu(true)})
  addEventListener('blur',()=>{if(playing)menu(true)})
  addEventListener('keydown',e=>{
+  if(playing&&lobby.active&&!el('#teamChoices').hidden){
+   if(e.code==='Escape'){lobby.closeChoices();return}
+   if(/^Digit[1-3]$/.test(e.code)){
+    if(!e.repeat){lobby.signal(Number(e.code.slice(-1))-1);lobby.closeChoices()}
+    return
+   }
+  }
   if(e.code==='Escape'&&playing)menu(true)
   if(!playing||e.repeat)return
   if(e.code==='Space')e.preventDefault()
@@ -705,7 +714,7 @@ async function init(){
  })
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
-  if(!playing||touch&&e.isTrusted)return
+  if(!playing||touch&&e.isTrusted||e.target instanceof Element&&e.target.closest('#roomBadge,#teamChoices'))return
   if(fleet.moving||party.active||climate.active||!atPitch()||city.riding||city.sitting)return
   if(e.button===0)charge=0
   if(e.button===2)strikeBall(.48,true)

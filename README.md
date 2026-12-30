@@ -183,3 +183,7 @@ Fikcyjny sąsiad z puszką stoi przy tablicy ogłoszeń po lewej stronie klatki 
 Po przejściu przez próg od ulicy Fiszu pobiera 2 zł z lokalnego portfela. Otwarcie drzwi i wyjście są darmowe. Przy saldzie poniżej 2 zł Fiszu przepuszcza gracza bez długu. Podejdź do niego po lewej stronie parteru i wybierz „Fiszu”, żeby pogadać.
 
 W pokoju numer i kolor gracza odpowiadają oznaczeniu na mapie. Gospodarz ma numer 1. Etykiety nad postaciami widać do 30 m. Klawisz H ukrywa podpowiedzi i znaczniki.
+
+### Sygnały w pokoju
+
+Dotknij plakietki pokoju ze stanem drużyny i wybierz „Chodź tu”, „Pomocy” albo „Podaj”. Każdy w pokoju widzi przez trzy sekundy wiadomość z numerem nadawcy. Każdy gracz może wysłać jeden sygnał co trzy sekundy. Na klawiaturze Z otwiera gesty, a podczas meczu lub wydarzenia od razu panel sygnałów. W tym panelu działają także cyfry 1–3 i Esc.

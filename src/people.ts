@@ -245,6 +245,7 @@ function tailor(target:THREE.Group,material=cloth){
   const pieces:THREE.BufferGeometry[]=[]
   const lids:[number,number][]=[]
   const irises:[number,number][]=[]
+  let mouthStart=0,mouthEnd=0
   let count=0
   function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0,w=1,h=1,d=1){
     if(material!==cloth&&geometry.type!=='LatheGeometry'){
@@ -303,6 +304,9 @@ function tailor(target:THREE.Group,material=cloth){
     pieces.push(geometry)
   }
   return {
+    lips:(draw:()=>void)=>{
+      mouthStart=count;draw();mouthEnd=count
+    },
     eyelid:(draw:()=>void)=>{
       const start=count
       draw()
@@ -329,7 +333,9 @@ function tailor(target:THREE.Group,material=cloth){
         // vertex ranges instead, so all heads share the ordinary cloth pipeline.
         const pos=geometry.getAttribute('position') as THREE.BufferAttribute
         pos.setUsage(THREE.DynamicDrawUsage)
-        const state=[0,0,0]
+        const state=[0,0,0,0,0]
+        // Store the original lip surface only for actors that actually emote.
+        let lips:Float32Array|undefined,lastSmile=0,lastOpen=0
         const parts=lids.map(([a,b])=>{
           const base=pos.array.slice(a*3,b*3)
           const dy=new Float32Array(b-a)
@@ -344,9 +350,22 @@ function tailor(target:THREE.Group,material=cloth){
         mesh.userData.eyes=()=>{
           const blink=Math.round(state[0]*64)/64,gaze=Math.round(state[1]*64)/64
           const tilt=Math.round(state[2]*32)/32
-          if(blink===lastBlink&&gaze===lastGaze&&tilt===lastTilt)return
+          const smile=Math.round(state[3]*16)/16,open=Math.round(state[4]*16)/16
+          const eyesChanged=blink!==lastBlink||gaze!==lastGaze||tilt!==lastTilt
+          if(!eyesChanged&&smile===lastSmile&&open===lastOpen)return
           pos.clearUpdateRanges()
-          for(const {a,b,base,dy} of parts){
+          if(smile!==lastSmile||open!==lastOpen){
+            lips??=new Float32Array(pos.array.slice(mouthStart*3,mouthEnd*3))
+            for(let i=mouthStart;i<mouthEnd;i++){
+              const j=(i-mouthStart)*3,x=lips[j],y=lips[j+1]
+              const corner=Math.min(1,x*x/.0009)
+              const jaw=THREE.MathUtils.clamp((-.0356-y)/.0028,0,1)
+              pos.setXY(i,x*(1+.11*smile),y+.0055*smile*corner-.005*jaw*open*(1-corner))
+            }
+            pos.addUpdateRange(mouthStart*3,(mouthEnd-mouthStart)*3)
+            lastOpen=open;lastSmile=smile
+          }
+          if(eyesChanged)for(const {a,b,base,dy} of parts){
             if(blink!==lastBlink){
               for(let i=a;i<b;i++)pos.setY(i,base[(i-a)*3+1]+dy[i-a]*blink)
               pos.addUpdateRange(a*3,(b-a)*3)
@@ -529,9 +548,11 @@ export function person(shirt:number,identity?:number){
   const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
   const upperLip=lip.clone().multiplyScalar(.69).getHex()
   const mouthWidth=.03+.002*Math.sin(variant*3.4)
-  face.oval(lip.getHex(),0,-.041,.136,mouthWidth,.005,.004)
-  for(const s of [-1,1])face.oval(upperLip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
-  face.oval(0x623831,0,-.037,.139,mouthWidth,.0014,.002)
+  face.lips(()=>{
+    face.oval(lip.getHex(),0,-.041,.136,mouthWidth,.005,.004)
+    for(const s of [-1,1])face.oval(upperLip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
+    face.oval(0x623831,0,-.037,.139,mouthWidth,.0014,.002)
+  })
   // Narrow bridge widening towards the tip, with side planes for the light.
   const nose=new THREE.LatheGeometry([
     new THREE.Vector2(0,-.018),new THREE.Vector2(.014,-.011),new THREE.Vector2(.016,-.004),
@@ -733,7 +754,7 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
   for(const actor of actors)if(actor.root===hero)animateActor(actor,dt,hero,firstPerson,false)
 }
 
-function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean,hidden:boolean){
+function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean,hidden:boolean,closeFace=true){
     const {root,hips,upper,head,legs,knees,arms,elbows}=actor
     const {air=0,squat=0,land=0,lean=0,brake=0,pose,dance}=root.userData
     const speed=Math.abs(root.userData.speed||0)
@@ -855,8 +876,12 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const tip=THREE.MathUtils.smoothstep(sip,.64,.98)
     const pitch=THREE.MathUtils.lerp((root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod+.09*teach*stress,-.16,tip)
     const yaw=THREE.MathUtils.lerp(-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw,.035,sip)
-    // The distant crowd batch has no eye geometry.
-    if(hips.visible&&upper.visible){
+    // Return to a neutral expression when the face becomes too small to animate.
+    if(!closeFace&&hips.visible&&upper.visible&&actor.blink.some(v=>v!==0)){
+      actor.blink.fill(0)
+      actor.eyes()
+    }
+    if(closeFace&&hips.visible&&upper.visible){
       const blinkTime=time%actor.blinkPeriod
       actor.blink[0]=THREE.MathUtils.smoothstep(blinkTime,.6,.665)*(1-THREE.MathUtils.smoothstep(blinkTime,.69,.79))
       const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
@@ -864,6 +889,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       const tilt=THREE.MathUtils.clamp((pitch-head.rotation.x)*2.1+lookPitch,-1,1)
       actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
       actor.blink[2]=THREE.MathUtils.damp(actor.blink[2],tilt*(1-actor.blink[0]),26,dt)
+      // Raise the corners on greeting, articulate the two teaching beats.
+      actor.blink[3]=actor.wave*(1-sip)
+      actor.blink[4]=teach*stress+actor.collect*(.48+.38*Math.sin(time*16))
       actor.eyes()
     }
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
@@ -1031,7 +1059,7 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
      continue
     }
    }
-   animateActor(a,dt,hero,firstPerson,false)
+   animateActor(a,dt,hero,firstPerson,false,!low||distance<limit*limit*.32)
    if(shadows.count<=381&&distance<38**2&&((pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
     const surface=pos.y>1?deckHeight(pos.x,pos.z):streetHeight(pos.x,pos.z)
     contact(pos.x,pos.z,1.08,surface)

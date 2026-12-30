@@ -379,9 +379,10 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    },16)
   }
  }
- function gestures(select:(id:number)=>void){
+ function gestures(select:(id:number)=>void,signals:readonly string[]=[]){
+  const calls=signals.map((text,i):[string,()=>void]=>[text,()=>{close();select(5+i)}])
   page('Na osiedlu','Wybierz gest lub zmień sposób wyświetlania gry. W sprincie przytrzymaj kucanie, żeby zrobić wślizg.',
-   [...['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i):[string,()=>void]=>[name,()=>{close();select(i+1)}]),['Kapsle',caps]])
+   [...['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i):[string,()=>void]=>[name,()=>{close();select(i+1)}]),['Kapsle',caps],...calls])
  }
  function invitation(begin:()=>void){
   page('Sylwek · Przy boisku','Całe osiedle już czeka! Odliczamy do północy, a potem odpalamy rakiety. Dołączysz?',[

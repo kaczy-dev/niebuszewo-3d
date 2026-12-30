@@ -1,4 +1,5 @@
 import type {DataConnection,Peer} from 'peerjs'
+import {peerBadge} from './peerMarkers'
 import {validFleet,type VehicleState} from "./vehicles"
 // Pose[10]: on foot -1, driving 0/1/2, requesting 3/4/5. Only the host grants seats.
 export type Pose=[number,number,number,number,number,number,number,number,number,number,number]
@@ -9,7 +10,22 @@ const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===
 function pose(a:unknown):a is Pose{
  return valid(a,11)&&[-1,0,1,2,3,4,5].includes(a[10])&&Number.isInteger(a[9])&&a[9]>=0&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
 }
-type Packet={type:string,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
+export const signals=['Chodź tu','Pomocy','Podaj'] as const
+const signalDuration=3000
+export function signalGate(){
+ const next=new Map<number,number>()
+ return {
+  accept(id:number,signal:number,now:number){
+   if(!Number.isInteger(id)||id<0||id>=5||!Number.isInteger(signal)||signal<0||signal>=signals.length)return false
+   if(now<(next.get(id)??0))return false
+   next.set(id,now+signalDuration)
+   return true
+  },
+  clear(){next.clear()}
+ }
+}
+
+type Packet={type:string,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
  action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void){
  let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
@@ -17,11 +33,58 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  const ready=new Set<number>()
  const panel=document.querySelector<HTMLDialogElement>('#online')!
  const input=panel.querySelector<HTMLInputElement>('input')!
- const status=panel.querySelector('output')!,badge=document.querySelector('#roomBadge')!
+ const status=panel.querySelector('output')!,badge=document.querySelector<HTMLElement>('#roomBadge')!
  const button=(id:string)=>document.querySelector<HTMLButtonElement>('#'+id)!
  const send=(c:DataConnection|undefined,data:object)=>{if(c?.open&&c.dataChannel.bufferedAmount<64000)c.send(data)}
+ // Signals are separate one-shot packets. No extra data on the pose stream.
+ const gate=signalGate()
+ const banner=document.createElement('div'),choices=document.createElement('div')
+ banner.id='teamSignal';banner.setAttribute('role','status')
+ choices.id='teamChoices';choices.hidden=true
+ badge.after(banner,choices)
+ badge.setAttribute('role','button');badge.setAttribute('aria-controls',choices.id)
+ badge.setAttribute('aria-expanded','false');badge.title='Sygnały do graczy'
+ let hideTimer=0,choiceTimer=0
+ function show(id:number,index:number){
+  const sender=peerBadge(id)
+  banner.textContent=sender.label+' · '+signals[index]
+  banner.style.borderColor=sender.color
+  clearTimeout(hideTimer)
+  hideTimer=window.setTimeout(()=>{banner.textContent=''},signalDuration)
+ }
+ function relay(id:number,index:number){
+  if(!gate.accept(id,index,performance.now()))return false
+  show(id,index)
+  for(const c of guests.values())send(c,{type:'signal',slot:id,signal:index})
+  return true
+ }
+ function signal(index:number){
+  if(slot===0)return relay(0,index)
+  if(slot<0||!link?.open||!gate.accept(slot,index,performance.now()))return false
+  send(link,{type:'signal',signal:index})
+  return true
+ }
+ function closeChoices(){
+  clearTimeout(choiceTimer);choices.hidden=true;badge.setAttribute('aria-expanded','false')
+ }
+ function toggleChoices(){
+  if(!choices.hidden||slot<0){closeChoices();return}
+  choices.hidden=false;badge.setAttribute('aria-expanded','true')
+  choiceTimer=window.setTimeout(closeChoices,5500)
+ }
+ badge.onclick=toggleChoices
+ badge.onkeydown=e=>{
+  if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();if(!e.repeat)toggleChoices()}
+ }
+ signals.forEach((text,index)=>{
+  const item=document.createElement('button')
+  item.textContent=text
+  item.onclick=()=>{signal(index);closeChoices()}
+  choices.append(item)
+ })
  function ui(message='',busy=false){
   const active=slot>=0
+  badge.tabIndex=active?0:-1
   status.textContent=message||(active?'Kod '+code+' · '+players.size+'/5 · '+(slot?'Gracz '+(slot+1):'Gospodarz'):'')
   badge.textContent=active?code+' · '+players.size+'/5':''
   button('leave').hidden=!active&&!busy
@@ -31,6 +94,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function leave(message=''){
   ++attempt;clearInterval(timer);timer=0
+  closeChoices();gate.clear();clearTimeout(hideTimer);banner.textContent=''
   const was=slot>=0
   for(const c of guests.values())send(c,{type:'end'})
   guests.clear();players.clear();ready.clear();slot=-1;link=undefined
@@ -64,7 +128,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   })
   c.on('data',data=>{
    const m=data as Packet
-   if(!m||guests.get(id)!==c||!pose(m.pose))return
+   if(!m||guests.get(id)!==c)return
+   // The connection determines the sender. Ignore any client-supplied slot.
+   if(m.type==='signal'){relay(id,m.signal);return}
+   if(!pose(m.pose))return
    if(m.type==='move'){
     players.set(id,m.pose)
     vehicleUpdate(id,m.pose)
@@ -84,6 +151,10 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
   if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
    slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
+  }
+  if(slot>0&&m.type==='signal'){
+   if(players.has(m.slot)&&Number.isInteger(m.signal)&&m.signal>=0&&m.signal<signals.length)show(m.slot,m.signal)
+   return
   }
   if(slot<=0||m.type!=='frame'||!Array.isArray(m.players)||m.players.length>5)return
   const w=m.world
@@ -150,6 +221,6 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  button('dismiss').onclick=()=>panel.close()
  addEventListener('pagehide',()=>leave())
  ui()
- return {players,ready,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
+ return {players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
   send:(type:string,power=0)=>send(link,{type,power,pose:read()})}
 }

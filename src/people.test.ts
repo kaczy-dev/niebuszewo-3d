@@ -129,3 +129,28 @@ it('Fiszu holds his open palm forward, then lowers it after the toll',()=>{
   expect(hand.rotation.y).toBe(0)
   expect(palm().distanceTo(rest)).toBeLessThan(.03)
 })
+
+it('changes only the mouth for a greeting and restores its resting surface exactly',()=>{
+ const actor=person(0x2864c0,4)
+ let face:T.Mesh|undefined
+ actor.traverse(o=>{if(o instanceof T.Mesh&&o.userData.eyes)face=o})
+ const pos=face!.geometry.getAttribute('position') as T.BufferAttribute
+ const rest=pos.array.slice()
+ const state=face!.userData.blink
+ state[3]=1
+ face!.userData.eyes()
+ expect(pos.updateRanges).toHaveLength(1)
+ const {start,count}=pos.updateRanges[0]
+ let lift=0
+ for(let i=start;i<start+count;i+=3){
+  expect(rest[i+1]).toBeLessThan(-.025)
+  lift=Math.max(lift,pos.array[i+1]-rest[i+1])
+ }
+ expect(lift).toBeGreaterThan(.004)
+ state[3]=0;state[4]=1
+ face!.userData.eyes()
+ expect(pos.array.slice(start,start+count).some((v,i)=>v<rest[start+i]-.004)).toBe(true)
+ state[4]=0
+ face!.userData.eyes()
+ expect(pos.array.every((v,i)=>v===rest[i])).toBe(true)
+})

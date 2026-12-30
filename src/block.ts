@@ -296,6 +296,17 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const room=c.createLinearGradient(0,0,0,192)
       room.addColorStop(0,'#25282b');room.addColorStop(.65,'#536065');room.addColorStop(1,'#202727')
       c.fillStyle=room;c.fillRect(0,0,256,192)
+      // The unlit room still has a ceiling pendant and a doorway behind
+      // the reflected skyline. Reuse its pane instead of modelling furniture.
+      if(variant===0){
+        c.fillStyle='#1923278c';c.fillRect(148,68,72,124)
+        c.fillStyle='#151a1d9e';c.fillRect(154,74,60,118)
+        c.fillStyle='#a8a29944';c.fillRect(147,67,2,125);c.fillRect(147,67,74,2)
+        c.fillStyle='#1f2326';c.fillRect(86,0,1.8,53)
+        c.beginPath();c.moveTo(55,69);c.lineTo(72,49);c.lineTo(101,49);c.lineTo(119,69)
+        c.closePath();c.fill()
+        c.fillStyle='#8c806a';c.beginPath();c.ellipse(87,69,32,2.4,0,0,Math.PI*2);c.fill()
+      }
       // Warm lining and a pot behind the glass on selected sills.
       if(variant===1||variant===3){
         // The falloff is also visible in the emissive map after dark.

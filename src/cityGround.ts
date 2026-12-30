@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {cityBuildings} from './cityBuildings'
+import {sectorSheets} from './sectorSheets'
+import {buildingMaterials,cityBuildings} from './cityBuildings'
 
 export type Row=[number,number[][],number,string]
 const loader=new T.TextureLoader()
@@ -11,48 +12,23 @@ const mats=['','', 'asphalt_02','concrete_pavement_02','leafy_grass',''].map((na
 export const lawn=mats[4]
 // Shared, seeded textures. Leaf sprites have lobed margins and open gaps
 // between branchlets; the opaque canopy remains when the cards drop out.
-function canopyTexture(cutout:boolean){
- const c=document.createElement('canvas');c.width=c.height=256
- const pen=c.getContext('2d')!
- let seed=43
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- if(!cutout){
-  // Open pockets in the backing before drawing the fine foliage, leaving
-  // individual leaves across the gaps. The far material ignores this alpha.
-  pen.fillStyle='#686d63';pen.fillRect(0,0,256,256)
-  pen.globalCompositeOperation='destination-out'
-  pen.globalAlpha=.76
-  for(let i=0;i<470;i++){
-   const x=(i*97.81)%256,y=(i*43.91+i*i*.137)%256
-   pen.beginPath();pen.ellipse(x,y,5+i%8,2+i%4,i*2.4,0,Math.PI*2);pen.fill()
-  }
-  pen.globalCompositeOperation='source-over';pen.globalAlpha=1
- }
- for(let i=0;i<96;i++){
-  // Keep the entire leaflet (19 px spread + 6 px radius) clear of the
-  // borders, including the first few mip levels used by distant trees.
-  const angle=i*2.39996,r=Math.sqrt(random())*(78+14*Math.cos(angle*5))
-  const u=cutout?128+Math.cos(angle)*r:random()*256
-  const v=cutout?128+Math.sin(angle)*r:random()*256
-  if(cutout){
-   pen.strokeStyle='#594d2b';pen.lineWidth=1.1;pen.beginPath()
-   pen.moveTo(128+Math.cos(angle)*r*.55,128+Math.sin(angle)*r*.55);pen.lineTo(u,v);pen.stroke()
-  }
-  for(let j=0;j<52;j++){
-   const t=random()*6.283,d=Math.sqrt(random())*19,x=u+Math.cos(t)*d,y=v+Math.sin(t)*d
-   const l=Math.round(101+random()*76+i*.5-d*.75+(cutout?(256-v)*.12+r*.22:0))
-   pen.fillStyle='rgb('+l+','+(l+5)+','+(l-13)+')'
-   pen.beginPath();pen.ellipse(x,y,3+random()*3,1+random()*1.7,t+random(),0,Math.PI*2);pen.fill()
-  }
- }
+function canopyTexture(c:HTMLCanvasElement,cutout:boolean){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
  if(!cutout){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,2)}
  return map
 }
-const fronds=new T.MeshLambertMaterial({map:canopyTexture(true),alphaTest:.31,alphaToCoverage:true,side:T.DoubleSide})
 const wood=new T.MeshLambertMaterial({color:0x5c4c3d})
-const leaves=new T.MeshLambertMaterial({map:canopyTexture(false),vertexColors:true})
-const nearLeaves=new T.MeshLambertMaterial({map:leaves.map,vertexColors:true,alphaTest:.47,alphaToCoverage:true})
+let walls:T.MeshLambertMaterial[]
+let fronds:T.MeshLambertMaterial,leaves:T.MeshLambertMaterial,nearLeaves:T.MeshLambertMaterial
+async function prepareMaterials(){
+ if(leaves)return
+ const sheets=await sectorSheets()
+ if(leaves)return
+ walls=buildingMaterials(sheets)
+ fronds=new T.MeshLambertMaterial({map:canopyTexture(sheets[2],true),alphaTest:.31,alphaToCoverage:true,side:T.DoubleSide})
+ leaves=new T.MeshLambertMaterial({map:canopyTexture(sheets[3],false),vertexColors:true})
+ nearLeaves=new T.MeshLambertMaterial({map:leaves.map,vertexColors:true,alphaTest:.47,alphaToCoverage:true})
+}
 function crownShape(detail:number){
  const g=new T.IcosahedronGeometry(1,detail)
  const {position,normal}=g.attributes
@@ -181,7 +157,8 @@ export async function terrain(rows:Row[],centerX:number,centerZ:number,yieldFram
   const row=rows[i]
   layers[row[0]]?.push(row)
  }
- const group=await cityBuildings(layers[1],yieldFrame)
+ await prepareMaterials()
+ const group=await cityBuildings(layers[1],walls,yieldFrame)
  for(const k of [2,3,4,5]){
   if(!layers[k].length)continue
   const points:number[]=[],uv:number[]=[],indices:number[]=[]

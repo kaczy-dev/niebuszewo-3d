@@ -111,3 +111,9 @@ Trzy zimne starty w oddzielnych procesach Chrome na lokalnym serwerze wyniosły 
 Test tools/entrance43.mjs sprawdza wejście z 3 zł, bezpłatne wyjście i ponowne wejście z 1 zł oraz działanie gry bez OffscreenCanvas. Test tools/touch.mjs sprawdza też rozmowę z Fiszem. W tools/online.mjs widok gospodarza i minimapy zapisuje się w work/peer-label.png.
 
 Mediana trzech uruchomień w oddzielnych procesach Chrome podczas prac wyniosła 4872 ms. Osobny przebieg końcowego wydania z generowaniem boiska w tle dał 4401 ms. W emulacji mobilnej pierwszy widok drzew osiągnął 22 ms, a podczas doczytywania sektorów maksimum wyniosło 23 ms. Pomiary na lokalnym serwerze nie obejmują opóźnień sieci mobilnej.
+
+### Sygnały i przygotowanie tekstur miasta
+
+W tools/online.mjs gość wysyła „Chodź tu” z menu gestów, a gospodarz „Podaj” z panelu pokoju. Test sprawdza oznaczenia nadawcy i wygaśnięcie obu wiadomości. W tools/entrance43.mjs uruchomienie bez OffscreenCanvas sprawdza ścieżki zastępcze dla boiska i tekstur miasta.
+
+W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono 4601, 4559 i 4676 ms do game-ready. Po przeniesieniu generowania tekstur miejskich do osobnego wątku uzyskano 4508, 4412 i 4632 ms. Różnica median wyniosła 93 ms. Próby częściowo się pokrywają, więc wymagają powtórzenia na telefonach.

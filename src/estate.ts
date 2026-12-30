@@ -26,10 +26,18 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   }
   function grit(c:Pen,s:number,amount:number){
     const img=c.getImageData(0,0,s,s),data=img.data
+    // Keep the generator local for the full scan. Advance twice even on
+    // cutout pixels so subsequent trees retain their original coordinates.
+    let state=seed
+    const scale=amount/4294967296
     for(let i=0;i<data.length;i+=4){
-      const f=(rand()+rand()-1)*amount
+      const a=(Math.imul(state,1664525)+1013904223)>>>0
+      state=(Math.imul(a,1664525)+1013904223)>>>0
+      if(!data[i+3])continue
+      const f=(a+state-4294967296)*scale
       data[i]+=f;data[i+1]+=f;data[i+2]+=f
     }
+    seed=state
     c.putImageData(img,0,0)
   }
   function mottled(c:Pen,s:number,color:string){
@@ -240,6 +248,15 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         c.beginPath();c.moveTo(px-dx,py-dy)
         c.quadraticCurveTo(px-wx,py+wy,px+dx,py+dy)
         c.quadraticCurveTo(px+wx,py-wy,px-dx,py-dy);c.fill()
+        // A folded blade catches light on its upper half. Keep the centre
+        // crease aligned with the stem without touching the cutout boundary.
+        if(length>7.5&&light>=32){
+          const side=ca<0?1:-1
+          c.fillStyle='#ffed9f32'
+          c.beginPath();c.moveTo(px-.93*dx,py-.93*dy)
+          c.quadraticCurveTo(px-side*wx*.9,py+side*wy*.9,px+.93*dx,py+.93*dy)
+          c.fill()
+        }
       }
       seed=(Math.imul(seed,jumpA)+jumpB)>>>0
     }
