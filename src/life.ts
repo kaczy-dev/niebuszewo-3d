@@ -1,3 +1,4 @@
+import {broadcast} from './television'
 import type {street,Goal} from './street'
 import type {Vector3} from 'three'
 import {cabinets,station} from './arcade'
@@ -9,7 +10,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
+ const progress={antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
  try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',0,16],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
@@ -142,8 +143,36 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);spray(e)}
   c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))spray(e)}
  }
+ function janek(){
+  page('Pan Janek · piętro 9','Mecz leci, a u mnie śnieg. Zajdź pod 37 i dostrój telewizor w salonie. Tylko nie kręć głośnością, bo Halina z siódmego już tu idzie!',[
+   ['Pomogę',()=>{progress.antenna=1;save();close();toast('Mieszkanie 37 · Podejdź do telewizora')}],
+   ['Innym razem',close]
+  ])
+ }
+ function tune(){
+  const target=55+Math.floor(Math.random()*35)
+  page('Strojenie · TV 37','<canvas id="signal" width="320" height="220"></canvas><label>Antena <output id="quality37"></output><input type="range" min="0" max="100" value="15" id="dial37"></label>',[
+   ['Zapisz kanał',()=>{
+    if(strength()<1||progress.antenna!==1)return
+    progress.antenna=2;progress.cash+=5;progress.rep++;save()
+    close();toast('Janek: Jest obraz! · +5 zł · Reputacja +1')
+   }],['Później',close]
+  ])
+  const dial=box.querySelector<HTMLInputElement>('#dial37')!
+  const confirm=box.querySelector<HTMLButtonElement>('nav button')!
+  const level=box.querySelector('#quality37')!
+  const ctx=box.querySelector<HTMLCanvasElement>('#signal')!.getContext('2d')!
+  const strength=()=>Math.max(.05,1-Math.max(0,Math.abs(Number(dial.value)-target)-3)/50)
+  function draw(){
+   const value=strength()
+   confirm.disabled=value<1
+   level.textContent=value===1?'· Jest obraz!':'· Sygnał '+Math.round(value*100)+'%'
+   broadcast(ctx,performance.now()/1000,value)
+  }
+  dial.oninput=draw;draw();dial.focus();timer=window.setInterval(draw,120)
+ }
  function journal(){
-  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. Wybierz cel na mapie.',
+  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. '+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
   goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1))
  }
  function action(){
@@ -205,7 +234,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   page('Na osiedlu','Wybierz gest lub zmień sposób wyświetlania gry. W sprincie przytrzymaj kucanie, żeby zrobić wślizg.',
    ['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i)=>[name,()=>{close();select(i+1)}]))
  }
- return {action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

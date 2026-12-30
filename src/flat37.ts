@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {broadcast} from './television'
 import type {Solid} from './places'
 
 // West wing, ninth floor. World X/Z, local Y above the parquet.
@@ -137,7 +138,9 @@ export function flat37(scene:T.Scene,solid:Solid){
   c.fillStyle='#d5d4cb';c.font='bold 42px monospace';c.fillText('PROGRAM  1',256,481)
   c.fillStyle='#0003';for(let i=0;i<512;i+=5)c.fillRect(0,i,512,2)
  })
- panel(-12.52,.93,-8.331,.686,.479,testCard).name='telewizor37'
+ const screen=panel(-12.52,.93,-8.331,.686,.479,testCard)
+ screen.name='telewizor37'
+ let lastFrame=-1
  box(-12.45,1.281,-8.61,.86,.021,.474,cream)
  for(let j=0;j<19;j++)box(-12.85+j*.044,1.26,-8.365,.037,.052,.022,cream,false,3)
  box(-12.45,1.376,-8.68,.64,.142,.27,0x453731)
@@ -236,9 +239,14 @@ export function flat37(scene:T.Scene,solid:Solid){
  }
  const light=new T.PointLight(0xffdbab,22,10)
  light.position.set(-12.2,2.08,-5.7);home.add(light)
- return (feet:T.Vector3)=>{
+ return (feet:T.Vector3,tuned:boolean,time:number)=>{
   home.visible=feet.y>base-.5&&feet.y<base+2.7&&feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0
   if(!home.visible)return
+  if(tuned&&screen.visible&&Math.floor(time*8)!==lastFrame){
+   lastFrame=Math.floor(time*8)
+   broadcast(testCard.image.getContext('2d')!,time)
+   testCard.needsUpdate=true
+  }
   const east=T.MathUtils.smoothstep(feet.x,-10.65,-7.59)
   const hall=T.MathUtils.smoothstep(feet.z,-4.55,-1.85)
   light.position.x=T.MathUtils.lerp(-12.24,-6.34,east)

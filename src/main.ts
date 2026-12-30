@@ -228,6 +228,16 @@ async function init(){
     return 'Wyjdź na klatkę'
    }
    if(near(-12.52,-8.33,1.85)){
+    if(city.antenna===1){
+     if(use){
+      tv.visible=true
+      rig.select(0);rig.snap()
+      yaw=Math.atan2(x+12.52,z+8.33)
+      pitch=-Math.atan2(.7,Math.hypot(x+12.52,z+8.33))
+      city.tune()
+     }
+     return 'Dostrój TV'
+    }
     if(use){tv.visible=!tv.visible;sound('door',true)}
     return tv.visible?'Wyłącz TV':'Włącz TV'
    }
@@ -248,6 +258,10 @@ async function init(){
    return 'Oddaj list'
   }
   const name=yard.halls.action
+  if(name==='Pan Janek'&&!city.antenna){
+   if(use)city.janek()
+   return 'Pan Janek'
+  }
   if(use&&name)yard.halls.talk()
   return name
  }
@@ -326,8 +340,9 @@ async function init(){
    return
   }
   if(!sport.playing&&city.interact()){
-   if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
-   if(city.sitting)yaw=insideFlat()?0:feet.x>0?Math.PI/2:-Math.PI/2
+   if(city.sitting&&insideFlat())pitch=-.08
+   else if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
+   if(city.sitting)yaw=insideFlat()?-.103:feet.x>0?Math.PI/2:-Math.PI/2
    return
   }
   if(!sport.playing&&yard.neighbours96.talk())return
@@ -515,7 +530,7 @@ async function init(){
   updateClub(feet,clock,city.hidden,yaw)
   updateShop(feet,delta)
   city.update()
-  updateFlat(feet)
+  updateFlat(feet,city.antenna===2,clock)
   yard.update(delta,playing&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat())
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)

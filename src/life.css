@@ -181,3 +181,8 @@
  position:fixed;inset:0;pointer-events:none;
  background:radial-gradient(ellipse at 50% 46%,transparent 44%,#12142540 100%),linear-gradient(170deg,#ffb46512,transparent 58%,#18386412)
 }
+
+#quest #signal{display:block;position:static;width:min(100%,42vh,320px);height:auto;margin:8px auto;border:6px solid #342b22;border-radius:12%;box-shadow:0 0 12px #80daa62b}
+#quest #dial37{display:block;touch-action:none;width:100%;height:44px;accent-color:#ffc35c}
+#quest #quality37{color:#ffda8b;font-weight:bold}
+#quest nav button:disabled{opacity:.45}
