@@ -139,6 +139,14 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
   const result=season===2?passed+'/5 bramek':seconds.toFixed(1)+' s'
   return {won,message:events[season]+' · '+result+(won?' · Brawo!':' · Spróbuj jeszcze raz')}
  }
+ function collect(x:number,z:number){
+  if(!run||season===2)return
+  const [u,v]=route()[index]!
+  if(Math.hypot(x-u!,z-v!)<1.45&&++index===route().length)return finish()
+ }
+ function follow(checkpoint:number,time:number){
+  if(run&&season!==2&&checkpoint<route().length){index=checkpoint;seconds=time}
+ }
  function step(pos:T.Vector3,dx:number){
   if(!run)return
   seconds+=1/60
@@ -149,7 +157,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    pos.x=T.MathUtils.clamp(pos.x+slide/60,51.6,60.4);pos.z+=velocity/60
    pos.y=height(pos.z)+.058
    if(z!==undefined&&pos.z>=z){if(Math.abs(pos.x-x!)<1.65)passed++;if(++index===6)return finish()}
-  }else if(Math.hypot(pos.x-x!,pos.z-z!)<1.45&&++index===route().length)return finish()
+  }else return collect(pos.x,pos.z)
  }
  function update(pos:T.Vector3,t:number,dt:number,inside:boolean){
   if(season===2){
@@ -182,7 +190,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    g.position.set(x!,.9+Math.sin(t*3)*.14,z!);g.rotation.y=t*2
   })
  }
- return {get period(){return period},timeOfDay(n:number){period=n;lighting()},get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
+ return {collect,follow,get checkpoint(){return index},get elapsed(){return seconds},get period(){return period},timeOfDay(n:number){period=n;lighting()},get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
   get progress(){return season===2?'Bramki '+passed+'/5':events[season]+' · '+index+'/'+route().length+' · '+seconds.toFixed(1)+' s'},
   get goal():[string,number,number]{const [x,z]=route()[index]??route()[0]!;return [season===2?'Brama':events[season]!,x!,z!]}}
 }

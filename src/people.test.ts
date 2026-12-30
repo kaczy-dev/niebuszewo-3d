@@ -4,6 +4,30 @@ import {crowdRenderer,person} from './people'
 
 afterEach(()=>{vi.unstubAllGlobals()})
 
+it('keeps gaze edits local to both iris caps and their highlights without touching another face',()=>{
+  const face=()=>{
+    const actor=person(0x2864c0,4)
+    let result:T.Mesh|undefined
+    actor.traverse(o=>{if(o instanceof T.Mesh&&o.userData.eyes)result=o})
+    return result!
+  }
+  const a=face(),b=face()
+  const pos=a.geometry.getAttribute('position') as T.BufferAttribute
+  const other=b.geometry.getAttribute('position') as T.BufferAttribute
+  expect(pos.array).not.toBe(other.array)
+  a.userData.blink[1]=1
+  a.userData.eyes()
+  expect(pos.updateRanges).toHaveLength(2)
+  for(const {start,count} of pos.updateRanges){
+    expect(count).toBeLessThan(3*3*48)
+    for(let i=start;i<start+count;i+=3){
+      expect(pos.array[i]-other.array[i]).toBeCloseTo(.004,5)
+      expect(pos.array[i+1]).toBe(other.array[i+1])
+    }
+  }
+  expect(other.version).toBe(0)
+})
+
 it('tracks a nearby face with eyes and shoulders, skipping eye uploads in the distant crowd',()=>{
   const context={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>context})})

@@ -95,3 +95,9 @@ W pojedynczym przebiegu mobileRender.mjs w emulacji widok drzew osiągnął maks
 Po kompilacji uruchom node tools/coach.mjs. Test emuluje dotknięcie ruchomej postaci, dojście, otwarcie gestów, machanie, krótkie kucnięcie i odbiór dyplomu. Testy sąsiadów sprawdzają kolejność ćwiczeń, pojedynczą wypłatę i lekcję Bruna.
 
 Polecenie node tools/boot.mjs 3 otwiera trzy nowe konteksty w tym samym procesie Chrome i wypisuje znaczniki czasu od nawigacji w ms. Podczas prac nad współdzieleniem geometrii uzyskano 7140, 4310 i 4744 ms do game-ready. W końcowym mobileRender.mjs zmierzono 7398 ms, pierwsze drzewa 26 ms, powrót 19 ms, marsz p95 19 ms. Nie wykazano skrócenia zimnego startu. Kolejne konteksty korzystają z rozgrzanego procesu przeglądarki.
+
+### Zimny start i pokój v6
+
+Uruchom trzykrotnie node tools/boot.mjs jako oddzielne procesy po kompilacji. Dla emulowanego ekranu 390 × 844 na lokalnym serwerze przed optymalizacją uzyskano 8240, 7892 i 7820 ms do game-ready. Po zmianie odczytu tekstur i współdzieleniu wzoru tkaniny uzyskano 5585, 5158 i 5430 ms. Wydanie z wydarzeniami sieciowymi osiągnęło 5129 ms w osobnym teście mobileRender. Podczas zmiany sektorów p95 wyniosło 19 ms, maksimum 23 ms. Pomiary nie obejmują pobrania gry przez sieć komórkową. PROFILE_BOOT=1 włącza dodatkowe próbkowanie CPU.
+
+Test node tools/online.mjs łączy dwa pełne klienty i dodatkowe połączenia testowe. Sprawdza limit, odrzucenie szóstej osoby, przydział samochodu, ruch kierowcy, odzyskanie auta, hulajnogę, wspólne zbieranie sześciu znaczników, anulowanie, zimowy slalom, mecz i rozłączenia. FULL_ROOM=1 uruchamia wariant z pięcioma pełnymi klientami.

@@ -17,7 +17,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   function texture(size:number, draw:(c:Pen,s:number)=>void){
     const sheet=document.createElement('canvas')
     sheet.width=sheet.height=size
-    draw(sheet.getContext('2d')!,size)
+    draw(sheet.getContext('2d',{willReadFrequently:true})!,size)
     const t=new THREE.CanvasTexture(sheet)
     t.wrapS=t.wrapT=THREE.RepeatWrapping
     t.anisotropy=4

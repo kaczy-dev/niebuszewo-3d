@@ -10,7 +10,7 @@ function buildingMaterials(){
   function sheet(size:number,draw:(c:CanvasRenderingContext2D)=>void){
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=size
-    const c=canvas.getContext('2d')!
+    const c=canvas.getContext('2d',{willReadFrequently:true})!
     draw(c)
     const image=c.getImageData(0,0,size,size),p=image.data
     for(let i=0;i<p.length;i+=4){

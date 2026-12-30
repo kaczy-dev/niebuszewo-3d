@@ -11,7 +11,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   function canvasMap(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
     const c=document.createElement('canvas')
     c.width=w;c.height=h
-    paint(c.getContext('2d')!)
+    paint(c.getContext('2d',{willReadFrequently:true})!)
     const tex=new THREE.CanvasTexture(c)
     tex.colorSpace=THREE.SRGBColorSpace
     tex.anisotropy=4
@@ -21,9 +21,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   function finish(type:'stone'|'render'|'paint'){
     const map=canvasMap(512,512,c=>{
       const pixels=c.createImageData(512,512)
-      for(let i=0;i<pixels.data.length;i+=4){
-        const g=255-Math.pow(rand(),3)*(type==='paint'?19:56)
-        pixels.data.set([g,g,g,255],i)
+      const rgba=pixels.data,contrast=type==='paint'?19:56
+      for(let i=0;i<rgba.length;i+=4){
+        const noise=rand()
+        rgba[i]=rgba[i+1]=rgba[i+2]=255-noise*noise*noise*contrast
+        rgba[i+3]=255
       }
       c.putImageData(pixels,0,0)
       for(let i=0;i<(type==='stone'?18000:2300);i++){
@@ -50,14 +52,20 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   function relief(material:THREE.MeshStandardMaterial,amount:number){
     const sheet=material.map!.image as HTMLCanvasElement
     const {width:w,height:h}=sheet
-    const pixel=sheet.getContext('2d')!.getImageData(0,0,w,h).data
+    const pixel=sheet.getContext('2d',{willReadFrequently:true})!.getImageData(0,0,w,h).data
     const normals=new Uint8Array(w*h*4)
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=4*(y*w+x)
-      const dx=pixel[4*(y*w+(x+w-1)%w)]-pixel[4*(y*w+(x+1)%w)]
-      const dy=pixel[4*(((y+h-1)%h)*w+x)]-pixel[4*(((y+1)%h)*w+x)]
-      const k=127/Math.hypot(dx,dy,135)
-      normals[i]=128+dx*k;normals[i+1]=128+dy*k;normals[i+2]=128+135*k;normals[i+3]=255
+    // Sample the red channel with wrapping at each edge. Byte deltas
+    // never exceed 255, so a plain squared length cannot overflow.
+    const stride=w*4
+    for(let y=0;y<h;y++){
+      const row=y*stride,prev=y?row-stride:normals.length-stride,next=y+1<h?row+stride:0
+      for(let x=0;x<stride;x+=4){
+        const i=row+x
+        const dx=pixel[x?i-4:row+stride-4]-pixel[x+4<stride?i+4:row]
+        const dy=pixel[prev+x]-pixel[next+x]
+        const k=127/Math.sqrt(dx*dx+dy*dy+135*135)
+        normals[i]=128+dx*k;normals[i+1]=128+dy*k;normals[i+2]=128+135*k;normals[i+3]=255
+      }
     }
     const normal=new THREE.DataTexture(normals,w,h)
     normal.flipY=true;normal.generateMipmaps=true
@@ -168,6 +176,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       // The sill overhangs the opening by 14 cm per side. Put the weather
       // marks directly beneath its drip edges in the 3.17 m panel.
       const sillEdge=256*(1-((recessed?2.54:1.88)+.28)/3.17)
+      // Narrow contact at the metal flashing, softer shadow below its lip.
+      // Let the rusty water streaks escape beneath both ends.
+      const lip=c.createLinearGradient(0,369,0,402)
+      lip.addColorStop(0,'#2b211b90');lip.addColorStop(.31,'#382e2459')
+      lip.addColorStop(1,'#392c1c00')
+      c.fillStyle=lip;c.fillRect(sillEdge,369,512-2*sillEdge,33)
       for(const edge of [sillEdge,512-sillEdge])for(let n=0;n<12;n++){
         const x=edge+(chip()-.5)*18
         const runoff=c.createLinearGradient(x,377,x,413+83*chip()**2)
@@ -405,16 +419,17 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const metal=new THREE.MeshStandardMaterial({roughness:.48,metalness:.22})
   const glass=new THREE.MeshStandardMaterial({roughness:.19,metalness:.28,emissive:0x101619})
   const glow=new THREE.MeshBasicMaterial()
-  const cube=new THREE.BoxGeometry(),matrix=new THREE.Matrix4()
-  const batches=new Map<THREE.Material,{matrix:THREE.Matrix4,color:THREE.Color}[]>()
+  const cube=new THREE.BoxGeometry(),tintScratch=new THREE.Color()
+  const batches=new Map<THREE.Material,{matrices:number[],colors:number[]}>()
   const upperFloors=new THREE.Group()
   let parent:THREE.Object3D=scene
   const front=new THREE.Group(),back=new THREE.Group()
   scene.add(front,back)
   function batch(detail?:THREE.Group){
     for(const [mat,items] of batches){
-      const mesh=new THREE.InstancedMesh(cube,mat,items.length)
-      items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,v.color)})
+      const mesh=new THREE.InstancedMesh(cube,mat,items.colors.length/3)
+      mesh.instanceMatrix.array.set(items.matrices)
+      mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(items.colors),3)
       mesh.receiveShadow=true
       mesh.castShadow=mat===parapet||panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
       if(detail&&!mesh.castShadow)detail.add(mesh)
@@ -423,9 +438,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     batches.clear()
   }
   function box(x:number,y:number,z:number,w:number,h:number,d:number,col:THREE.ColorRepresentation,mat:THREE.Material=metal,collision=false,tilt=0){
-    matrix.makeRotationX(tilt).scale(new THREE.Vector3(w,h,d)).setPosition(x,y,z)
-    if(!batches.has(mat))batches.set(mat,[])
-    batches.get(mat)!.push({matrix:matrix.clone(),color:new THREE.Color(col)})
+    let items=batches.get(mat)
+    if(!items){items={matrices:[],colors:[]};batches.set(mat,items)}
+    // Column-major rotation X times scale, written without per-box objects.
+    const c=tilt?Math.cos(tilt):1,s=tilt?Math.sin(tilt):0
+    items.matrices.push(w,0,0,0, 0,c*h,s*h,0, 0,-s*d,c*d,0, x,y,z,1)
+    const rgb=tintScratch.set(col)
+    items.colors.push(rgb.r,rgb.g,rgb.b)
     if(collision)solid(x,y,z,w,h,d)
   }
   function plaque(x:number,y:number,z:number,w:number,h:number,lines:string[],bg:string,fg:string,angle=0){
@@ -471,7 +490,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const bays=[-21.75,0]
   const depth=2.48
   const channel=shaded(render,2,2,.34)
-  const bandContext=(channel.map!.image as HTMLCanvasElement).getContext('2d')!
+  const bandContext=(channel.map!.image as HTMLCanvasElement).getContext('2d',{willReadFrequently:true})!
   weathering(bandContext)
   const recess=bandContext.createLinearGradient(0,0,0,512)
   recess.addColorStop(0,'#26190771');recess.addColorStop(.15,'#2d240800')

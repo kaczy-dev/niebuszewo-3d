@@ -29,6 +29,24 @@ try{
  await host.waitForFunction(()=>qa.state().clients.some(([id,pose])=>id===1&&pose[7]===1))
  await guest.waitForFunction(()=>qa.state().period===1)
  console.log('Room joined, outfit and sunset received')
+ if(process.env.FULL_ROOM){
+  const extras=[]
+  for(let id=2;id<=4;id++){
+   const player=await game(true)
+   await player.locator('#online input').fill(code)
+   await player.locator('#join').click()
+   await player.locator('#enter').click()
+   await player.waitForFunction(slot=>qa.state().slot===slot,id)
+   extras.push(player)
+  }
+  await guest.locator('#enter').click()
+  await host.locator('#enter').click()
+  for(const player of [host,guest,...extras]){
+   await player.waitForFunction(()=>qa.state().clients.length===5&&qa.state().visiblePeers.filter(Boolean).length===4)
+  }
+  console.log('Five complete clients see four peers each')
+  assert.deepEqual(errors,[])
+ }else{
  await guest.addScriptTag({path:'node_modules/peerjs/dist/peerjs.min.js'})
  const slots=await guest.evaluate(async code=>{
   const result=[]
@@ -39,7 +57,7 @@ try{
     testPeers.push(peer)
     const timeout=setTimeout(()=>fail(Error('peer timeout')),15000)
     peer.on('open',()=>{
-     const c=peer.connect('niebo96-v5-'+code,{reliable:true,serialization:'json'})
+     const c=peer.connect('niebo96-v6-'+code,{reliable:true,serialization:'json'})
      c.on('data',d=>{if(d.type==='welcome'||d.type==='full'){clearTimeout(timeout);ok(d.slot??d.type)}})
     })
    })
@@ -68,11 +86,70 @@ try{
  }
  await host.waitForFunction(()=>qa.state().visiblePeers[1])
  console.log('Different stairwells hide peers, street reunites them')
+ const car=async page=>{
+  await page.evaluate(()=>qa.warp(-51,0,11.4))
+  await page.waitForFunction(()=>qa.state().ground)
+ }
+ await Promise.all([car(host),car(guest)])
+ await Promise.all([host,guest].map(p=>p.keyboard.press('KeyE')))
+ await host.waitForFunction(()=>qa.state().vehicles[0][0]>=0)
+ const owner=await host.evaluate(()=>qa.state().vehicles[0][0])
+ await guest.waitForFunction(id=>qa.state().vehicles[0][0]===id,owner)
+ const driver=owner===0?host:guest,other=owner===0?guest:host
+ await driver.waitForFunction(()=>qa.state().vehicle===0)
+ assert.equal(await other.evaluate(()=>qa.state().vehicle),-1)
+ await driver.keyboard.press('KeyE')
+ for(const page of [host,guest])await page.waitForFunction(()=>qa.state().vehicles[0][0]===-1)
+ await car(guest)
+ await guest.keyboard.press('KeyE')
+ await guest.waitForFunction(()=>qa.state().vehicle===0)
+ const x=await guest.evaluate(()=>qa.state().vehicles[0][1])
+ await guest.keyboard.down('w')
+ try{await host.waitForFunction(x=>Math.abs(qa.state().vehicles[0][1]-x)>.4,x)}
+ finally{await guest.keyboard.up('w')}
+ await guest.evaluate(()=>document.querySelector('#leave').click())
+ await host.waitForFunction(()=>qa.state().clients.length===1&&qa.state().vehicles[0][0]===-1)
+ await guest.evaluate(()=>{document.querySelector('#room').click();document.querySelector('#join').click()})
+ await guest.waitForFunction(()=>qa.state().slot===1)
+ await guest.locator('#enter').click()
+ console.log('Car arbitration, movement and disconnect OK')
  await guest.evaluate(()=>qa.warp(187.7,0,-332.3))
  await host.waitForFunction(()=>qa.state().visited===5)
  await guest.evaluate(()=>qa.warp(-124,0,33))
  await guest.waitForFunction(()=>qa.state().visited===7)
  console.log('Co-op tour OK')
+ const start=async()=>{
+  await host.keyboard.press('Escape')
+  await host.locator('#event').click()
+  for(const p of [host,guest])await p.waitForFunction(()=>qa.state().event)
+ }
+ await start()
+ const route=[[-8,6],[-18,23],[-18,49],[0,56],[18,46],[18,10]]
+ for(const [i,point] of route.entries()){
+  await (i%2?host:guest).evaluate(([x,z])=>qa.warp(x,0,z),point)
+  if(i<5)for(const p of [host,guest])await p.waitForFunction(n=>qa.state().checkpoint===n,i+1)
+ }
+ for(const p of [host,guest])await p.waitForFunction(()=>!qa.state().event)
+ await start()
+ await host.keyboard.press('Escape')
+ await host.locator('#event').click()
+ await guest.waitForFunction(()=>!qa.state().event)
+ console.log('Shared relay, finish and cancellation OK')
+ await guest.evaluate(()=>qa.warp(4,0,2))
+ await guest.waitForFunction(()=>qa.state().ground)
+ await guest.keyboard.press('KeyE')
+ await host.waitForFunction(()=>qa.state().vehicles[1][0]===1)
+ await guest.waitForFunction(()=>qa.state().vehicle===1)
+ await guest.keyboard.press('KeyE')
+ await host.waitForFunction(()=>qa.state().vehicles[1][0]===-1)
+ console.log('Scooter reservation and release OK')
+ await host.keyboard.press('Escape')
+ for(let n=0;n<2;n++)await host.locator('#season').click()
+ await host.locator('#event').click()
+ for(const page of [host,guest])await page.waitForFunction(()=>qa.state().event&&qa.state().season===2)
+ for(const page of [host,guest])await page.waitForFunction(()=>!qa.state().event&&qa.state().z>=32)
+ console.log('Winter slalom finished on both clients')
+ await guest.evaluate(()=>qa.warp(18,0,10))
  await guest.waitForFunction(()=>qa.state().ground)
  await guest.keyboard.press('KeyZ')
  await guest.getByText('Tańcz',{exact:true}).tap()
@@ -95,4 +172,5 @@ try{
  console.log('Rejoin and host departure OK')
  assert.deepEqual(errors,[])
  console.log('Disconnect OK')
+ }
 }finally{await browser.close();await server?.close()}

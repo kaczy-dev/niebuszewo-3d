@@ -19,7 +19,7 @@ function dirt(lawn?:THREE.Texture|null) {
   const canvas = document.createElement('canvas')
   canvas.width = 1152
   canvas.height = 1728
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d',{willReadFrequently:true})!
   let seed = 134
   const random = () => (seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 4294967296
   ctx.scale(48,48)

@@ -21,9 +21,16 @@ const actors:Actor[]=[]
 const tinyOval=new THREE.SphereGeometry(1,7,5)
 const smallOval=new THREE.SphereGeometry(1,9,6)
 const largeOval=new THREE.SphereGeometry(1,12,9)
-function ovalShape(w:number,h:number,d:number){
+const trimBox=new THREE.BoxGeometry()
+const partTransform=new THREE.Matrix4()
+const partAngles=new THREE.Euler(0,0,0,'ZXY')
+const partScale=new THREE.Vector3()
+function ovalTemplate(w:number,h:number,d:number){
   const radius=Math.max(w,h,d)
-  return (radius<.035?tinyOval:radius<.09?smallOval:largeOval).clone().scale(w,h,d)
+  return radius<.035?tinyOval:radius<.09?smallOval:largeOval
+}
+function ovalShape(w:number,h:number,d:number){
+  return ovalTemplate(w,h,d).clone().scale(w,h,d)
 }
 
 function joint(parent:THREE.Group,x:number,y:number,z=0) {
@@ -65,6 +72,35 @@ function eyeLid(side:number,upper:boolean){
   mesh.computeVertexNormals()
   return mesh
 }
+
+// Only the front cap of the iris is visible. Darken the rim and the area
+// shaded by the upper lid, leaving a warmer, lighter crescent below.
+function irisCap(){
+  const shape=new THREE.BufferGeometry()
+  const points:number[]=[],uv:number[]=[],indices:number[]=[],dye:number[]=[]
+  const segments=12
+  for(const [ring,radius,z,gain] of [[0,0,.005,.14],[1,.0036,.0048,.14],
+    [2,.0042,.0045,1.23],[3,.0064,.0038,1],[4,.0076,.0023,.36]]){
+    for(let i=0;i<segments;i++){
+      const a=i*Math.PI*2/segments,x=Math.cos(a),y=Math.sin(a)
+      points.push(radius*x,radius*y,z)
+      uv.push(.5+.5*x,.5+.5*y)
+      dye.push(gain*(1-.38*y))
+      if(ring){
+        const n=(ring-1)*segments+i,m=(ring-1)*segments+(i+1)%segments
+        indices.push(n,n+segments,m+segments)
+        if(ring>1)indices.push(n,m+segments,m)
+      }
+    }
+  }
+  shape.setIndex(indices)
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(points,3))
+  shape.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+  shape.userData.dye=dye
+  shape.computeVertexNormals()
+  return shape
+}
+const irisTemplate=irisCap()
 
 // Flatten the back of the hand and narrow it towards the wrist.
 function palm(side:number){
@@ -205,14 +241,17 @@ function tailor(target:THREE.Group,material=cloth){
   const lids:[number,number][]=[]
   const irises:[number,number][]=[]
   let count=0
-  function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0){
+  function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0,w=1,h=1,d=1){
     if(material!==cloth&&geometry.type!=='LatheGeometry'){
       const uv=geometry.getAttribute('uv')
       for(let i=0;i<uv.count;i++)uv.setXY(i,.015625,.96875)
     }
-    if(rx)geometry.rotateX(rx)
-    if(rz)geometry.rotateZ(rz)
-    if(x||y||z)geometry.translate(x,y,z)
+    if(rx||rz||x||y||z||w!==1||h!==1||d!==1){
+      // One vertex pass for scale, local X rotation, Z rotation and offset.
+      partTransform.makeRotationFromEuler(partAngles.set(rx,0,rz))
+      partTransform.scale(partScale.set(w,h,d)).setPosition(x,y,z)
+      geometry.applyMatrix4(partTransform)
+    }
     const rgb=new THREE.Color(color)
     const n=geometry.getAttribute('position').count
     count+=n
@@ -264,14 +303,15 @@ function tailor(target:THREE.Group,material=cloth){
       const start=count;draw();irises.push([start,count])
     },
     custom:(geometry:THREE.BufferGeometry,color:number)=>part(geometry,color,0,0,0),
+    pupil:(x:number,color:number)=>part(irisTemplate.clone(),color,x,.037,.126),
     folded:(color:number,y:number,z:number,top:number,bottom:number,h:number,depth:number,side:number)=>
       part(foldedFabric(top,bottom,h,depth,side),color,0,y,z),
     oval:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
-      part(ovalShape(w,h,d),color,x,y,z,rx,rz),
+      part(ovalTemplate(w,h,d).clone(),color,x,y,z,rx,rz,w,h,d),
     taper:(color:number,x:number,y:number,z:number,top:number,bottom:number,h:number,depth=1,rx=0,rz=0)=>
       part(new THREE.CylinderGeometry(top,bottom,h,12).scale(1,1,depth),color,x,y,z,rx,rz),
     strip:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
-      part(new THREE.BoxGeometry(w,h,d),color,x,y,z,rx,rz),
+      part(trimBox.clone(),color,x,y,z,rx,rz,w,h,d),
     finish:()=>{
       const geometry=mergeGeometries(pieces)
       const mesh=new THREE.Mesh(geometry,material)
@@ -502,8 +542,7 @@ export function person(shirt:number,identity?:number){
     face.eyelid(()=>{
       face.custom(eyeWhite(s),0xebe1d6)
       face.iris(()=>{
-        face.oval(iris,s*.045,.037,.126,.0075,.0075,.004)
-        face.oval(0x181618,s*.045,.037,.129,.004,.004,.002)
+        face.pupil(s*.045,iris)
         face.oval(white,s*.045-.002,.04,.131,.00145,.00145,.00145)
       })
       face.custom(eyeLid(s,true),upperLip)

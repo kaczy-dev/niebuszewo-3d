@@ -85,7 +85,9 @@ W menu wybierz **Postać**, a następnie użyj strzałek. Przeciągnij palcem po
 2. Kolorowe punkty na minimapie wskazują graczy. Odwiedźcie wspólnie pub, balkon i szkołę. Każdy z was może zaliczyć dowolny punkt trasy „Razem”.
 3. Na boisku gospodarz naciska E, aby zacząć wspólny mecz. Goście dołączają automatycznie. Boty uzupełniają składy. Po rozłączeniu można ponownie użyć kodu, o ile jest wolne miejsce.
 
-**Ograniczenia wersji testowej.** Gra korzysta z WebRTC i publicznej sygnalizacji PeerJS. Graj z zaufanymi znajomymi, którzy mogą poznać twój adres IP. Niektóre sieci mogą blokować połączenie. Symulacja meczu działa w przeglądarce gospodarza. Pauza u gospodarza wstrzymuje mecz, zamknięcie jego gry kończy pokój. Pozycje, piłka, wynik, pogoda, główne drzwi i wspólna trasa są synchronizowane. Pozostałe zadania, pojazdy, zakupy i mural pozostają lokalne. Wydarzenia sezonowe dostępne są solo.
+**Ograniczenia wersji testowej.** Gra korzysta z WebRTC i publicznej sygnalizacji PeerJS. Graj z zaufanymi znajomymi, którzy mogą poznać twój adres IP. Niektóre sieci mogą blokować połączenie. Symulacja meczu działa w przeglądarce gospodarza. Pauza u gospodarza wstrzymuje mecz, zamknięcie jego gry kończy pokój. Pozycje, piłka, wynik, pogoda, główne drzwi i wspólna trasa są synchronizowane. Samochód i KuKirin mają po jednym kierowcy. Gospodarz przydziela pojazd, a jego położenie zgłasza kierowca. Wyjście i rozłączenie zwalniają miejsce. Rower, zakupy, mural i osobiste zadania pozostają lokalne.
+
+Gospodarz wybiera porę roku i rozpoczyna wydarzenie w menu. Wiosną, latem i jesienią dowolny uczestnik może zebrać kolejny znacznik. Zimą wszyscy startują na górce i każdy sam pokonuje bramki. Wynik slalomu jest indywidualny. Wszyscy gracze powinni odświeżyć grę przed dołączeniem do pokoju w wersji v6.
 
 ## Uruchomienie
 

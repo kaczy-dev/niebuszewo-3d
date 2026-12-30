@@ -23,13 +23,27 @@ export function jacketMesh(){
 }
 
 const fabrics=new Map<string,T.MeshStandardMaterial>()
+// Every colour shares the same weave. Compute its folds once per page.
+let weave:Float32Array|undefined
+function clothGrain(){
+ if(weave)return weave
+ weave=new Float32Array(512*256)
+ for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+  const seam=Math.sin(x*Math.PI/128)
+  const fold=seam*seam*(.5+.5*Math.cos(y*.028))*
+    (10*Math.sin(x*.17+y*.041)+6*Math.sin(x*.31-y*.095))
+  weave[y*512+x]=5*Math.sin(x*5.13+y*4.28)+fold
+ }
+ return weave
+}
+
 export function fabric(color:number,style:string){
  const key=style+color
  const cached=fabrics.get(key)
  if(cached)return cached
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=256
- const c=canvas.getContext('2d')!
+ const c=canvas.getContext('2d',{willReadFrequently:true})!
  const hex=(value:number)=>'#'+value.toString(16).padStart(6,'0')
  c.fillStyle=hex(color);c.fillRect(0,0,512,256)
  const line=(points:number[][],color:string,width:number,dash=false)=>{
@@ -86,14 +100,12 @@ export function fabric(color:number,style:string){
  shade.addColorStop(0,'#0006');shade.addColorStop(.21,'#ffffff08')
  shade.addColorStop(.66,'#0002');shade.addColorStop(1,'#0004')
  c.fillStyle=shade;c.fillRect(0,0,512,256)
+ const grainMap=clothGrain()
  const image=c.getImageData(0,0,512,256)
  for(let i=0;i<image.data.length;i+=4){
   const x=(i/4)%512,y=Math.floor(i/2048)
   const thread=denim?(x+y*2)%5===0:((x^y)&1)===1
-  const seam=Math.sin(x*Math.PI/128)
-  const fold=seam*seam*(.5+.5*Math.cos(y*.028))*
-    (10*Math.sin(x*.17+y*.041)+6*Math.sin(x*.31-y*.095))
-  const grain=(thread?8:-4)+5*Math.sin(x*5.13+y*4.28)+fold
+  const grain=(thread?8:-4)+grainMap[i/4]
   for(let j=0;j<3;j++)image.data[i+j]+=grain
  }
  c.putImageData(image,0,0)

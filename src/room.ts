@@ -1,15 +1,17 @@
 import type {DataConnection,Peer} from 'peerjs'
-export type Pose=[number,number,number,number,number,number,number,number,number,number]
-export type Snapshot={ball:number[],bots:number[][],match:boolean,score:number[],period:number,season:number,rain:boolean,door:boolean,visited:number}
+import {validFleet,type VehicleState} from "./vehicles"
+// Pose[10]: on foot -1, driving 0/1, requesting 2/3. Only the host grants seats.
+export type Pose=[number,number,number,number,number,number,number,number,number,number,number]
+export type Snapshot={event:[number,number,number,number],vehicles:VehicleState[],ball:number[],bots:number[][],match:boolean,score:number[],period:number,season:number,rain:boolean,door:boolean,visited:number}
 export const botSlots=[-1,3,1,4,0]
 export const red=(slot:number)=>slot===1||slot===3
 const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===size&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<20000)
 function pose(a:unknown):a is Pose{
- return valid(a,10)&&Number.isInteger(a[9])&&a[9]>=0&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
+ return valid(a,11)&&[-1,0,1,2,3].includes(a[10])&&Number.isInteger(a[9])&&a[9]>=0&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
 }
 type Packet={type:string,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
- action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean){
+ action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void){
  let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
  const guests=new Map<number,DataConnection>(),players=new Map<number,Pose>()
  const ready=new Set<number>()
@@ -51,13 +53,13 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function accept(c:DataConnection){
   let id=-1,previous=0
-  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);ready.delete(id);ui()}}
+  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);ready.delete(id);vehicleUpdate(id);ui()}}
   c.on('close',drop);c.on('error',drop)
   c.on('open',()=>{
    if(slot!==0){c.close();return}
    id=[1,2,3,4].find(i=>!guests.has(i))??-1
    if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
-   guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0,0]);ui()
+   guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0,0,-1]);ui()
    send(c,{type:'welcome',slot:id})
   })
   c.on('data',data=>{
@@ -65,6 +67,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    if(!m||guests.get(id)!==c||!pose(m.pose))return
    if(m.type==='move'){
     players.set(id,m.pose)
+    vehicleUpdate(id,m.pose)
     if(m.playing===true)ready.add(id)
     else ready.delete(id)
     return
@@ -84,7 +87,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   }
   if(slot<=0||m.type!=='frame'||!Array.isArray(m.players)||m.players.length>5)return
   const w=m.world
-  if(!w||![0,1,2].includes(w.period)||typeof w.match!=='boolean'||typeof w.rain!=='boolean'||typeof w.door!=='boolean'||!Number.isInteger(w.visited)||w.visited<0||w.visited>7||!valid(w.ball,3)||!valid(w.score,2)||!Array.isArray(w.bots)||w.bots.length!==5||!w.bots.every(b=>valid(b,4))||![0,1,2,3].includes(w.season))return
+  if(!w||!valid(w.event,4)||!Number.isInteger(w.event[0])||![0,1,2].includes(w.event[1])||!Number.isInteger(w.event[2])||w.event[2]<0||w.event[2]>6||w.event[3]<0||!validFleet(w.vehicles)||![0,1,2].includes(w.period)||typeof w.match!=='boolean'||typeof w.rain!=='boolean'||typeof w.door!=='boolean'||!Number.isInteger(w.visited)||w.visited<0||w.visited>7||!valid(w.ball,3)||!valid(w.score,2)||!Array.isArray(w.bots)||w.bots.length!==5||!w.bots.every(b=>valid(b,4))||![0,1,2,3].includes(w.season))return
   const count=players.size
   players.clear()
   ready.clear()
@@ -104,7 +107,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   try{
    const {Peer}=await import('peerjs')
    if(token!==attempt)return
-   const name='niebo96-v5-'+code
+   const name='niebo96-v6-'+code
    const node=peer=new Peer(host?name:name+'-'+crypto.randomUUID(),{secure:true})
    node.on('connection',accept)
    node.on('error',e=>{

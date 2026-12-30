@@ -2,6 +2,14 @@ import {rigidParts} from './rigidParts'
 import * as T from 'three'
 import type {Goal} from './street'
 
+export type VehicleState=[owner:number,x:number,y:number,z:number,yaw:number]
+export function validFleet(rows:unknown):rows is VehicleState[]{
+ return Array.isArray(rows)&&rows.length===2&&rows.every(row=>
+  Array.isArray(row)&&row.length===5&&row.every(v=>Number.isFinite(v)&&Math.abs(v)<20000)&&
+  [-1,0,1,2,3,4].includes(row[0])&&Math.abs(row[1])<=13500&&row[2]>=-5&&row[2]<40&&row[3]>=-18000&&row[3]<=9200
+ )&&(rows[0][0]===-1||rows[0][0]!==rows[1][0])
+}
+
 export function vehicles(scene:T.Scene,parkingAngle=0){
  const car=new T.Group(),scooter=new T.Group()
  scene.add(car,scooter)
@@ -50,10 +58,48 @@ export function vehicles(scene:T.Scene,parkingAngle=0){
  const goals:Goal[]=[['Samochód',-51,11.4],['KuKirin',4,2]]
  const models=[car,scooter]
  let index=-1,speed=0,heading=0,steer=0
- function near(p:T.Vector3){return models.findIndex((m,i)=>p.distanceTo(m.position)<(i?1.52:2.45))}
+ // Keep authoritative positions separate from interpolated visuals.
+ const states:VehicleState[]=models.map(m=>[-1,m.position.x,m.position.y,m.position.z,m.rotation.y])
+ function near(p:T.Vector3){return states.findIndex(([,x,y,z],i)=>Math.hypot(p.x-x,p.y-y,p.z-z)<(i?1.52:2.45))}
+ function release(id:number){
+  for(const row of states)if(row[0]===id)row[0]=-1
+ }
+ function claim(id:number,i:number,x:number,y:number,z:number){
+  const row=states[i]
+  if(!row||row[0]!==-1||states.some(r=>r[0]===id))return false
+  if(Math.hypot(x-row[1],y-row[2],z-row[3])>=(i?1.52:2.45))return false
+  row[0]=id
+  return true
+ }
+ function place(i:number,x:number,y:number,z:number,yaw:number){
+  const row=states[i]
+  row[1]=goals[i][1]=x;row[2]=y;row[3]=goals[i][2]=z;row[4]=yaw
+ }
+ // A late movement packet cannot acquire an unlocked vehicle.
+ function remote(id:number,mode:number,x:number,y:number,z:number,yaw:number){
+  if(mode===-1){release(id);return}
+  if(mode>=2){claim(id,mode-2,x,y,z);return}
+  if(states[mode]?.[0]===id)place(mode,x,y,z,yaw)
+ }
+ function mirror(rows:VehicleState[],self:number){
+  rows.forEach(([owner,x,y,z,yaw],i)=>{
+   states[i][0]=owner
+   if(owner!==self||index!==i)place(i,x,y,z,yaw)
+  })
+ }
+ function smooth(dt:number){
+  for(let i=0;i<models.length;i++){
+   if(i===index)continue
+   const [owner,x,y,z,yaw]=states[i],m=models[i],p=m.position
+   const t=owner<0||Math.abs(x-p.x)+Math.abs(z-p.z)>6?1:1-Math.exp(-dt*17)
+   p.x+=(x-p.x)*t;p.y+=(y-p.y)*t;p.z+=(z-p.z)*t
+   const a=yaw-m.rotation.y
+   m.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*t
+  }
+ }
  function mount(i:number){
   index=i;speed=steer=0
-  if(i>=0)heading=models[i]!.rotation.y
+  if(i>=0)heading=states[i][4]
  }
  function drive(gas:number,turn:number,dt:number,move:T.Vector3,braking=false,grip=1){
   const throttle=Math.abs(gas)<.045?0:T.MathUtils.clamp(gas,-1,1)
@@ -75,11 +121,12 @@ export function vehicles(scene:T.Scene,parkingAngle=0){
  }
  function sync(pos:T.Vector3,viewYaw=heading){
   if(index<0)return
-  const m=models[index]!,g=goals[index]!
-  m.position.copy(pos);m.rotation.y=viewYaw;g[1]=pos.x;g[2]=pos.z
+  const m=models[index]!
+  m.position.copy(pos);m.rotation.y=viewYaw
+  place(index,pos.x,pos.y,pos.z,viewYaw)
  }
  function contact(actual:number){
   if(actual<Math.abs(speed)*.55)speed=Math.sign(speed)*actual
  }
- return {contact,goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
+ return {states,claim,release,remote,mirror,smooth,contact,goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
 }
