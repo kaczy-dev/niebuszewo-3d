@@ -163,9 +163,17 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   })
   const hero=new THREE.Vector3(), aim=new THREE.Vector3(0,0,1)
   let playing=false,blue=0,red=0,cool=0,lock=0,slide=0,clock=0
-  let lastTouch=1
+  let lastTouch=1,passWait=0,pace=0
+  let taker:typeof bots[number]|undefined
+  const protectedBall=()=>playing && (!!taker || (lastTouch<0 && lock>0))
   const score=()=>blue+' : '+red
   function sync(){
+    // A passing player capsule cannot move a dead ball before the restart.
+    if(taker){
+      ball.setTranslation({x:taker.p.x,y:radius+.02,z:taker.p.z+taker.side*.77},true)
+      ball.setLinvel({x:0,y:0,z:0},true)
+      ball.setAngvel({x:0,y:0,z:0},true)
+    }
     mesh.position.copy(ball.translation())
     mesh.quaternion.copy(ball.rotation())
   }
@@ -173,6 +181,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     ball.setTranslation({x,y:radius+.02,z},true)
     ball.setLinvel({x:0,y:0,z:0},true)
     ball.setAngvel({x:0,y:0,z:0},true)
+    taker=undefined
+    passWait=0
     cool=0
     lock=30
     slide=0
@@ -212,7 +222,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     lock=delay
   }
   function kick(power:number,pass:boolean){
-    if(cool>0) return
+    if(cool>0 || protectedBall()) return
     const p=ball.translation()
     if(Math.hypot(p.x-hero.x,p.z-hero.z)>1.95 || Math.abs(p.y-hero.y)>1.55){
       notify('Podejdź bliżej piłki.')
@@ -242,7 +252,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     kickSound()
   }
   function tackle(){
-    if(slide>0) return
+    if(slide>0 || protectedBall()) return
     slide=56
     const p=ball.translation()
     if(Math.hypot(p.x-hero.x,p.z-hero.z)<2.35 && Math.abs(p.y-hero.y)<1){
@@ -255,7 +265,9 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     const mates=bots.filter(b=>b.side===side)
     const gap=(b:typeof bots[number])=>Math.hypot(b.p.x-p.x,b.p.z-p.z)
     const receiver=mates.reduce((a,b)=>gap(a)<gap(b)?a:b)
-    receiver.p.set(p.x,.01,p.z-side*.77)
+    taker=receiver
+    receiver.group.userData.speed=0
+    receiver.p.set(p.x,0,p.z-side*.77)
     receiver.group.rotation.y=side>0?0:Math.PI
     lock=40
     lastTouch=side
@@ -287,7 +299,9 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     return true
   }
   function step(pos:THREE.Vector3,dir:THREE.Vector3,moving:boolean){
+    pace=moving?clamp(hero.distanceTo(pos)*60,3,7.2):0
     hero.copy(pos)
+    if(passWait>0) passWait--
     if(dir.lengthSq()>.01) aim.copy(dir)
     clock++
     if(lock>0) lock--
@@ -298,9 +312,27 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     const v=ball.linvel()
     const near=(a:THREE.Vector3)=>Math.hypot(a.x-p.x,a.z-p.z)
     const dist=near(hero)
-    if(moving && !cool && dist<1.12 && Math.abs(hero.y-p.y)<.8 && Math.hypot(v.x,v.z)<8 &&
+    if(taker){
+      // A set piece belongs to a specific player until the first pass.
+      const b=taker
+      const targets=bots.filter(t=>t!==b && t.side===b.side).map(t=>t.p)
+      if(b.side>0 && dist>3 && dist<18 && Math.abs(hero.x)<10 && hero.z>14 && hero.z<46) targets.unshift(hero)
+      const target=targets.find(a=>near(a)>3 && near(a)<18) ?? targets[0]
+      b.group.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
+      for(const other of bots) other.group.userData.speed=0
+      if(lock===0){
+        taker=undefined
+        b.group.userData.kick=.3
+        const reach=near(target)
+        hit(target.x-p.x-p.x*.06,target.z-p.z,clamp(4+reach*.82,7,17),.95,19,b.side)
+        passWait=65
+        kickSound()
+      }
+      return
+    }
+    if(moving && !protectedBall() && !cool && dist<1.12 && Math.abs(hero.y-p.y)<.8 && Math.hypot(v.x,v.z)<8 &&
        (p.x-hero.x)*aim.x+(p.z-hero.z)*aim.z>-.2){
-      hit(aim.x*1.5+hero.x-p.x,aim.z*1.5+hero.z-p.z,5.6,.33,9)
+      hit(aim.x*1.5+hero.x-p.x,aim.z*1.5+hero.z-p.z,pace+1.25,.25,9)
       cool=6
     }
     if(!playing) return
@@ -313,6 +345,13 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
         let x=keeper?clamp(p.x*.42,-2.1,2.1):index===1?5:-5
         let z=keeper?30-side*14:clamp(p.z+side*4,17,43)
         const pursuing=b===chase && (side<0 || dist>3 || near(a)<dist)
+        if(!keeper && !pursuing && lastTouch!==side){
+          const marks=bots.filter(t=>t.side!==side && t.index!==0).map(t=>t.p)
+          if(side<0 && Math.abs(hero.x)<11 && hero.z>13 && hero.z<47) marks.push(hero)
+          const mark=marks.reduce((best,t)=>near(t)>near(best)?t:best)
+          x=mark.x*.72+p.x*.28
+          z=mark.z-side*1.35
+        }
         if(pursuing){
           x=p.x+v.x*.13
           z=p.z+v.z*.13-side*.35
@@ -332,21 +371,30 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
         if(distance>.03) {
           a.x+=dx*speed/distance/60
           a.z+=dz*speed/distance/60
-          group.rotation.y=Math.atan2(dx,dz)
-        } else group.rotation.y=Math.atan2(p.x-a.x,p.z-a.z)
+        }
+        const face=distance>.2?Math.atan2(dx,dz):Math.atan2(p.x-a.x,p.z-a.z)
+        const turn=face-group.rotation.y
+        group.rotation.y+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.2,.2)
         if(lock || near(a)>1.04 || p.y>1.4) continue
         group.userData.kick=.3
         const goal=30+17*side
         const range=Math.abs(goal-p.z)
-        if(range<10){
+        const pressure=Math.min(side<0?dist:Infinity,...bots.filter(t=>t.side!==side).map(t=>near(t.p)))
+        const outlet=team.find(t=>t!==b && t.index!==0 && near(t.p)>3 && near(t.p)<13 &&
+          (t.p.z-p.z)*side>1 && bots.every(o=>o.side===side || o.p.distanceTo(t.p)>1.65))
+        if(range<10 && Math.abs(p.x)<7){
           hit(Math.sin(clock*.071)*1.7-p.x,goal-p.z,16,1.9,22,side)
+        } else if(outlet && !passWait && (pressure<3.6 || keeper)){
+          hit(outlet.p.x-p.x,outlet.p.z-p.z+side*.8,5+near(outlet.p)*.85,.72,14,side)
+          passWait=90
         } else if(keeper && side===1 && hero.z>p.z+2 && Math.abs(hero.x)<11 && hero.z<47){
           hit(hero.x-p.x,hero.z-p.z,clamp(dist+5,9,23),1,18)
         } else if(keeper && side<0){
           const forward=team[clock%2+1]!.p
           hit(forward.x-p.x,forward.z-p.z,clamp(near(forward)+5,9,22),1,16,side)
         } else {
-          hit(-p.x*.5,side*6,5.2,.35,17,side)
+          const evade=pressure<2?(p.x>0?-2:2):0
+          hit(-p.x*.64+evade,side*clamp(range,1,6),4.8,.22,12,side)
         }
         kickSound()
       }

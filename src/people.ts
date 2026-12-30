@@ -179,6 +179,15 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
       hips.position.y=Math.max(hips.position.y,reach+sole)
       arms[i].rotation.x=-step*(.46+run*.43)-pace*.08
       arms[i].rotation.z=side*(.14+run*.13+strike*.31)
+      if(root.userData.pose){
+        const ride=root.userData.pose==='ride'
+        const pedal=ride?.39*step:0
+        hips.position.y=ride?.94:.54
+        upper.rotation.x=ride?.26:0
+        legs[i].rotation.x=(ride?-.84:-1.55)+pedal
+        knees[i].rotation.x=(ride?1.2:1.55)-pedal*.72
+        arms[i].rotation.x=ride?-1.28:-.24
+      }
     }
   }
 }

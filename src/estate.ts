@@ -267,13 +267,13 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   }
   for(const sign of [-1,1]){
     for(const [x,z,h] of [[10,7,9],[26,8,11],[22,20,7],[30,27,10],[24,40,9],[31,51,13],[9,52,9],[34,-8,12]])
-      tree(sign*x,z+rand()*2-1,h+rand()*2)
+      if(!(sign<0&&x===22))tree(sign<0&&x===26?-33:sign*x,z+rand()*2-1,h+rand()*2)
     for(let z=-14;z<60;z+=9){
       if(Math.abs(z-3)>2&&Math.abs(z-56)>2) tree(sign*48,z,8+rand()*6)
     }
     for(let i=0;i<22;i++){
       const x=sign*(3+rand()*27),z=5.6+rand()*.53
-      crown(x,.53,z,1.83,1.21,pick([0xa9a782,0x78966a,0x9ca771]))
+      if(Math.abs(x+27)>1.75)crown(x,.53,z,1.83,1.21,pick([0xa9a782,0x78966a,0x9ca771]))
       shadow(x,z,2.4,1.4)
     }
   }
@@ -312,6 +312,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const x=(rand()>.5?1:-1)*(2+rand()*32),z=4.4+rand()*50
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
     const h=.055+rand()*.16
+    if(x< -20&&x> -34&&z>11&&z<23)continue
+    if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
     part(plane,blades,x,h*.44,z,h*2.2,h,1,0xd4dbba,rand()*tau)
   }
   function bench(x:number,z:number){
@@ -345,6 +347,90 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     for(const y of [1.32,2.4])part(pole,paint,x,y,z,.082,3.32,.082,0x337b72,0,Math.PI/2)
     solid(x,1.32,z,.09,.08,3.32)
+  }
+  // The play area sits east of the pitch, behind the line of benches.
+  function playground(){
+    const blue=0x31798c,red=0xb24932,yellow=0xe6b24e,iron=0x49453d
+    const pipe=new THREE.CylinderGeometry(.5,.5,1,8)
+    const sand=new THREE.MeshStandardMaterial({map:texture(256,(c,s)=>{
+      mottled(c,s,'#d7b677')
+      for(let i=0;i<800;i++){
+        c.fillStyle=pick(['#60381c68','#80573661','#fff5c3a9'])
+        c.fillRect(rand()*s,rand()*s,rand()*3,rand()*2)
+      }
+      grit(c,s,43)
+    })})
+    // Faded paint on the steel tube A-frames, with concrete footings.
+    const x=25.8,z=16
+    part(pipe,stone,x,2.54,z,.116,4.52,.116,red,0,0,Math.PI/2)
+    solid(x,2.54,z,4.52,.116,.116)
+    for(const s of [-1,1]){
+      const end=x+s*2.08
+      part(pipe,stone,end,1.22,z,.058,1.27,.058,yellow,0,Math.PI/2)
+      for(const d of [-1,1]){
+        const dz=1.13*d
+        part(pipe,stone,end,1.27,z+dz/2,.095,Math.hypot(2.54,dz),.095,blue,0,-Math.atan2(dz,2.54))
+        box(end,.074,z+dz,.26,.148,.27,0xa69b83,0,stone)
+        shadow(end,z+dz,.85,.85)
+        for(let i=0;i<4;i++)solid(end,.3175+i*.635,z+dz*(.875-.25*i),.145,.635,.37)
+      }
+      const seat=x+s*.915
+      shadow(seat,z,1.38,4.8)
+      shadow(seat,z,.91,1.01)
+      for(const d of [-1,1]){
+        const u=seat+d*.283
+        part(pipe,paint,u,2.54,z,.174,.107,.174,iron,0,0,Math.PI/2)
+        part(pipe,paint,u,1.5,z,.025,2.017,.025,iron)
+        for(let i=0;i<19;i++)
+          part(pipe,paint,u,.55+i*.104,z,.035,.048,.035,0x928979)
+        box(u,.466,z,.06,.113,.322,iron)
+        solid(u,1.5,z,.05,2,.05)
+      }
+      for(let i=-1;i<=1;i++)box(seat,.482,z+i*.098,.613,.064,.091,s>0?yellow:red,0,stone)
+      solid(seat,.47,z,.64,.105,.32)
+    }
+    // Recessed sand and a border of concrete slabs with painted timber seats.
+    const sx=25.7,sz=24
+    box(sx,.061,sz,4.58,.122,4.58,0xfff8ec,0,sand)
+    solid(sx,.061,sz,4.58,.122,4.58)
+    for(const s of [-1,1]){
+      for(let i=-2;i<=2;i++){
+        box(sx+i*.98,.136,sz+s*2.37,.971,.272,.195,0xb7af9f,0,stone)
+        box(sx+s*2.37,.136,sz+i*.903,.195,.272,.895,0xb7af9f,0,stone)
+      }
+      box(sx,.297,sz+2.37*s,4.94,.053,.31,s>0?blue:red,0,stone)
+      box(sx+2.37*s,.297,sz,.31,.053,4.41,yellow,0,stone)
+      solid(sx,.16,sz+2.37*s,4.94,.32,.31)
+      solid(sx+2.37*s,.16,sz,.31,.32,4.41)
+      shadow(sx,sz+2.37*s,7.3,1.28)
+      shadow(sx+2.37*s,sz,1.28,7.3)
+    }
+    // Sandcastle with an upturned pail and a little shovel.
+    for(const s of [-1,1])for(const d of [-1,1]){
+      part(pole,sand,sx+.27*s,.303,sz+.27*d,.29,.36,.29,0xf5ebd7)
+      box(sx+s*.27,.21,sz,.17,.176,.52,0xf1e5d2,0,sand)
+      box(sx,.207,sz+d*.27,.52,.171,.16,0xf1e5d2,0,sand)
+    }
+    part(pole,paint,sx+.88,.236,sz+.84,.235,.228,.235,red)
+    part(pipe,paint,sx+.88,.145,sz+.84,.268,.025,.268,yellow)
+    box(sx+1.23,.154,sz+.32,.049,.043,.47,blue)
+    box(sx+1.23,.154,sz+.063,.147,.05,.17,yellow)
+    // Two joined ladders and overhead monkey bars.
+    for(const s of [-1,1]){
+      const end=31+s*.58
+      for(const d of [-1,1]){
+        const p=17+1.62*d
+        part(pipe,stone,end,1.04,p,.082,2.08,.082,red)
+        shadow(end,p,1,1)
+      }
+      part(pipe,stone,end,2.06,17,.079,3.37,.079,blue,0,Math.PI/2)
+      solid(31,1,17+s*1.62,1.25,2,.09)
+      for(let i=1;i<=6;i++)
+        part(pipe,stone,31,.295*i,17+s*1.62,.047,1.18,.047,i%2?yellow:blue,0,0,Math.PI/2)
+    }
+    for(let i=-5;i<=5;i++)
+      part(pipe,stone,31,2.06,17+.324*i,.052,1.16,.052,yellow,0,0,Math.PI/2)
+    solid(31,2.06,17,1.26,.084,3.36)
   }
   const wheels=new THREE.CylinderGeometry(.5,.5,1,12)
   function car(x:number,z:number,dir:number,small:boolean){
@@ -412,6 +498,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     box(s*16,2.49,8.11,1.48,.36,.04,0x767d74)
     part(plane,enamel,s*16,2.49,8.135,1.46,.345,1,0xffffff)
   }
+  playground()
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
     const mesh=new THREE.InstancedMesh(geo,mat,mats.length)
     mats.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})

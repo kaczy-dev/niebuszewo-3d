@@ -1,0 +1,110 @@
+import * as T from 'three'
+import {person} from './people'
+
+export const locals=[
+ ['Pan Fisz',-30,19,0x345869,'Fisz'],
+ ['DJ Kaseta',-24,20.6,0xa34b89,'Taniec'],
+ ['Darek',-6,3.8,0xf29436,'Chowany'],
+ ['Pani Krysia',18.9,12,0xa24242,'Klasy'],
+ ['Mirek',-18.9,29,0x45875a,'Papier, kamień, nożyce'],
+ ['Ola',25,20,0x794ab2,'Refleks'],
+ ['Pan Romek',6,3.9,0x797c83,'Zagadka']
+] as const
+export const spots=[[-17,46],[20,35],[27,31],[-30,24],[13,53],[28,15]] as const
+export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){
+ const club=new T.Group();scene.add(club)
+ const cube=new T.BoxGeometry()
+ const batches=new Map<number,T.Matrix4[]>()
+ function box(x:number,y:number,z:number,w:number,h:number,d:number,col:number,wall=false){
+  const m=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
+  if(!batches.has(col))batches.set(col,[])
+  batches.get(col)!.push(m)
+  if(wall)solid(x,y,z,w,h,d)
+ }
+ function sign(title:string,x:number,y:number,z:number,width:number,h:number,rot=0,bg='#132434',fg='#ffd983'){
+  const c=document.createElement('canvas');c.width=768;c.height=192
+  const p=c.getContext('2d')!;p.fillStyle=bg;p.fillRect(0,0,768,192);p.strokeStyle=fg;p.lineWidth=7;p.strokeRect(10,10,748,172)
+  p.fillStyle=fg;p.textAlign='center';p.font='bold 110px Arial';p.fillText(title,384,132,700)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+  const m=new T.Mesh(new T.PlaneGeometry(width,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
+  m.position.set(x,y,z);m.rotation.y=rot;club.add(m)
+  return m
+ }
+ const wood=0x613828,cream=0xc9986c,metal=0x26202b
+ box(-27,.036,17,12,.074,10,wood)
+ for(let i=0;i<32;i++)box(-27,.081,12.16+i*.31,11.9,.016,.3,[0x744639,0x653630,0x804d3d][i%3])
+ box(-27,1.8,22,12,3.6,.24,wood,true)
+ box(-27,3.66,17,12.7,.32,10.8,metal,true)
+ for(const s of [-1,1]){
+  box(-27+s*6,1.8,17,.24,3.6,10,cream,true)
+  box(-27+s*3.55,1.8,12,4.9,3.6,.22,cream,true)
+  box(-27+s*3.55,1.68,11.85,3.9,1.68,.1,metal)
+  for(let i=0;i<4;i++)box(-27+s*3.55-1.42+i*.95,1.7,11.78,.88,1.48,.06,0x445661)
+  for(let i=0;i<6;i++)box(-27+s*3.55,.09+i*.15,11.83,4.88,.135,.12,wood)
+  box(-27+s*1.14,1.37,11.83,.14,2.74,.18,0x316a59)
+  box(-27+s*5.82,.57,17,.14,1.1,10,wood)
+ }
+ box(-27,3.08,12,2.3,.86,.3,cream,true)
+ box(-27,2.76,11.36,5,.12,1.75,0x94332b)
+ sign('PUB   •   POD SUMEM',-27,3.34,11.68,6,.94,Math.PI)
+ sign('TĘDY DO PUBU  →',-18.8,1.74,4.45,2.1,.56,Math.PI)
+ box(-18.8,.82,4.5,.08,1.64,.08,metal)
+ box(-27,.022,7.5,2.28,.04,9,0xa3937a)
+ box(-30,.58,20.3,4,1,.7,wood,true);box(-30,1.14,20.3,4.25,.13,.86,0xb48149)
+ for(let j=0;j<3;j++){
+  box(-30,1.12+j*.52,21.64,4,.06,.36,metal)
+  for(let i=0;i<12;i++){
+   const x=-31.7+i*.305,y=1.27+j*.52
+   box(x,y,21.62,.135,.27,.12,[0x216244,0xb6732a,0x963c28][(i+j)%3])
+   box(x,y+.17,21.62,.059,.11,.08,0x443621);box(x,y,21.54,.12,.1,.02,0xf7de8c)
+  }
+ }
+ sign('ZIMNE   0,0%',-30,2.98,21.6,3,.6,Math.PI)
+ sign('DISCO  96',-24,2.65,21.72,3.8,.92,Math.PI,'#341936','#ff99cb')
+ box(-24,.61,20,3.4,1,.7,metal,true)
+ for(const x of [-25.9,-22.1]){
+  box(x,1,20,.62,1.8,.7,metal,true)
+  for(const y of [.64,1.42]){
+   const cone=new T.Mesh(new T.CylinderGeometry(.235,.24,.07,20),new T.MeshStandardMaterial({color:0x575560}))
+   cone.rotation.x=Math.PI/2;cone.position.set(x,y,19.61);club.add(cone)
+  }
+ }
+ for(const x of [-31.6,-29.4]){
+  box(x,.49,14.7,.16,.9,.16,metal);box(x,.96,14.7,1.18,.09,1.18,wood,true)
+  for(const z of [13.66,15.74])box(x,.36,z,.54,.56,.54,0x893033,true)
+  box(x,1.15,14.7,.16,.29,.16,0xe9a526)
+ }
+ const tiles=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),36)
+ for(let i=0;i<36;i++)tiles.setMatrixAt(i,new T.Matrix4().makeScale(.72,.02,.72).setPosition(-26+i%6*.75,.11,14.6+Math.floor(i/6)*.75))
+ club.add(tiles)
+ const disco=new T.PointLight(0xff3ea8,9,6);disco.position.set(-24,2.6,17);club.add(disco)
+ const warm=new T.PointLight(0xffa43f,13,7);warm.position.set(-30,2.8,18);club.add(warm)
+ const ball=new T.Mesh(new T.IcosahedronGeometry(.36,1),new T.MeshStandardMaterial({color:0xd9e9ff,flatShading:true,emissive:0x605875}))
+ ball.position.set(-24,2.94,16.9);club.add(ball)
+ for(const [color,arr] of batches){
+  const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
+  arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;club.add(m)
+ }
+ const crowd=locals.map(([,x,z,color])=>{const p=person(color);p.position.set(x,x<-20?.1:.016,z);scene.add(p);return p})
+ const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,2.12,crowd[i].position.z,1.52,.38))
+ const dancers=[person(0x487990),person(0xb72d4b)]
+ dancers.forEach(p=>club.add(p))
+ const color=new T.Color()
+ return (feet:T.Vector3,t:number,hidden:number,yaw:number)=>{
+  const near=feet.distanceToSquared(ball.position)<70*70
+  club.visible=near||feet.distanceToSquared(ball.position)<130*130
+  if(near){
+   ball.rotation.y=t;disco.color.setHSL((t*.14)%1,.76,.58)
+   for(let i=0;i<36;i++)tiles.setColorAt(i,color.setHSL((i*.18+t*.18)%1,.7,.25+.13*Math.cos(i+t*4)))
+   tiles.instanceColor!.needsUpdate=true
+   dancers.forEach((p,i)=>{p.position.set(-25.5+i*2.9,.13+.04*Math.sin(t*6+i),17.6);p.rotation.y=Math.sin(t*2+i)+i*3;p.userData.speed=1.5})
+  }
+  crowd.forEach((p,i)=>{
+   if(i===2){const [x,z]=hidden<0?[locals[i][1],locals[i][2]]:spots[hidden];p.position.set(x,.02,z)}
+   const d=p.position.distanceTo(feet)
+   p.visible=d<54
+   if(d<9)p.rotation.y=Math.atan2(feet.x-p.position.x,feet.z-p.position.z)
+   const m=labels[i];m.position.x=p.position.x;m.position.z=p.position.z;m.visible=d<(hidden>=0&&i===2?3:9);m.rotation.y=yaw
+  })
+ }
+}

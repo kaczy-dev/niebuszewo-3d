@@ -25,7 +25,7 @@ export async function environment(scene:T.Scene){
  const ambient=new T.HemisphereLight(0xe8f2ff,0xdac6ae,1.56)
  scene.add(sky,sun,sun.target,ambient,bulb,torch,torch.target)
  await new GLTFLoader().loadAsync('/bike.glb').then(g=>{
-   g.scene.position.set(2.4,.03,.64);g.scene.traverse(m=>m.castShadow=true);scene.add(g.scene)
+   g.scene.name="rower";g.scene.position.set(2.4,.03,.64);g.scene.traverse(m=>m.castShadow=true);scene.add(g.scene)
  }).catch(()=>console.warn('Nie wczytano roweru'))
  const residents=[0x9a4933,0x366257,0xe6b663,0xd3c2a3,0x575671,0x608aa1].map((c,i)=>{
   const model=person(c);scene.add(model)

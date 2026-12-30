@@ -10,9 +10,13 @@
 
 Rozdzielczość wynosiła 1920 × 1080. Każda próba zaczynała się po trzech sekundach rozgrzewki. Skrypt mierzył odstępy między wywołaniami requestAnimationFrame przy nieruchomym graczu. W ostatniej próbie boty mogły zakończyć mecz przed upływem 90 sekund. Nie badano czasu pobierania przez sieć.
 
+## Aktualizacja osiedla
+
+Skrypt `node tools/life.mjs` po zbudowaniu gry uruchamia lokalny podgląd w Edge. Sprawdza sterowanie dotykowe w emulacji, cele, interakcje, radar i zachowanie meczu po opuszczeniu boiska. Jako argument przyjmuje też adres wdrożenia. Nie zastępuje testu na fizycznym telefonie.
+
 ## Testy funkcjonalne
 
-- Vitest i Rapier przeszły pięć testów obejmujących m.in. linię bramkową, aut, strzał, podanie, zdobycie gola przez boty i powrót do treningu.
+- Vitest i Rapier przeszły osiem testów obejmujących m.in. linię bramkową, aut, strzał, podanie, zdobycie gola przez boty i powrót do treningu.
 - W WebGPU i WebGL 2 sprawdzono wejście przez otwarte drzwi, wspinaczkę po 22 biegach schodów, zejście w odwrotnej kolejności, przełączenie kamery, rozpoczęcie meczu i ruch piłki po strzale. Skrypt ustawia gracza przed każdym biegiem. Nie sprawdza ręcznego zawracania.
 - Weryfikacja MCP objęła menu w Playwright i Chrome DevTools, statystyki GLB i ponowny eksport roweru przez Blender, odczyt dokumentacji Three.js przez Context7 oraz przeliczenie punktu adresowego przez QGIS.
 

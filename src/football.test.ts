@@ -25,7 +25,7 @@ function fixture(){
     game.ball.setTranslation({x,y,z},true)
     tick()
   }
-  return {game,tick,at,messages}
+  return {game,tick,at,messages,player}
 }
 it('counts one point per full crossing and returns to practice at three',()=>{
   const {game,tick,at}=fixture()
@@ -79,4 +79,43 @@ it('bots can finish an attack against an idle player',()=>{
   game.start()
   for(let i=0;i<60*90 && game.score==='0 : 0';i++) tick()
   expect(game.score).not.toBe('0 : 0')
+})
+
+it('protects the red kickoff after a blue goal until the pass is away',()=>{
+  const {game,tick,at}=fixture()
+  game.start()
+  at(0,.3,47.35)
+  game.kick(1,false)
+  game.tackle()
+  for(let i=0;i<69;i++) tick()
+  expect(game.ball.translation().z).toBeCloseTo(30)
+  tick()
+  const v=game.ball.linvel()
+  expect(Math.hypot(v.x,v.z)).toBeGreaterThan(5)
+  game.tackle()
+  game.kick(1,false)
+  expect(game.ball.linvel()).toEqual(v)
+})
+it('awards alternating throw-ins and restarts without input',()=>{
+  const {game,tick,at,messages,player}=fixture()
+  game.start()
+  player.set(9.6,0,29)
+  at(11.4,.3,30)
+  expect(messages.at(-1)).toMatch(/czerwoni/)
+  for(let i=0;i<40;i++) tick()
+  expect(game.ball.linvel().x).toBeLessThan(0)
+  at(-11.4,.3,30)
+  expect(messages.at(-1)).toMatch(/niebiescy/)
+  for(let i=0;i<40;i++) tick()
+  expect(game.ball.linvel().x).toBeGreaterThan(0)
+})
+it('a player capsule cannot bump the dead ball before a restart',()=>{
+  const {game,tick,at}=fixture()
+  game.start()
+  at(0,.3,47.35)
+  const capsule=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(.2,.86,30))
+  world.createCollider(RAPIER.ColliderDesc.capsule(.57,.29),capsule)
+  for(let i=0;i<10;i++) tick()
+  expect(game.ball.translation().x).toBeCloseTo(0)
+  expect(game.ball.translation().z).toBeCloseTo(30)
 })

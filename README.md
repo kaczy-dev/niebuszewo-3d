@@ -1,6 +1,22 @@
 # Niebuszewo 3D
 
-Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Letnie popołudnie w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra jednoosobowa na komputer z myszą i klawiaturą.
+[Zagraj w przeglądarce](https://niebuszewo-3d.vercel.app/)
+
+Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Letnie popołudnie w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra jednoosobowa na komputer i telefon.
+
+## Nowe miejsca i zadania
+
+Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
+
+- **Pub Pod Sumem** jest na zachód od boiska. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
+- **Podwórko**. Darek organizuje chowanego, Krysia zaprasza do gry w klasy, Mirek gra w papier, kamień i nożyce, Ola mierzy refleks, a Romek zadaje zagadkę.
+- **Umiejętności**. Sprint przyspiesza bieg, celność i rytm zwiększają pole trafienia w wyzwaniach w pubie. Poziomy i ukończone zadania zapisują się w tej przeglądarce.
+- **Interakcje**. Użyj E albo żółtego przycisku przy rowerze, ławce, drzwiach lub sąsiedzie. Aby zsiąść lub wstać, użyj go ponownie.
+- **Telefon**. Lewym drążkiem chodzisz i biegasz, przesunięcie palcem po scenie obraca kamerę. Wygodniej gra się poziomo.
+
+## Multiplayer w planie
+
+Pokój dla maksymalnie pięciu osób łącznie z gospodarzem. Proponowane wejście przez kod, wspólne osiedle, synchronizacja piłki i wyników na serwerze. W meczu 3 na 3 boty uzupełniają wolne miejsca. Szósta osoba otrzyma komunikat o zajętym pokoju. Tryb sieciowy nie jest jeszcze dostępny.
 
 ## Uruchomienie
 
@@ -15,6 +31,7 @@ Wersję produkcyjną buduje `npm run build`. Vercel publikuje zawartość katalo
 | WASD, mysz | Poruszanie i rozglądanie |
 | Shift, Ctrl, spacja | Bieg, kucanie, skok |
 | E | Otwórz lub zamknij drzwi z odległości około dwóch metrów. Przy boisku zacznij mecz. W meczu odbierz piłkę |
+| Q, H | Cele i umiejętności, ukrycie podpowiedzi i minimapy |
 | V | Widok z oczu lub zza pleców |
 | LPM, PPM | Przytrzymaj i puść, żeby strzelić. Prawy przycisk podaje |
 | R | W treningu przywołaj piłkę na boisku |
