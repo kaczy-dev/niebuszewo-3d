@@ -9,11 +9,14 @@ const points=[
  [[56,-9],[54,0],[58,8],[54,16],[58,24],[56,32]],
  [[-8,5],[-19,15],[-25,27],[-20,39],[-14,51]]
 ]
-export function weather(scene:T.Scene,solid:Solid){
+export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
  let season=0,rain=false
  const snow=new T.Mesh(new T.PlaneGeometry(302,302),new T.MeshStandardMaterial({color:0xe6f2fa,roughness:.93}))
  snow.rotation.x=-Math.PI/2;snow.position.y=.003;groundLayer(snow,.003);scene.add(snow)
- const terrain=new T.MeshStandardMaterial({color:0x869849})
+ const terrain=lawn.clone()
+ terrain.vertexColors=false
+ // A sloped mesh must respect foreground depth, unlike flat painted layers.
+ terrain.depthFunc=T.LessEqualDepth
  const slope=new T.Group();scene.add(slope)
  const unit=new T.BoxGeometry()
  const shape=(g:T.Group,x:number,y:number,z:number,w:number,h:number,d:number,mat:T.Material)=>{
@@ -26,6 +29,8 @@ export function weather(scene:T.Scene,solid:Solid){
  const positions=profile.attributes.position
  const yAt=(x:number,z:number)=>height(z)*T.MathUtils.clamp((10-Math.abs(x-56))/5,0,1)
  for(let i=0;i<positions.count;i++)positions.setY(i,yAt(positions.getX(i),positions.getZ(i))+.025)
+ const uv=profile.attributes.uv
+ for(let i=0;i<positions.count;i++)uv.setXY(i,positions.getX(i)/3.8,-positions.getZ(i)/3.8)
  profile.computeVertexNormals()
  const mesh=new T.Mesh(profile,terrain);mesh.receiveShadow=mesh.castShadow=true;slope.add(mesh)
  // One matching terrain collider is installed by the caller.
@@ -71,12 +76,14 @@ export function weather(scene:T.Scene,solid:Solid){
  scene.traverse(o=>{
   if(o instanceof T.Mesh&&o.material?.userData?.dryRoughness)surfaces.add(o.material)
  })
+ const hillTint=new T.Color()
  let period=0
  function lighting(){
   const wet=rain&&season!==2
   for(const material of surfaces){
    material.roughness=wet?material.userData.dryRoughness*.48:material.userData.dryRoughness
    material.color.set(wet?0xbdc7cf:0xffffff)
+   if(material===terrain)material.color.multiply(hillTint)
   }
   fog.color.set(rain?0x9caeb9:0xdce6e6)
   sun.intensity=rain?.82:[2.4,1.75,1.28,2.1][season]!
@@ -95,7 +102,10 @@ export function weather(scene:T.Scene,solid:Solid){
  const set=(n:number)=>{
   season=n;run=false;index=0;seconds=0
   snow.visible=n===2
-  terrain.color.set([0x83a44c,0xa27d47,0xe3eef5,0x88af57][n]!)
+  hillTint.set([0xccebb2,0xe0b383,0xe3eef5,0xc0e8a7][n]!)
+  terrain.map=n===2?null:lawn.map
+  terrain.normalMap=n===2?null:lawn.normalMap
+  terrain.needsUpdate=true
   for(const t of trees){
    const mat=t.material as T.MeshLambertMaterial
    mat.color.set([0xffffff,0xff9637,0xbecdd4,0xc3ff98][n]!)

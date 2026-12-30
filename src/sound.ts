@@ -87,7 +87,7 @@ export function ambience(dt:number,x:number,y:number,z:number,yaw:number,inside:
   }
 }
 
-export function sound(kind:'step'|'ball'|'door'|'bird'|'lift'|'arrival',inside=false,pan=0){
+export function sound(kind:'step'|'ball'|'door'|'bird'|'lift'|'arrival'|'rocket'|'burst',inside=false,pan=0){
   if(!context||muted||paused)return
   const c=context,t=c.currentTime
   const p=c.createStereoPanner()
@@ -139,6 +139,16 @@ export function sound(kind:'step'|'ball'|'door'|'bird'|'lift'|'arrival',inside=f
       layer(.07,.38,.42,465)
       layer(.298,.12,.32,1060)
       layer(.304,.21,.17,154,69)
+      break
+    case 'rocket':
+      layer(0,.57,.046,620,1650)
+      layer(0,.49,.23,2800)
+      break
+    case 'burst':
+      layer(.04,.72,.35,102,36)
+      layer(.04,.82,.59,270)
+      layer(.09,.46,.21,1800)
+      for(let i=0;i<6;i++)layer(.23+Math.random()*.54,.12,.08,3200)
       break
     case 'lift':
       layer(0,.32,.24,380)

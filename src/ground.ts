@@ -1,6 +1,6 @@
 import {AlwaysDepth,BufferGeometry,Mesh,MeshStandardMaterial,Vector3} from 'three'
 
-// Flat ground is painted from bottom to top after the sky (-5) but before
+// Flat ground is painted from bottom to top before
 // any solids (0). Keep depth writes for subsequent objects and decals.
 // Only use this for horizontal outdoor layers, never hills or raised floors.
 export function groundLayer(mesh:Mesh<BufferGeometry,MeshStandardMaterial>,height:number){

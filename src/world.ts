@@ -30,7 +30,9 @@ export async function environment(scene:T.Scene){
  skyMaterial.colorNode=mix(skyColor,clouds.mul(mix(mix(float(1),float(.46),dusk),float(.053),night)),overcast)
  skyMaterial.side=T.BackSide;skyMaterial.fog=false;skyMaterial.depthWrite=false
  const sky=new T.Mesh(new T.SphereGeometry(290,40,18),skyMaterial)
- sky.renderOrder=-5
+ // Draw clouds after opaque surfaces, before transparent glows and decals.
+ // Early depth rejection skips the four noise octaves behind blocks and roads.
+ sky.renderOrder=10
  const sun=new T.DirectionalLight(0xffe6bf,2.4)
  sun.castShadow=true
  sun.shadow.mapSize.set(2048,2048)
@@ -49,7 +51,9 @@ export async function environment(scene:T.Scene){
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
  let previous=-1
- return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number)=>{
+ return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean)=>{
+  const resolution=low?1536:2048
+  if(sun.shadow.mapSize.x!==resolution)sun.shadow.mapSize.set(resolution,resolution)
   drift.value+=dt*(rain?.042:.012)
   overcast.value=rain?.94:0
   const changed=period!==previous

@@ -234,7 +234,12 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   page('Na osiedlu','Wybierz gest lub zmień sposób wyświetlania gry. W sprincie przytrzymaj kucanie, żeby zrobić wślizg.',
    ['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i)=>[name,()=>{close();select(i+1)}]))
  }
- return {janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ function invitation(begin:()=>void){
+  page('Sylwek · Przy boisku','Całe osiedle już czeka! Odliczamy do północy, a potem odpalamy rakiety. Dołączysz?',[
+   ['NOWY ROK',()=>{close();begin()}],['Może później',close]
+  ])
+ }
+ return {invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

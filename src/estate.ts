@@ -1,10 +1,11 @@
+import {spatialBatches} from './visibility'
 import {groundLayer} from './ground'
 import {streets,streetName} from './west'
 import * as THREE from 'three'
 
 type Pen = CanvasRenderingContext2D
 type Tint = number | string | THREE.Color
-export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void):void {
+export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){
   // Keep the existing tree and car layout after retiring three generated ground textures.
   let seed=1885356232
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
@@ -89,7 +90,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
-    const divisions=material===grass?180:1
+    const divisions=material===grass?96:1
     const g=new THREE.PlaneGeometry(w,d,divisions,divisions),uv=g.attributes.uv
     if(material===grass){
       const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
@@ -158,10 +159,18 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       for(let i=0;i<75;i++){
         c.fillStyle='#5849360e';c.fillRect(rand()*256,0,rand()*8,rand()*250)
       }
+      const recess=c.createLinearGradient(0,35,0,222)
+      recess.addColorStop(0,'#2f261c00');recess.addColorStop(.08,'#2f261c55')
+      recess.addColorStop(.8,'#2f261c80');recess.addColorStop(1,'#2f261c00')
+      c.fillStyle=recess;c.fillRect(44,35,170,187)
       c.fillStyle='#595348';c.fillRect(48,45,160,143)
       c.fillStyle='#e7e4d8';c.fillRect(53,50,154,137)
       for(const [l,w] of [[59,41],[106,95]]){
         c.fillStyle=pick(['#384347','#62727c','#475259','#2e3538','#607179']);c.fillRect(l,56,w,124)
+        const glass=c.createLinearGradient(0,56,0,180)
+        glass.addColorStop(0,'#bbd7e779');glass.addColorStop(.52,'#81939a42')
+        glass.addColorStop(.53,'#262c3265');glass.addColorStop(1,'#171c23a0')
+        c.fillStyle=glass;c.fillRect(l,56,w,124)
         if(rand()<.7){
           c.fillStyle='#e7dece77';c.fillRect(l,56,w,123)
           for(let a=0;a<w;a+=5){
@@ -644,12 +653,141 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const z of [5,17,35,48])tree(-109.5,z,7+rand()*2)
   for(const x of [-103,-89,-67,-55])tree(x,70.5,8+rand()*3)
   playground()
-  for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
-    const mesh=new THREE.InstancedMesh(geo,mat,mats.length)
-    mats.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
-    mesh.userData.crown=mat===coreMat||mat===foliage
-    mesh.castShadow=mat!==ao&&mat!==blades&&mat!==foliage
-    mesh.receiveShadow=mat!==ao&&mat!==foliage
-    scene.add(mesh)
+  // Keep the new detailing after the seeded district layout.
+  for(const side of [-1,1]){
+    for(let i=0;i<32;i++){
+      const x=side*(1.85+i*.99)
+      if(Math.abs(x+27)<1.7||Math.abs(Math.abs(x)-18)<1.73)continue
+      box(x,.008,4.24,.975,.064,.087,pick([0x99978c,0x897f74,0xa59c90]),0,stone)
+      if(i%3===0)part(plane,blades,x,.044,4.33,.37,.14,1,0xc3b579,rand()*.45)
+    }
+    for(const z of [14,27,37,48]){
+      const x=side*20
+      for(const end of [-1,1]){
+        for(let i=0;i<3;i++)box(x+side*.183,.65+i*.135,z+end*.8,.012,.026,.026,0x423e32)
+        shadow(x,z+end*.8,1.08,.56)
+      }
+    }
   }
+  // Old tyres planted with marigolds beside the footpaths.
+  const tyre=new THREE.TorusGeometry(.298,.096,9,36)
+  const blossom=new THREE.IcosahedronGeometry(.5,0)
+  for(const [x,z,tint] of [[-3.3,6.35,0xacc7c1],[3.32,6.35,0xe0d4b8],[15.65,10,0x7dadae],[-15.65,10,0xcdab69],[20.7,16,0xbbcecf],[-20.65,25,0x8db0ae]]){
+    shadow(x,z,1.49,1.45)
+    part(tyre,stone,x,.108,z,1,1,1,tint,0,Math.PI/2)
+    part(pole,stone,x,.077,z,.523,.154,.523,0x413328)
+    for(let i=0;i<36;i++){
+      const a=i*tau/36
+      box(x+.394*Math.sin(a),.11,z+.394*Math.cos(a),.04,.082,.009,rand()<.13?0x4c4941:tint,a,stone)
+    }
+    for(let j=0;j<20;j++){
+      const a=j*2.4,r=.045+.132*Math.sqrt(j/20),h=.265+rand()*.19
+      const u=x+r*Math.sin(a),v=z+r*Math.cos(a)
+      part(pole,paint,u,(h+.15)*.5,v,.011,h-.15,.011,0x546334)
+      part(blossom,paint,u,.236,v,.122,.18,.114,pick([0x879440,0x4c702c,0x627633]),a,.68)
+      const col=pick([0xffc333,0xff8424,0xe06018,0xffdc61])
+      for(let k=0;k<5;k++)part(blossom,paint,u+.028*Math.sin(k*1.257),h,v+.028*Math.cos(k*1.257),.049,.043,.049,col)
+      part(blossom,paint,u,h+.015,v,.038,.03,.038,0x974018)
+    }
+  }
+  // A glazed notice board near the flower bed.
+  const boardX=-4.95
+  for(const sign of [-1,1]){
+    const x=boardX+sign*.71
+    box(x,1,1.49,.062,2,.065,0x385554)
+    box(x,.12,1.49,.19,.24,.21,0x807d70,0,stone)
+    shadow(x,1.49,.65,.73)
+  }
+  box(boardX,1.48,1.49,1.73,1.1,.112,0x284944)
+  box(boardX,2.05,1.49,1.86,.05,.29,0x3e544f)
+  solid(boardX,1.04,1.49,1.72,2.08,.16)
+  const notices=texture(768,c=>{
+    c.fillStyle='#243f3d';c.fillRect(0,0,768,768)
+    c.save();c.scale(1,1.58);c.textAlign='center'
+    c.fillStyle='#ece6cd';c.font='bold 34px Arial';c.fillText('OGŁOSZENIA   •   ŁUCZNICZA',384,42)
+    c.fillStyle='#946841';c.fillRect(5,60,758,422)
+    const notes=[
+      ['TURNIEJ','PODWÓRKOWY','Łucznicza','vs Tarczowa','Sobota  16⁰⁰'],
+      ['UWAGA!','W środę','od 8 do 14','brak ciepłej','wody'],
+      ['KUPIĘ','KASETY VHS','filmy i bajki','tel. 45 43 37'],
+      ['ZGUBIONO','klucze od piwnicy','z brelokiem'],
+      ['DYSKOTEKA','POD SUMEM','PIĄTEK   20⁰⁰'],
+      ['ZEBRANIE','MIESZKAŃCÓW','VII piętro • 18⁰⁰']
+    ]
+    notes.forEach((lines,i)=>{
+      c.save();c.translate(136+248*(i%3),i<3?187:389);c.rotate((rand()-.5)*.11)
+      const h=i<3?105:76
+      c.fillStyle='#29150075';c.fillRect(-107,-h+6,223,h*2)
+      c.fillStyle=['#e6c66b','#e6e1d3','#cbddd9','#ece7cf','#28385b','#efdda4'][i]
+      c.fillRect(-111,-h,222,h*2)
+      c.fillStyle=i===4?'#ffcd81':i===1?'#942e27':'#2e3135'
+      lines.forEach((line,n)=>{
+        c.font=n?'bold 23px Arial':'bold 31px Georgia'
+        c.fillText(line,0,-h+41+n*34,201)
+      })
+      c.fillStyle='#962a19';c.beginPath();c.arc(0,8-h,5,0,tau);c.fill();c.restore()
+    })
+    c.restore();grit(c,768,24)
+  })
+  part(plane,new THREE.MeshStandardMaterial({map:notices,roughness:.48}),boardX,1.48,1.55,1.64,1.02,1,0xffffff)
+  // Children's chalk drawings on the slabs. Alpha testing keeps the depth pass stable.
+  const chalk=texture(512,c=>{
+    c.lineWidth=5;c.lineJoin='round';c.textAlign='center';c.font='bold 44px cursive'
+    for(const [i,[col,row]] of [[0,0],[0,1],[-1,2],[1,2],[0,3],[-1,4],[1,4],[0,5]].entries()){
+      c.save();c.translate(256+col*68,456-row*72);c.rotate(rand()*.07-.035)
+      c.strokeStyle=['#eee8c4','#b9dee0','#e9bab7'][i%3];c.fillStyle=c.strokeStyle
+      c.strokeRect(-66,-35,132,70);c.fillText(String(i+1),0,15);c.restore()
+    }
+    c.strokeStyle='#ffeca6';c.beginPath();c.arc(255,94,83,Math.PI,2*Math.PI);c.stroke()
+    const img=c.getImageData(0,0,512,512)
+    for(let i=3;i<img.data.length;i+=4)img.data[i]*=rand()*.94
+    c.putImageData(img,0,0)
+  })
+  const chalkMat=new THREE.MeshLambertMaterial({map:chalk,transparent:true,opacity:.93,depthWrite:false})
+  for(const x of [7,-11])part(plane,chalkMat,x,.021,3,1.99,3.8,1,0xffffff,x>0?-Math.PI/2:Math.PI/2,-Math.PI/2)
+  // A wool rug folded over the eastern frame, with a matching shorter back.
+  const wool=texture(512,c=>{
+    for(const [i,color] of ['#45242b','#e2c283','#263844','#b99360','#7a2c2e'].entries()){
+      const d=[0,7,12,39,45][i];c.fillStyle=color;c.fillRect(d,d,512-d*2,512-d*2)
+    }
+    for(let i=0;i<17;i++)for(const [x,y] of [[25+i*29,25],[25+i*29,487],[25,25+i*29],[487,25+i*29]]){
+      c.save();c.translate(x,y);c.rotate(.785);c.fillStyle='#d5bc7b';c.fillRect(-7,-7,14,14);c.restore()
+    }
+    for(let x=76;x<512;x+=60)for(let y=76;y<512;y+=60){
+      c.save();c.translate(x,y);c.rotate(.785)
+      for(const [i,color] of ['#c99358','#422434','#f2ca84','#343e43'].entries()){
+        const d=19-i*5;c.fillStyle=color;c.fillRect(-d,-d,2*d,2*d)
+      }
+      c.restore()
+    }
+    for(let i=0;i<512;i+=2){c.fillStyle='#26182034';c.fillRect(i,0,1,512)}
+    grit(c,512,53)
+  })
+  const cloth=new THREE.MeshLambertMaterial({map:wool,side:THREE.DoubleSide})
+  const drape=new THREE.PlaneGeometry(1.81,1.72,26,12)
+  const vertices=drape.attributes.position
+  for(let i=0;i<vertices.count;i++){
+    const u=vertices.getX(i),v=(.86-vertices.getY(i))/1.72
+    vertices.setZ(i,v*(.036*Math.sin(u*19)+.018*Math.cos(u*32)))
+    vertices.setY(i,vertices.getY(i)+v*.016*Math.sin(u*7))
+  }
+  drape.computeVertexNormals()
+  for(const side of [-1,1])part(drape,cloth,27+side*.114,1.56,34,1,1,1,0xffffff,side*Math.PI/2,-.07)
+  box(27,2.425,34,.111,.045,1.81,0x622627)
+  solid(27,1.56,34,.29,1.72,1.81)
+  shadow(27,34,1.43,3.35)
+  for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
+    const triangles=(geo.index?.count??geo.attributes.position.count)/3
+    for(const ids of spatialBatches(mats,triangles)){
+      const mesh=new THREE.InstancedMesh(geo,mat,ids.length)
+      ids.forEach((id,i)=>{mesh.setMatrixAt(i,mats[id]);mesh.setColorAt(i,colors[id])})
+      mesh.userData.crown=mat===coreMat||mat===foliage
+      mesh.castShadow=mat!==chalkMat&&mat!==ao&&mat!==blades&&mat!==foliage&&geo!==blossom&&geo!==bloom
+      mesh.receiveShadow=mat!==ao&&mat!==foliage
+      mesh.matrixAutoUpdate=false
+      mesh.computeBoundingSphere()
+      scene.add(mesh)
+    }
+  }
+  return grass
 }

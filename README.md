@@ -114,3 +114,13 @@ Wybierz w **Celach** imię, by śledzić ruch postaci na minimapie. Podejdź do 
 - **Tryb filmowy** ociepla obraz, zmienia kontrast, dodaje winietę i rozszerza kąt widzenia przy dużej prędkości. Powtórz wybór, aby powrócić do naturalnych kolorów. Ustawienie jest lokalne.
 
 Testy po zbudowaniu gry uruchom poleceniami `node tools/shop.mjs`, `node tools/neighbours.mjs` i `node tools/online.mjs`. Test online wymaga połączenia z PeerJS.
+
+## Sylwester przy boisku
+
+W Celach wybierz „NOWY ROK · Sylwek”. Podejdź do Sylwka od strony placu zabaw, użyj E lub dotknij jego imienia i wybierz „NOWY ROK”. Po pięciu sekundach odliczania możesz odpalać własne rakiety klawiszem E lub przyciskiem „Odpal”. Pokaz trwa 36 sekund razem z odliczaniem. Kończy się też po odejściu od boiska lub wybraniu „Zakończ pokaz” w menu pauzy. Pokaz i jego nocne oświetlenie działają lokalnie.
+
+## Grafika podwórka
+
+Odległe sylwetki korzystają ze wspólnej geometrii instancjonowanej i animowanych stawów. Próg zmiany szczegółowości uwzględnia pole widzenia i ma histerezę. Duże partie geometrii statycznej są dzielone przestrzennie na potrzeby kamery gracza i cieni. Profil płynności używa mapy cieni 1536 × 1536, a wysoki 2048 × 2048.
+
+Po kompilacji polecenie `node tools/estate.mjs` zapisuje kadry i raportuje liczbę wywołań rysowania oraz trójkątów. Polecenie `node tools/newYear.mjs` sprawdza zaproszenie, odliczanie, odpalenie rakiety i powrót z pokazu. Testy używają Edge w widoku telefonu i komputera.

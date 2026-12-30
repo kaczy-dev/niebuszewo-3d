@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
+  shirt:number,skin:number,hair:number,shorts:number,sport:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
   phase:number,time:number,pace:number,wave:number,blink:number[],blinkPeriod:number,older:boolean
@@ -286,7 +287,7 @@ export function person(shirt:number,identity?:number){
   }
   root.userData.speed=0
   root.userData.kick=0
-  actors.push({root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
+  actors.push({shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
     blink,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
   return root
 }
@@ -393,3 +394,79 @@ export function animatePeople(dt:number,hero:THREE.Group,firstPerson:boolean){
   }
 }
 function tempoCrouch(speed:number){return speed>.22?clips.Crouch_Fwd:clips.Crouch_Idle}
+
+// Share one draw call for distant silhouettes. The same animated joints drive
+// both representations, so stride and gesture phases survive a LOD change.
+export function crowdRenderer(scene:THREE.Scene){
+ const shell=new THREE.LatheGeometry([
+  new THREE.Vector2(0,-.5),new THREE.Vector2(.41,-.38),new THREE.Vector2(.5,.32),new THREE.Vector2(0,.5)
+ ],7)
+ const batch=new THREE.InstancedMesh(shell,new THREE.MeshLambertMaterial(),128*16)
+ batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+ batch.frustumCulled=false;batch.count=0;batch.castShadow=batch.receiveShadow=true
+ scene.add(batch)
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=64
+ const c=canvas.getContext('2d')!,shade=c.createRadialGradient(32,32,1,32,32,32)
+ shade.addColorStop(0,'#160d08ac');shade.addColorStop(.42,'#17110c65');shade.addColorStop(1,'#17110c00')
+ c.fillStyle=shade;c.fillRect(0,0,64,64)
+ const shadows=new THREE.InstancedMesh(new THREE.PlaneGeometry().rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false}),384)
+ shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadows.frustumCulled=false;shadows.count=0
+ scene.add(shadows)
+ const temp=new THREE.Matrix4(),color=new THREE.Color(),foot=new THREE.Vector3()
+ function contact(x:number,z:number,radius:number){
+  shadows.setMatrixAt(shadows.count++,temp.makeScale(radius,1,radius*.91).setPosition(x,.038,z))
+ }
+ function segment(joint:THREE.Group,y:number,z:number,w:number,h:number,d:number,tint:number){
+  temp.makeScale(w,h,d).setPosition(0,y,z).premultiply(joint.matrixWorld)
+  batch.setMatrixAt(batch.count,temp)
+  batch.setColorAt(batch.count++,color.setHex(tint))
+ }
+ return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean)=>{
+  shadows.count=batch.count=0
+  const limit=(low?17:25)/Math.tan(camera.fov*Math.PI/360)
+  for(const a of actors){
+   const {root,hips,upper,head,shirt,skin,hair,shorts,sport}=a
+   if(!root.visible||root.parent!==scene)continue
+   const distance=root.position.distanceToSquared(camera.position)
+   const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+16<=batch.instanceMatrix.count
+   // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
+   // raised interiors, riders and airborne players.
+   const pos=root.position
+   if(shadows.count<=381&&distance<38**2&&pos.y>=-.025&&pos.y<.09&&!root.userData.pose&&!root.userData.window){
+    contact(pos.x,pos.z,1.08)
+    if(distance<12**2)for(const knee of a.knees){
+     knee.localToWorld(foot.set(0,-.485,.045))
+     if(foot.y<.15)contact(foot.x,foot.z,.35)
+    }
+   }
+   hips.visible=!far
+   if(!far)continue
+   root.updateWorldMatrix(true,true)
+   segment(hips,0,0,.4,.27,.29,shorts)
+   segment(upper,.23,0,.51,.64,.34,shirt)
+   segment(head,0,0,.258,.39,.255,skin)
+   segment(head,.113,-.028,.29,.232,.28,hair)
+   for(let i=0;i<2;i++){
+    segment(a.legs[i],-.2,0,.22,.52,.245,shorts)
+    segment(a.knees[i],-.205,0,.156,.54,.161,sport?0xf0f0eb:shorts)
+    segment(a.knees[i],-.45,.05,.16,.135,.32,0x263344)
+    segment(a.arms[i],-.123,0,.168,.435,.169,shirt)
+    segment(a.elbows[i],-.161,0,.105,.421,.11,sport?skin:shirt)
+    segment(a.elbows[i],-.31,0,.089,.136,.096,skin)
+   }
+  }
+  shadows.visible=shadows.count>0
+  if(shadows.visible){
+   shadows.instanceMatrix.clearUpdateRanges()
+   shadows.instanceMatrix.addUpdateRange(0,shadows.count*16)
+   shadows.instanceMatrix.needsUpdate=true
+  }
+  batch.visible=batch.count>0
+  if(!batch.visible)return
+  for(const attr of [batch.instanceMatrix,batch.instanceColor!]){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,batch.count*attr.itemSize);attr.needsUpdate=true
+  }
+ }
+}
