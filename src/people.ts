@@ -601,12 +601,21 @@ export function crowdRenderer(scene:THREE.Scene){
     }
    }
    if(!far)continue
-   root.updateWorldMatrix(true,true)
+   // The distant batch only reads joint transforms. Skip the hidden detailed
+   // meshes and accessories here; update parents first, once per joint.
+   root.updateWorldMatrix(true,false)
+   hips.updateWorldMatrix(false,false)
+   upper.updateWorldMatrix(false,false)
+   head.updateWorldMatrix(false,false)
    segment(hips,0,0,.4,.27,.29,shorts)
    segment(upper,.23,0,.51,.64,.34,shirt)
    segment(head,0,0,.258,.39,.255,skin)
    segment(head,.113,-.028,.29,.232,.28,hair)
    for(let i=0;i<2;i++){
+    a.legs[i].updateWorldMatrix(false,false)
+    a.knees[i].updateWorldMatrix(false,false)
+    a.arms[i].updateWorldMatrix(false,false)
+    a.elbows[i].updateWorldMatrix(false,false)
     segment(a.legs[i],-.2,0,.22,.52,.245,shorts)
     segment(a.knees[i],-.205,0,.156,.54,.161,sport?0xf0f0eb:shorts)
     segment(a.knees[i],-.45,.05,.16,.135,.32,0x263344)

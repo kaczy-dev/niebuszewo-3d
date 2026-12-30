@@ -402,6 +402,19 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x+1.3,H+5.25,-3,2.55,.041,.045,chrome)
     for(let n=-4;n<=4;n++)box(x+1.3+n*.29,H+5.25,-3,.032,.04,.84+n*.075,chrome)
   }
+  const dado=0x789688, stripe=0x37534a, plaster=0xe5dcc4
+  // The projecting bay only covers the central 5.16 m of the 6.8 m
+  // stairwell. Keep its exposed shoulders and downpipes with the shell,
+  // even when an entire group of interior landings is culled.
+  for(let f=0;f<12;f++){
+    const y=f*floorHeight
+    for(const a of [-1,1]){
+      box(a*2.15,y+1.44,-.1,2.5,2.88,.24,plaster,render,true)
+      box(a*2.15,y+1.44,.024,2.46,2.84,.11,0xafa18b,render)
+      box(a*3.21,y+1.44,.162,.116,2.88,.12,0x787970)
+      box(a*3.21,y+.52,.16,.15,.082,.16,dark)
+    }
+  }
   batch()
   // The concrete shell is recessed enough to show individual panel joints.
   for(const s of [-1,1]){
@@ -546,7 +559,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // elevation. Keep both at corners, above the roof and inside the building.
   function updateFacade(eye:THREE.Vector3){
     const sheltered=Math.abs(eye.x)<31&&eye.y>=0&&eye.y<H-.2
-    const inCore=Math.abs(eye.x)<3.5&&eye.z<.5&&eye.z> -9
+    const inFlat=eye.x< -3.4&&eye.x> -16&&eye.y>8.8*floorHeight&&eye.y<10.2*floorHeight
+    const inCore=(Math.abs(eye.x)<3.5||inFlat)&&eye.z<.5&&eye.z> -9.8
     for(let i=0;i<stairGroups.length;i++){
       const delta=eye.y-(i*3+1.5)*floorHeight
       stairGroups[i].visible=inCore?Math.abs(delta)<floorHeight*2.85:i===0&&eye.z> -4&&Math.abs(eye.x)<35
@@ -554,7 +568,6 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     back.visible=!sheltered||eye.z<.3
     front.visible=!sheltered||eye.z> -13.3
   }
-  const dado=0x789688, stripe=0x37534a, plaster=0xe5dcc4
   function lamp(y:number,z:number){
     box(0,y-.045,z,1.08,.09,.28,dark)
     box(0,y-.106,z,.98,.088,.22,0xffefbf,glow)
@@ -597,13 +610,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(a*3.27,y+.054,-1.7,.04,.108,3.4,dark)
       flat(a*3.23,y,-1.85,f*4+(a===1?2:1))
       box(a*1.77,y+1.44,-4.84,.025,2.88,2.88,dado,wall)
-      box(a*2.15,y+1.44,-.1,2.5,2.88,.24,plaster,render,true)
       box(a*2.15,y+.655,-.23,2.5,1.31,.03,dado,wall)
       box(a*2.15,y+.055,-.26,2.5,.11,.04,dark)
       box(a*2.15,y+1.32,-.24,2.5,.04,.03,stripe)
-      box(a*2.15,y+1.44,.024,2.46,2.84,.11,0xafa18b,render)
-      box(a*3.21,y+1.44,.162,.116,2.88,.12,0x787970)
-      box(a*3.21,y+.52,.16,.15,.082,.16,dark)
     }
     if(f){
       box(0,y+1.44,-.11,1.8,2.88,.24,ivory,render,true)

@@ -20,7 +20,7 @@ try{
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
 
  await p.locator('#go').tap()
- for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',-9,33,1.57,-.09]]){
+ for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',314,433,0,-.09]]){
   await warp(x,z,yaw)
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)
@@ -40,6 +40,7 @@ try{
    await p.evaluate(()=>document.querySelector('#hud').hidden=true)
    await shot('profile-'+name)
   }
+  await p.evaluate(()=>document.querySelector('#hud').hidden=false)
   assert.ok(result.calls>0&&result.triangles>0,'Missing render counters')
  }
  // Same position at the sideline, 36 camera headings with both shadow phases.
@@ -76,13 +77,29 @@ try{
     peak=Math.max(peak,sample.triangles)
    }
    frameTimes.sort((a,b)=>a-b)
-   return {metres:+(qa.state().z-start).toFixed(2),p95:Math.round(frameTimes[113]),calls:Math.round(calls/120),triangles:Math.round(total/120),peak}
+   return {metres:+(qa.state().z-start).toFixed(2),p95:Math.round(frameTimes[113]),worst:Math.round(frameTimes[119]),over50ms:frameTimes.filter(t=>t>50).length,calls:Math.round(calls/120),triangles:Math.round(total/120),peak}
   })
   console.log('walk',walk)
   assert.ok(walk.metres>1,'Player blocked on pavement')
   await shot('profile-walk')
  }finally{await p.keyboard.up('w')}
- await warp(-33,11,Math.PI/2)
+ // Stream a neighbouring area while recording the cost of the transition.
+ const streaming=await p.evaluate(async()=>{
+  const delta=[]
+  let prev=performance.now()
+  for(const x of [-120,0]){
+   qa.warp(x,0,9,0)
+   for(let i=0;i<60;i++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const now=performance.now()
+    delta.push(now-prev);prev=now
+   }
+  }
+  delta.sort((a,b)=>a-b)
+  return {p95:Math.round(delta[113]),worst:Math.round(delta[119]),over50ms:delta.filter(t=>t>50).length}
+ })
+ console.log('streaming',streaming)
+ await warp(-46,11,Math.PI/2)
  await p.evaluate(()=>qa.look(-.24))
  await p.waitForTimeout(350)
  await shot('profile-car')

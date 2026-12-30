@@ -25,6 +25,9 @@ function overlaps(path:number[][]){
 export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
  let group:T.Group|undefined,collider:R.Collider|undefined
  let rows:Row[]=[],blocks:Row[]=[],cx=0,cz=0,version=0,busy=false
+ // Only successful commits move cx/cz. Retry failed automatic stream requests
+ // locally with backoff, without delaying explicit map jumps or other areas.
+ let failedX=0,failedZ=0,retryAt=0,retryDelay=0
  const cache=new Map<string,Row[]>()
  const ground=new T.Mesh(new T.PlaneGeometry(1100,1100),lawn)
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true
@@ -200,6 +203,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    if(collider)world.removeCollider(collider,false)
    collider=walls.length?world.createCollider(R.ColliderDesc.trimesh(new Float32Array(walls),new Uint32Array(indices))):undefined
    group=nextGroup;scene.add(group);rows=next;blocks=buildings;cx=x;cz=z
+   retryAt=retryDelay=0
    cache.clear();ids.forEach((id,i)=>cache.set(id,tiles[i]))
    const [a,b]=fromOSM(x,z);ground.position.set(Math.round(a/5)*5,-.075,Math.round(b/5)*5)
    return true
@@ -212,7 +216,18 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
   },
   update(x:number,z:number){
    if(!busy&&Math.max(Math.abs(x-cx),Math.abs(z-cz))>100){
-    void load(x,z,true).then(ok=>{if(!ok&& !busy){cx=x;cz=z}}).catch(console.warn)
+    const nearby=Math.hypot(x-failedX,z-failedZ)<80
+    if(nearby&&performance.now()<retryAt)return
+    const request=load(x,z,true),token=version
+    const defer=()=>{
+     if(token!==version)return
+     retryDelay=nearby&&retryDelay?Math.min(30000,retryDelay*2):2000
+     failedX=x;failedZ=z;retryAt=performance.now()+retryDelay
+    }
+    void request.then(ok=>{if(!ok)defer()},error=>{
+     if(token!==version)return
+     defer();console.warn(error)
+    })
    }
   },
   arrivalYaw(x:number,z:number){
