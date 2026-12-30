@@ -43,8 +43,8 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  stick.onpointercancel=stick.onpointerup=stick.onlostpointercapture=releaseStick
  window.addEventListener('resize',()=>{if(owner>=0)rect=stick.getBoundingClientRect()})
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
- for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
-  const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'
+ for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['KeyY','Sąsiad'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
+  const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'||code==='KeyY'
   pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
   const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
   if(names[code])b.setAttribute('aria-label',names[code])

@@ -6,7 +6,7 @@ import type {Row} from './cityGround'
 import './atlas.css'
 
 const fold=(s:string)=>s.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
-export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>void,pause:()=>void,resume:()=>void){
+export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>void,pause:()=>void,resume:()=>void,reputation:()=>number){
  const panel=document.createElement('div')
  panel.id='atlas'
  panel.innerHTML=`<div id="mini" title="Mapa · N"></div><div class="atlasBar"><button id="find" title="Znajdź adres · J">Szukaj</button><button id="tune" title="Radio · T">Radio</button></div>`
@@ -22,7 +22,7 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  const input=search.querySelector('input')!,list=search.querySelector('#places')!
  let overview:Row[]=[],places:Record<string,[number,number]>={},names:string[]=[],keys:string[]=[]
  const map=cityMap(panel.querySelector('#mini')!,full=>full?overview.concat(rows()):rows(),jump)
- cityRadio(tune,()=>hud.querySelector('#place')?.textContent||'Szczecin')
+ cityRadio(tune,()=>hud.querySelector('#place')?.textContent||'Szczecin',reputation)
  const dialogs=[search,document.querySelector<HTMLDialogElement>('.cityAtlas')!,document.querySelector<HTMLDialogElement>('#cityRadio')!]
  for(const d of dialogs){
   d.addEventListener('keydown',e=>e.stopPropagation())

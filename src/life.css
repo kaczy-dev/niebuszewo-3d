@@ -28,6 +28,7 @@
 #touch button:active{background:#b97724}
 #touch .actions button{height:52px}
 #touch #keyKeyE{color:#151c1e;background:#ffca71}
+#touch #keyKeyY{position:absolute;bottom:calc(100% + 6px);left:0;right:0;height:44px;background:#1a4144;border:1px solid #ffca71}
 .mobile #map,.mobile canvas#radar{width:92px;top:8px;right:10px}
 .mobile #target{top:104px;right:10px;font-size:11px}
 .mobile #place{top:8px;left:10px;font-size:11px;padding:6px}

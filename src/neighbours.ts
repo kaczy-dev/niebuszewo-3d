@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {person} from './people'
 import type {Goal} from './street'
+import type {Deed} from './social'
 
 type Point=[number,number]
 type Say=(name:string,text:string)=>void
@@ -114,6 +115,15 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   say(names[i],line);nextVoice=clock+7
   return true
  }
+ const recoil=residents.map(()=>0)
+ function encounter(){
+  const i=nearest()
+  if(i<0)return
+  return {name:names[i],talk,react(deed:Deed){
+   if(deed==='hit')recoil[i]=.65
+   nextVoice=clock+5
+  }}
+ }
  function update(dt:number,free:boolean,canSpeak:boolean){
   clock+=dt
   const upstairs=Math.abs(feet.x)<3.5&&feet.z<0&&feet.z> -9&&Math.abs(feet.y-11.52)<1.32
@@ -167,6 +177,11 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    if(run&&feet.distanceTo(maz.position)<14){say(names[0],conversations[0][0]);scolded=true}
   }
   residents.forEach((m,i)=>{
+   if(recoil[i]>0){
+    recoil[i]=Math.max(0,recoil[i]-dt)
+    m.userData.lean=-.55*Math.sin(Math.PI*recoil[i]/.65)
+    m.userData.squat=.6*Math.sin(Math.PI*recoil[i]/.65)
+   }
    const dist=m.position.distanceTo(feet)
    m.visible=dist<54
    labels[i].visible=dist<8&&dist>2.25;labels[i].scale.set(1.52,.3,1).multiplyScalar(clamp(dist*.22,.43,1))
@@ -176,6 +191,6 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {goals,update,talk,get action(){const i=nearest();return i<0?'':names[i].split(' · ')[0]},
+ return {goals,update,talk,encounter,get action(){const i=nearest();return i<0?'':names[i].split(' · ')[0]},
   get state(){return {goals,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

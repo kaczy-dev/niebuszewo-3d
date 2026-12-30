@@ -9,7 +9,18 @@ const hosts=[
  'Pozdrowienia dla pasażerów z placu Rodła. Wasz tramwaj właśnie odjechał, ale następny już dzwoni!'
 ]
 
-export function cityRadio(button:HTMLButtonElement,report:()=>string){
+const praise=[
+ 'Mazanowa potwierdza, że można na ciebie liczyć. Na dowód przez minutę nie wyglądała przez okno.',
+ 'Kaczak przyznał ci Złotą Siatkę za zasługi sąsiedzkie. Do odbioru w Ance, ziemniaki osobno.',
+ 'Na zebraniu wspólnoty ktoś powiedział o tobie coś miłego. Protokolant poprosił o powtórzenie.'
+]
+const warnings=[
+ 'Uwaga, wracasz na osiedle. Bruno schował już portfel. Teraz szuka spodni, w których go schował.',
+ 'Mazanowa uruchomiła monitoring. Na razie analogowy, dwie sąsiadki i lornetka.',
+ 'Kaczak wzywa cię na dywanik. Dywanik od rana wisi na trzepaku.'
+]
+
+export function cityRadio(button:HTMLButtonElement,report:()=>string,reputation=()=>0){
  const dialog=document.createElement('dialog')
  dialog.id='cityRadio'
  dialog.setAttribute('aria-labelledby','radioName')
@@ -48,6 +59,7 @@ export function cityRadio(button:HTMLButtonElement,report:()=>string){
  const polish=()=>synth?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith('pl'))
  let running=false,paused=false,index=0,edition=0,timer=0,url='',epoch=0
  let tracks:File[]=[]
+ let lastRep=0,bulletin=0
  let voice:SpeechSynthesisUtterance|undefined
  function refresh(){
   dialog.classList.toggle('on-air',running&&!paused)
@@ -65,7 +77,11 @@ export function cityRadio(button:HTMLButtonElement,report:()=>string){
  }
  function announce(){
   silence()
-  const line=hosts[edition++%hosts.length]+' '+report()
+  const rep=reputation()
+  const gossip=rep<0?warnings:praise
+  const localNews=rep!==0&&(rep!==lastRep||edition%2===1)
+  const line=localNews?'Radio Balkon. '+gossip[bulletin++%gossip.length]:hosts[edition%hosts.length]+' '+report()
+  lastRep=rep;edition++
   const local=polish()
   news.textContent=line+(local?'':'  •  Brak lokalnego polskiego głosu.')
   if(local&&running&&!paused){

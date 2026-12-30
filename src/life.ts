@@ -4,6 +4,7 @@ import type {street,Goal} from './street'
 import type {Vector3} from 'three'
 import {cabinets,station} from './arcade'
 import {locals,spots} from './pub'
+import {resolveDeed,type Relations,type Deed} from './social'
 
 export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[]){
  const box=document.createElement('dialog');box.id='quest';document.body.append(box)
@@ -11,7 +12,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
+ const progress={antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[]}
  function refresh(){try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}}
  refresh()
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
@@ -45,6 +46,22 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const b=document.createElement('button');b.className='close';b.textContent='×';b.setAttribute('aria-label','Zamknij');b.onclick=close;box.append(b)
  }
  box.oncancel=e=>{e.preventDefault();close()}
+ function social(npc:{name:string,talk:()=>boolean,react:(deed:Deed)=>void}){
+  const {name}=npc
+  const debt=progress.relations[name]?.owed
+  const status=()=>'<br><b>Portfel '+progress.cash+' zł · Reputacja '+progress.rep+'</b>'
+  const act=(deed:Deed)=>{
+   const line=resolveDeed(progress,name,deed)
+   save();npc.react(deed)
+   page(name,line+status(),[['Wróć na osiedle',close]])
+  }
+  page(name,(debt?'Masz do oddania '+debt+' zł.':'Jak się zachowasz?')+status(),[
+   ['Porozmawiaj',()=>{close();npc.talk()}],
+   [debt?'Oddaj '+debt+' zł':'Pomóż z zakupami',()=>act('help')],
+   ['Okradnij',()=>act('steal')],['Oszukaj',()=>act('lie')],
+   ['Zaatakuj',()=>act('hit')],['Odejdź',close]
+  ])
+ }
  function finish(win:boolean,line:string){
   const skill=[1,2,0,0,1,1,2,2,1][job]!
   if(win){progress.xp[skill]=Math.min(5,progress.xp[skill]!+1);if(!progress.done.includes(job))progress.done.push(job);save()}
@@ -241,7 +258,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {refresh,invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {refresh,social,get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

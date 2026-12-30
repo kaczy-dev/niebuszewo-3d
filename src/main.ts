@@ -160,7 +160,7 @@ async function init(){
    world.step()
   }catch{notify('Nie udało się pobrać mapy')}
   finally{travelling=false;menu(false)}
- },()=>{menu(true);el('#menu').hidden=true},()=>{if(!travelling)menu(false)})
+ },()=>{menu(true);el('#menu').hidden=true},()=>{if(!travelling)menu(false)},()=>city.reputation)
  function look(dx:number,dy:number){
   if(!playing)return
   const change=rig.rotate(dx,dy)
@@ -420,6 +420,7 @@ async function init(){
   else if(atPitch()&&!climate.active){if(lobby.guest){notify('Mecz rozpoczyna gospodarz.');return}sport.start();pitchWarp(0,28.5,Math.PI);pitch=touch?-.49:-.31}
   else if(!sport.playing)gestureMenu()
  }
+ const socialAllowed=()=>!party.active&&!climate.active&&!sport.playing&&!fleet.moving&&!city.riding&&!city.sitting
  const budget=frameBudget()
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
@@ -462,6 +463,11 @@ async function init(){
   switch(e.code){
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
    case 'KeyE':interact();break
+   case 'KeyY':{
+    const npc=socialAllowed()&&yard.neighbours96.encounter()
+    if(npc)city.social(npc)
+    break
+   }
    case 'KeyX':endParty();break
    case 'KeyZ':gestureMenu();break
    case 'KeyF':torch=!torch;break
@@ -683,7 +689,9 @@ async function init(){
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
     :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko w wyszukiwarce':''
-  msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt:'')
+  const socialName=socialAllowed()&&yard.neighbours96.action
+  if(touch)el('#keyKeyY').hidden=!socialName
+  msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
   msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
   if(params.has('qa'))renderer.info.reset()
