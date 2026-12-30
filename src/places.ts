@@ -39,7 +39,86 @@ export function places(scene:T.Scene,solid:Solid){
   m.position.set(-127.22,.56,z);m.rotation.y=Math.PI/2+(z<33?-.65:.65);scene.add(m)
  }
  sign('ul. Tarczowa',-125.38,2.94,33,3.3,.52,Math.PI/2)
- sign('Tarczowa',-123.22,2.1,27,2.35,.49,Math.PI/2)
+ sign('Sosnowa',-123.22,2.1,27,2.35,.49,Math.PI/2)
+ for(const [x,z] of [[-114.2,58.8],[-46.9,64.1]]){
+  box(x,1.53,z,.092,3.06,.092,iron)
+  box(x,2.86,z,2.5,.51,.08,iron)
+  for(const s of [-1,1]){
+   sign('Tarczowa',x,2.86,z+s*.05,2.48,.49,s>0?0:Math.PI)
+   if(x< -100)sign('Sosnowa',x+s*.059,2.3,z,2.46,.49,s*Math.PI/2)
+  }
+  if(x< -100)box(x,2.3,z,.09,.51,2.5,iron)
+ }
+ for(let i=0;i<7;i++)box(-110,.033,60.4+i,3,.016,.51,0xece7cf)
+ // Enamel fascia, worn plinth and bottle silhouettes behind the shopfront.
+ const reflections=document.createElement('canvas')
+ reflections.width=512;reflections.height=192
+ const ctx=reflections.getContext('2d')!
+ const horizon=ctx.createLinearGradient(0,0,0,192)
+ horizon.addColorStop(0,'#c7e2ff99');horizon.addColorStop(.62,'#d7efff38');horizon.addColorStop(1,'#19263460')
+ ctx.fillStyle=horizon;ctx.fillRect(0,0,512,192)
+ for(let i=0;i<4;i++){
+  const y=30+Math.sin(i*3.8)*25
+  ctx.fillStyle='#19253259';ctx.fillRect(i*153,y,139,192)
+  ctx.fillStyle='#d0ddee49'
+  for(let j=0;j<4;j++)for(let n=0;n<7;n++)ctx.fillRect(i*153+8+j*32,y+9+n*20,17,11)
+ }
+ for(let x=0;x<512;x+=127){
+  ctx.fillStyle='#efffff35';ctx.beginPath();ctx.moveTo(x+65,0);ctx.lineTo(x+94,0)
+  ctx.lineTo(x+24,192);ctx.lineTo(x+8,192);ctx.fill()
+ }
+ const glass=new T.CanvasTexture(reflections);glass.colorSpace=T.SRGBColorSpace;glass.anisotropy=4
+ const glazing=new T.MeshBasicMaterial({map:glass,transparent:true,depthWrite:false})
+ const shopX=-100
+ const shop=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,stop=false)=>
+   box(shopX+x,y,50+z,w,h,d,c,stop)
+ shop(0,1.78,-4,13.8,3.56,8,0xc3ac84,true)
+ shop(0,.27,-4,13.94,.54,8.12,0x645c54)
+ shop(0,3.66,-3.65,14.4,.22,9.3,0x3d4746)
+ shop(0,3.82,-3.65,14.5,.11,9.4,0x989385)
+ shop(0,3.07,.15,13.7,.89,.26,0x702d28)
+ sign('MONOPOLOWY',-103.8,3.07,50.29,5.75,.71,0,'#742722')
+ sign('U FISZA',-97.4,3.07,50.29,6.52,.71,0,'#742722')
+ sign('U FISZA',-106.92,2.58,46,5.7,1.03,-Math.PI/2,'#742722')
+ for(const s of [-1,1]){
+  const pane=new T.Mesh(new T.PlaneGeometry(5.15,1.88),glazing)
+  pane.position.set(shopX+s*3.86,1.58,50.254);scene.add(pane)
+  shop(s*3.86,1.57,.07,5.16,1.93,.11,0x243b3d)
+  shop(s*3.86,.58,.21,5.34,.1,.46,0xded7c0)
+  for(let n=0;n<3;n++){
+   const y=.73+n*.56
+   shop(s*3.86,y,.18,5.06,.047,.16,0x887354)
+   for(let j=0;j<21;j++){
+    const x=s*(1.55+j*.225),h=.178+((j*7+n)%4)*.03
+    const glass=[0x304231,0x572d18,0x516654,0x886538][(j+n*3)%4]
+    shop(x,y+h/2,.18,.124,h,.12,glass)
+    shop(x,y+h+.053,.18,.059,.11,.06,glass)
+    shop(x,y+.105,.247,.115,.091,.012,(j+n)%3?cream:rust)
+   }
+  }
+  for(let j=0;j<=4;j++)shop(s*(1.27+j*1.29),1.58,.29,.074,2.02,.08,teal)
+  shop(s*1.01,1.28,.14,.12,2.56,.22,teal)
+  shop(s*.47,1.28,.11,.91,2.55,.18,teal)
+  shop(s*.47,1.51,.213,.77,1.76,.04,0x42565b)
+  shop(s*.15,1.12,.29,.044,.46,.092,0xcbb277)
+  shop(s*6.7,1.77,.68,.096,3.54,.096,iron)
+ }
+ for(let i=0;i<34;i++){
+  const x=-6.6+i*.4,c=i%2?0xa63324:0xe9d8b7
+  shop(x,2.61,.64,.4,.072,.84,c)
+  shop(x,2.526,1.05,.4,.15,.043,c)
+ }
+ for(const s of [-1,1]){
+  shop(s*3.8,3.48,.57,2.8,.081,.21,iron)
+  shop(s*3.8,3.425,.57,2.63,.045,.147,0xffefcf)
+  for(let i=0;i<3;i++){
+   shop(s*5.65,.18+.34*i,.65,.82,.32,.61,0x485c42)
+   for(let j=-2;j<=2;j++)shop(s*5.65+j*.139,.21+.34*i,.965,.096,.112,.02,0x232e24)
+   shop(s*5.65,.33+.34*i,.65,.87,.046,.64,0x637953)
+  }
+ }
+ sign('10 – 22',-99.5,1.75,50.25,.69,.32,0)
+ shop(0,.054,.78,2.86,.108,1.56,0xa9a292)
  box(-123.32,1,27,.08,2,.08,iron)
  box(-124,.023,24,2.5,.04,56,0x999788)
  for(let i=0;i<7;i++)box(-122+i,.022,30,.54,.015,2.6,0xebe2cb)

@@ -20,7 +20,7 @@ Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po s
 
 W menu wybierz porę roku, pogodę i wydarzenie. Zimą A i D lub drążek sterują sankami. Wystarczą trzy bramki z pięciu. Latem biegnij za znacznikami, jesienią zbieraj kasztany, a wiosną pisanki. Zwycięstwo daje 5 zł i punkt sprintu do limitu pięciu punktów. Przez Esc lub przycisk pauzy można przerwać zawody.
 
-- **Klatki**. Numer 43 ma otwierane drzwi. Pozostałe 63 wejścia w grze prowadzą do wspólnego modelu klatki przez E. Na parterze użyj E przy drzwiach, by wrócić pod wybrany adres. Dotyczy to również niższych bloków, które korzystają z takiej samej liczby pięter wewnątrz. Numeracja i rozmieszczenie są umowne.
+- **Klatki**. Numer 43 ma otwierane drzwi. Pozostałe 63 wejścia w grze prowadzą do wspólnego modelu klatki przez E. Na parterze użyj E przy drzwiach, by wrócić pod wybrany adres. Dotyczy to również niższych bloków, które korzystają z takiej samej liczby pięter wewnątrz. Numeracja i rozmieszczenie są umowne. Z [obrysu 56447482](https://www.openstreetmap.org/way/56447482) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL) pochodzą liczba kondygnacji oraz przybliżona szerokość i głębokość czterech ryzalitów. Blok w grze ma 64 m zamiast ok. 91 m. Wejścia pozostają w pozycjach rozgrywki. Kolory, anteny i wykończenie są interpretacją lat 90.
 - **Pojazdy**. Wybierz na minimapie samochód, rower lub KuKirin. Naciśnij E obok pojazdu. Samochód i hulajnoga mają gaz, hamowanie i cofanie pod W/S. Skręcaj A/D, zwolnij i wysiądź przez E. Na telefonie użyj drążka. Hulajnoga jest współczesnym dodatkiem do realiów lat 90. Model jazdy jest zręcznościowy.
 - **Graffiti**. Na ścianie na lewo od klatki 43 naciśnij E. Rysuj, wpisz tekst lub zmień kolor, potem zapisz obraz. Wpisy pozostają w tej przeglądarce.
 - **Spożywczy**. U Basi można kupić lub ukraść batonik. Po kradzieży spada reputacja, a kolejne zakupy wymagają oddania towaru lub uregulowania długu.
@@ -90,3 +90,13 @@ Po zbudowaniu uruchom `npm run preview`, a w osobnym terminalu `node tools/qa.mj
 Mapa 300 × 300 m jest autorską interpretacją miejsca. [Zdjęcie bloku z 2022 r.](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), [widok okolicy z 2011 r.](https://zbc.ksiaznica.szczecin.pl/publication/55229) oraz [dane o wysokości](https://cleanwhale.pl/budynki/szczecin/ulica/lucznicza/43) są współczesnymi punktami odniesienia. Położenie boiska, elewacje, szczegóły klatki i okoliczne drogi są przybliżone. Autorską scenę uzupełniają [materiały i animacje CC0](MATERIALS.md). Nie dołączono cudzych zdjęć ani tekstur z map.
 
 Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Część tekstur jest generowana w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Jeden czerwony samochód przy zachodniej ulicy jest grywalny. Pozostałe auta stanowią element scenerii.
+
+## Zachodnia część mapy
+
+Przebieg [Sosnowej](https://www.openstreetmap.org/way/23459361) z bocznymi odcinkami i [Tarczowej](https://www.openstreetmap.org/way/56447335) opracowano według © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Skrzyżowanie z ok. 205 m na zachód i 61 m na południe od punktu odniesienia przeniesiono na (-119, 64) w obrębie mapy. Odległości, budynki, detale ulic i szyldy są interpretacją. W Celach można wybrać obie ulice.
+
+## Plan lokalu „U Fisza”
+
+- Gotowa jest zewnętrzna bryła fikcyjnego sklepu przy Tarczowej z szyldami i witryną.
+- Zaplanowane są dostępne wnętrze sklepu monopolowego, lada, regały, sprzedawca i godziny otwarcia.
+- Dwa pokoje na zapleczu mają pomieścić automaty zręcznościowe oraz symulowane maszyny hazardowe z żetonami bez wartości pieniężnej. Osobne oświetlenie, animowane bębny i przyciski dotykowe.

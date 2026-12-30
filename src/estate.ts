@@ -1,3 +1,4 @@
+import {streets,streetName} from './west'
 import * as THREE from 'three'
 
 type Pen = CanvasRenderingContext2D
@@ -102,14 +103,43 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;scene.add(mesh)
   }
   surface(0,0,360,360,0,grass,3.8)
-  for(const z of [-115,-23,64,132]) surface(0,z,310,7,.005,asphalt,3.6)
-  for(const x of [-119,-42,42,119]){
+  surface(16.7,-23,276.6,7,.005,asphalt,3.6)
+  for(const z of [-115,132]) surface(0,z,310,7,.005,asphalt,3.6)
+  surface(56.5,64,197,7,.005,asphalt,3.6)
+  // Project world UVs onto each strip to keep aggregate continuous across seams.
+  for(const [i,[x,z,u,v]] of streets.entries()){
+    const angle=Math.atan2(x-u,v-z),len=Math.hypot(u-x,v-z)
+    const mx=(x+u)/2,mz=(z+v)/2
+    const road=new THREE.PlaneGeometry(7,len+.55)
+    road.rotateX(-Math.PI/2);road.rotateY(-angle);road.translate(mx,.016+i*.0008,mz)
+    const p=road.attributes.position
+    for(let j=0;j<p.count;j++)road.attributes.uv.setXY(j,p.getX(j)/3.6,-p.getZ(j)/3.6)
+    const mesh=new THREE.Mesh(road,asphalt);mesh.receiveShadow=true;scene.add(mesh)
+    const nx=(v-z)/len,nz=(x-u)/len
+    for(const s of [-1,1]){
+      for(let j=4;j<len-4;j++){
+        const a=x+(j+.5)*(u-x)/len,b=z+(j+.5)*(v-z)/len
+        if(Math.abs(b+23)<4||Math.abs(b-97)<4||Math.abs(b-30)<2||i===1&&Math.abs(b-42)<3||i===6&&Math.abs(a+110)<2)continue
+        box(a+s*nx*3.54,.064,b+s*nz*3.54,.17,.12,.98,0xb7b2a7,-angle,stone)
+      }
+    }
+  }
+  for(const x of [-42,42,119]){
     surface(x,0,7,310,.008,asphalt,3.6)
     for(const sign of [-1,1]) for(const [a,b] of [[-111,-27],[-19,60],[68,128]])
-      box(x+sign*3.55,.055,(a+b)/2,.18,.11,b-a,0xaaa79c,0,stone)
+      {
+        const end=x===-42&&sign<0&&b===60?55:b
+        box(x+sign*3.55,.055,(a+end)/2,.18,.11,end-a,0xaaa79c,0,stone)
+      }
   }
   for(const z of [3,56,-17,71,-107])surface(0,z,218,2.4,.012,paving,2.4)
   for(const x of [-108,-67,-18,18,67,108]) surface(x,27,2.3,88,.015,paving,2.4)
+  surface(-100,52.7,14.4,5.4,.019,paving,2.4)
+  surface(-114.38,29,2.12,60,.014,paving,2.4)
+  surface(-111,24,3.8,31,.016,asphalt,3.6)
+  surface(-113,42,6,5,.018,asphalt,3.6)
+  for(let n=0;n<6;n++)box(-111,.028,9+n*6,3.7,.01,.095,0xd4cfbb)
+  for(let n=0;n<6;n++)shadow(-106+n*2.35,50,5.4,2.45)
   surface(0,6.6,2.6,13.2,.018,paving,2.4)
   for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
@@ -230,7 +260,14 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const a=rand()*tau
     const near=Math.hypot(x,z-25)<65&&w>1
     part(near?volume:distantVolume,coreMat,x,y,z,w,h,w,tint,a)
-    const count=near?(w<2?24:12):5
+    if(near&&w>2&&h>2){
+      for(let j=0;j<7;j++){
+        const angle=a+2.4*j,spread=.32*w
+        part(distantVolume,coreMat,x+spread*Math.sin(angle),y+h*(j-3)*.06,z+spread*Math.cos(angle),
+          w*.46,h*(.31+.12*Math.sin(angle)),w*.41,tint,angle)
+      }
+    }
+    const count=near?(w<2?24:18):5
     for(let i=0;i<count;i++){
       const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=.38*Math.sqrt(1-4*dy*dy)
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.85,z+w*r*Math.cos(phi),
@@ -275,13 +312,14 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     if(Math.abs(x)<70&&z>-29&&z<74) continue
     if([42,119,108,67,18].some(v=>Math.abs(Math.abs(x)-v)<4))continue
     if([-115,-23,64,132,3,56,-17,71,-107].some(v=>Math.abs(z-v)<4))continue
+    if(streetName(x,z)||Math.abs(x+100)<11&&Math.abs(z-46)<10)continue
     if([-93,-43,84,115].some(v=>Math.abs(z-v)<8))continue
     if((Math.abs(Math.abs(x)-80)<8||Math.abs(Math.abs(x)-135)<8)&&z>-14&&z<56)continue
     tree(x,z,7+rand()*9)
   }
   for(const s of [-1,1]){
     for(const [x,z,h] of [[5,73,9],[17,74,14],[25,59,7],[32,72,13],[52,74,11],[61,60,8],[66,72,16],[57,46,16],[63,31,9],[56,13,12],[61,-4,9],[49,-14,8]]){
-      tree(s*x,z+rand()*.65,h+rand()*2)
+      tree(s*x,(s<0&&x===61&&z===60?52:z)+rand()*.65,h+rand()*2)
     }
     for(let n=0;n<28;n++){
       const x=s*(2+n*1.05),z=58.6+rand()*.72
@@ -495,6 +533,30 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     box(s*16,2.49,8.11,1.48,.36,.04,0x767d74)
     part(plane,enamel,s*16,2.49,8.135,1.46,.345,1,0xffffff)
   }
+  // Street furniture, cast iron access covers and recessed drains.
+  for(let i=0;i<5;i++){
+    const x=-110+i*14,z=64-(x+119)*5/77
+    for(const s of [-1,1]){
+      const b=z+s*3.12
+      box(x,.025,b,.54,.021,.42,0x353330)
+      for(let k=-3;k<=3;k++)box(x+k*.065,.041,b,.024,.016,.365,0x766e61)
+    }
+    part(pole,paint,x+3,.024,z,.63,.009,.63,0x49443e)
+    for(let k=-2;k<=2;k++)box(x+3,.028,z+k*.075,.35,.006,.02,0x635e54)
+  }
+  for(const [x,z] of [[-114,8],[-114,39],[-114,76],[-124.5,53],[-97,57.5],[-71,56],[-51,55],[-126,84]]){
+    part(pole,stone,x,3.55,z,.21,7.1,.21,0xc0b8a7)
+    part(pole,paint,x,.34,z,.3,.68,.3,0x565956)
+    solid(x,3.55,z,.21,7.1,.21)
+    const dx=x===-114?-1:x< -120?1:0,dz=dx?0:1
+    box(x+dx*.92,7.05,z+dz*.92,dx?2:.075,.08,dx?.075:2,0x494d4a)
+    box(x+dx*1.94,7.02,z+dz*1.94,dx?.97:.41,.23,dx?.41:.97,0x596062)
+    box(x+dx*1.94,6.88,z+dz*1.94,dx?.86:.33,.09,dx?.33:.86,0xffefc7)
+    shadow(x,z,1.4,1.4)
+  }
+  for(const z of [12,18,24,36])car(-111,z,z===18?-1:1,z!==24)
+  for(const z of [5,17,35,48])tree(-109.5,z,7+rand()*2)
+  for(const x of [-103,-89,-67,-55])tree(x,70.5,8+rand()*3)
   playground()
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
     const mesh=new THREE.InstancedMesh(geo,mat,mats.length)

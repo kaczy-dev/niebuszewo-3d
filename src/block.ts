@@ -200,6 +200,45 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const panel=[0xbab5a5,0xcac5b9,0xc5c1b6,0xbfbcae,0xb4b2a7]
   const panes=[0x627780,0x40525b,0x37484e,0x7d8988,0x4a585b,0x586365]
   const pick=(a:number[])=>a[Math.floor(rand()*a.length)]
+  // OSM 56447482: four stair bays ~5.2 m wide, projecting ~2.5 m.
+  // Align with the existing compressed street and keep the ground portals clear.
+  const bays=[-25.6,-12.8,0,12.8]
+  const depth=2.48
+  const channel=shaded(render,2,2,.34)
+  channel.normalMap=render.normalMap
+  channel.normalScale.copy(render.normalScale)
+  for(const [index,x] of bays.entries()){
+    const band=[0x935846,0x966448,0x985e49,0x935846][index]
+    const base=2.61
+    box(x,(H+base)/2,depth/2,5.16,H-base,depth,0x857c6e,render)
+    box(x,base+.08,depth/2,5.32,.16,depth+.19,0x72685b,stone)
+    box(x,H+.13,depth/2,5.41,.28,depth+.32,0xc0b29d,render)
+    box(x,H+.31,depth/2,5.52,.085,depth+.4,dark)
+    for(const a of [-1,1]){
+      box(x+a*2.52,1.3,1.12,.15,2.6,2.14,0x9b9080,render)
+      box(x+a*2.52,.18,1.12,.16,.36,2.16,dark,stone)
+      box(x+a*2.42,H/2+1.4,depth+.09,.23,H-2.8,.21,ivory,render)
+    }
+    for(let f=1;f<12;f++){
+      const y=f*floorHeight
+      box(x,y+1.43,depth+.03,4.78,2.84,.08,0x565c59,channel)
+      for(const a of [-1,1]){
+        box(x+a*1.73,y+1.43,depth+.12,1.13,2.85,.19,band,channel)
+        box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,0xb4ac9a,render)
+      }
+      windowUnit(x,y+1.54,depth+.1,1,1.94,1.92,true)
+      box(x,y+.22,depth+.16,2.28,.39,.11,0x797e74,channel)
+      box(x,y+.024,depth+.19,4.9,.05,.11,dark)
+    }
+    // Lift motor rooms and terrestrial TV aerials.
+    box(x,H+1.16,-4,4.24,2.1,4.8,0xa39e91,render)
+    box(x,H+2.27,-4,4.52,.17,5.08,dark)
+    for(let n=0;n<6;n++)box(x,H+1.16+n*.101,-1.56,1.72,.055,.12,dark)
+    box(x+1.3,H+3.82,-3,.061,3.2,.061,dark)
+    box(x+1.3,H+5.25,-3,2.55,.041,.045,chrome)
+    for(let n=-4;n<=4;n++)box(x+1.3+n*.29,H+5.25,-3,.032,.04,.84+n*.075,chrome)
+  }
+  batch()
   // The concrete shell is recessed enough to show individual panel joints.
   for(const s of [-1,1]){
     box(s*17.69,H/2,-6.5,28.62,H,12.76,0x696861,render,true)
@@ -208,6 +247,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     for(let i=0;i<4;i++)for(let f=0;f<12;f++){
       box(s*32,f*floorHeight+1.44,-1.625-3.25*i,.08,2.85,3.22,i===1?0xab7457:pick(panel),render)
     }
+  }
+  for(const side of [-1,1]){
+    plaque(side*32.06,26,-6.5,6.1,3.55,['ŁUCZNICZA','37 – 43'],'#234566','#f5eedb',side*Math.PI/2)
   }
   box(0,H/2,-10.9,6.8,H,4.2,0x635e58,render,true)
   box(0,H+.12,-6.5,64.45,.24,13.45,0x787970,render,true)
@@ -237,6 +279,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const y=f*floorHeight
       for(let i=0;i<18;i++){
         const x=(i-8.5)*3.2+(i<9?-3.2:3.2)
+        if(s===1&&bays.some(b=>Math.abs(x-b)<2.6))continue
         const balcony=(i%5===2||i===8||i===9)&&f>0
         box(x,y+1.44,z,3.17,2.85,.115,balcony?0x9b8973:pick(panel),panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
@@ -336,7 +379,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     }
     if(f){
       box(0,y+1.44,-.11,1.8,2.88,.24,ivory,render,true)
-      windowUnit(0,y+1.58,.04,1,1.61,1.88,true)
+      // Exterior glazing is on the projecting bay.
       windowUnit(0,y+1.58,-.26,-1,1.61,1.88,true)
       box(0,y+.275,-.23,1.8,.55,.03,dado,wall)
       box(0,y+.055,-.26,1.8,.11,.04,dark)

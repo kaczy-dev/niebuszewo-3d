@@ -33,6 +33,20 @@ for(const mobile of [true,false]){
  await follow('senior');await hit('KeyE')
  assert.equal(await p.evaluate(()=>qa.state().yard.stage),'done')
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.osiedle96).cash),25)
+ await warp(0,39)
+ await p.evaluate(()=>{document.querySelector('#hud').hidden=true})
+ await p.evaluate(()=>qa.look(.35));await p.waitForTimeout(450)
+ await shot('facade')
+ for(const [name,x,z,a,angle,label] of [
+  ['fisza',-100,mobile?71:61,0,.03,'TARCZOWA'],
+  ['sosnowa',-119,68,-.29,.045,'SOSNOWA'],
+  ['tarczowa',-111,63, -Math.PI/2+.065,.04,'TARCZOWA']
+ ]){
+  await warp(x,z,a)
+  await p.evaluate(angle=>qa.look(angle),angle);await p.waitForTimeout(470)
+  if(name!=='fisza'||!mobile)assert.equal(await p.locator('#place').textContent(),label)
+  await shot(name)
+ }
  assert.deepEqual(errors,[]);console.log(mobile?'touch OK':'desktop OK')
  }catch(e){await shot('issue');console.log(await p.locator('body').innerText());throw e}
  await p.close()

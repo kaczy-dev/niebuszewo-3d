@@ -1,3 +1,4 @@
+import {streets} from './west'
 import type {Routes} from './routes'
 import type {Vector3} from 'three'
 export const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
@@ -109,8 +110,12 @@ export function mapView(hud:HTMLElement,routes:Routes){
   function rect(x:number,z:number,w:number,h:number,fill:string){
    c.fillStyle=fill;c.fillRect(x-w/2,z-h/2,w,h)
   }
-  for(const z of [-115,-23,64,132])rect(0,z,310,7,'#496061')
-  for(const x of [-119,-42,42,119])rect(x,0,7,310,'#496061')
+  for(const z of [-115,-23,132])rect(0,z,310,7,'#496061')
+  rect(56.5,64,197,7,'#496061')
+  c.lineWidth=7;c.strokeStyle='#647675';c.beginPath()
+  for(const [a,b,u,v] of streets){c.moveTo(a,b);c.lineTo(u,v)}
+  c.stroke()
+  for(const x of [-42,42,119])rect(x,0,7,310,'#496061')
   for(const x of [-82,0,82])for(const z of [-93,-43,84,115])if(x!==82||z!==84)rect(x,z,64,13,'#83908b')
   for(const x of [-135,-80,80,135])rect(x,21,13,64,'#83908b')
   rect(82,88,51,13,'#c07648')
