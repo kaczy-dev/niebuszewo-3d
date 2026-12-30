@@ -191,8 +191,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       }
     }
   }
-  for(const x of [-82,0,82])for(const z of [-93,-43,84])block(x,z,false,z===-93?5:12)
-  for(const x of [-135,-80,80,135])block(x,21,true)
+  for(const x of [-82,0,82])for(const z of [-93,-43,84])if(x!==82||z!==84)block(x,z,false,z===-93?5:12)
+  for(const x of [-135,-80,80,135])block(x,21,true,x===-135?5:12)
   for(const x of [-85,0,85])block(x,115,false,5)
 
   const leafMap=texture(512,(c,s)=>{
@@ -246,6 +246,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
   }
   function tree(x:number,z:number,h:number){
+    if(x>45&&x<67&&z>-19&&z<37||x>51&&x<112&&z>70&&z<106||x<-123&&Math.abs(z-33)<5||x>20&&x<34&&z>39&&z<52)return
     const w=h*(rand()*.41+.43),trunk=h*.042
     const tint=pick([0xc2cb93,0x909e70,0xb4be94,0xadc2a6,0xe3d894])
     solid(x,h*.24,z,trunk,h*.48,trunk)
@@ -502,6 +503,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
     const mesh=new THREE.InstancedMesh(geo,mat,mats.length)
     mats.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
+    mesh.userData.crown=mat===coreMat
     mesh.castShadow=mat!==ao&&mat!==blades&&mat!==foliage
     mesh.receiveShadow=mat!==ao&&mat!==foliage
     scene.add(mesh)

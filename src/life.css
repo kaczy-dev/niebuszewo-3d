@@ -42,3 +42,11 @@
 .mobile #menu button{font-size:13px;padding:12px}
 @media(max-width:600px){.mobile #score{top:93px;left:10px;transform:none}.mobile #notice,.mobile #action{top:22%}.mobile #menu .buttons{gap:5px}.mobile #menu h1{font-size:10vw}.mobile #menu header{font-size:11px}.mobile #menu footer{letter-spacing:1px}}
 @media(max-height:460px){.mobile #touch .actions button{height:42px}.mobile canvas#radar{width:75px}.mobile #notice,.mobile #action{top:24%;max-width:46vw}.mobile #menu header{font-size:11px}.mobile #menu h1{font-size:16vh}.mobile #subtitle{font-size:17px;margin-bottom:8px}#quest{padding:14px 24px}#quest h2{margin:7px 0;font-size:22px}#quest nav{margin-top:8px}#quest button{padding:9px}}
+
+.events{margin-top:12px;gap:8px}
+.events button,.mobile #menu .events button{padding:9px 13px;font-size:13px;background:#112629d9}
+.events button:hover{color:#ffda8b}
+#spray{display:block;position:static;width:100%;height:auto;touch-action:none;margin:10px 0}
+#tag{width:72%;font-size:16px;padding:7px}
+#ink{width:24%;height:34px;vertical-align:middle}
+@media(max-height:460px){.events{margin-top:5px}.mobile #menu .events button{padding:6px 10px}#menu{overflow:auto}}

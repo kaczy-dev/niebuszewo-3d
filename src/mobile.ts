@@ -56,8 +56,11 @@ export function mapView(hud:HTMLElement,routes:Routes){
   }
   for(const z of [-115,-23,64,132])rect(0,z,310,7,'#496061')
   for(const x of [-119,-42,42,119])rect(x,0,7,310,'#496061')
-  for(const x of [-82,0,82])for(const z of [-93,-43,84,115])rect(x,z,64,13,'#83908b')
+  for(const x of [-82,0,82])for(const z of [-93,-43,84,115])if(x!==82||z!==84)rect(x,z,64,13,'#83908b')
   for(const x of [-135,-80,80,135])rect(x,21,13,64,'#83908b')
+  rect(82,88,51,13,'#c07648')
+  for(const x of [60,104])rect(x,95,11,20,'#c07648')
+  rect(-127,33,3,7,'#ffb770');rect(56,9,20,54,'#829b78');rect(27,46,10,8,'#d99c57')
   rect(0,-6.5,64,13,'#d4c7a6')
   for(const z of [3,56])rect(0,z,150,1.9,'#818979')
   for(const x of [-18,18])rect(x,30,1.9,54,'#818979')

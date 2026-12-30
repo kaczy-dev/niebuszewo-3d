@@ -1,15 +1,17 @@
+import type {street,Goal} from './street'
 import type {Vector3} from 'three'
 import {locals,spots} from './pub'
 
-export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void){
+export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[]){
  const box=document.createElement('dialog');box.id='quest';document.body.append(box)
  const song=new Audio('/parkiet.wav');song.loop=true;song.volume=0
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={xp:[0,0,0],done:[] as number[]}
+ const progress={cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
  try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',0,16],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
+ goals.push(...vehicles,['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
  const intro=[
  'Postawiłem na stole dwa zera. To mój wynik i zawartość alkoholu. Trafiaj w złote pole szybciej ode mnie!',
  'Mam dwie kasety. Na jednej same hity, na drugiej komunia kuzyna. Sprawdźmy, co się wylosowało. Trafiaj w złote pole!',
@@ -17,7 +19,9 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  'Ktoś zmył połowę kredy. Pokaż, jak skaczesz w klasy. Wybierz pola od 1 do 8 po kolei.',
  'Papier, kamień, nożyce. Jak wygram, niesiesz mi siatkę z ziemniakami. Do dwóch zwycięstw!',
  'Mam tu automat z przyszłości. Podobno w telefonach nie będzie klawiszy! Kliknij dopiero, gdy zobaczysz zielone pole.',
- 'Co na osiedlu ma cztery nogi, stoi pod blokiem, a w sobotę dostaje dywanem po głowie?'
+ 'Co na osiedlu ma cztery nogi, stoi pod blokiem, a w sobotę dostaje dywanem po głowie?',
+ 'Z balkonu widzę cały świat. Co tu rośnie przez cały rok, nawet zimą?',
+ 'Dzwonek zginął. W której szkole mam go szukać?'
  ]
  const dist=(x:number,z:number)=>Math.hypot(feet.x-x,feet.z-z,feet.y)
  function nearby(){return locals.findIndex(([,x,z],i)=>i===2&&hidden>=0?dist(spots[hidden]![0],spots[hidden]![1])<2.6:dist(x,z)<2.45)}
@@ -28,18 +32,23 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   clearInterval(timer)
   if(!box.open){pause();box.showModal()}
   song.pause()
-  box.innerHTML='<small>NIEBUSZEWO  /  LATO 96</small><h2>'+title+'</h2><div class="copy">'+body+'</div><nav></nav>'
+  box.innerHTML='<small>NIEBUSZEWO  /  ROK 96</small><h2>'+title+'</h2><div class="copy">'+body+'</div><nav></nav>'
   const nav=box.querySelector('nav')!
   for(const [text,fn] of buttons){const b=document.createElement('button');b.textContent=text;b.onclick=fn;nav.append(b)}
   const b=document.createElement('button');b.className='close';b.textContent='×';b.setAttribute('aria-label','Zamknij');b.onclick=close;box.append(b)
  }
  box.oncancel=e=>{e.preventDefault();close()}
  function finish(win:boolean,line:string){
-  const skill=[1,2,0,0,1,1,2][job]!
+  const skill=[1,2,0,0,1,1,2,2,1][job]!
   if(win){progress.xp[skill]=Math.min(5,progress.xp[skill]!+1);if(!progress.done.includes(job))progress.done.push(job);save()}
   page(win?'Brawo!':'Jeszcze raz?',line+(win?'<br><b>'+titles[skill]+' · '+progress.xp[skill]+'/5</b>':''),[[win?'Dalej':'Spróbuj ponownie',win?close:begin],['Zadania',journal]])
  }
  function begin(){
+  if(job===7||job===8){
+   const answers=job===7?['Palma','Czynsz','Trawa']:['SP 53','SP 35','W szkole tańca']
+   page(job===7?'Radio Balkon':'Długa przerwa',intro[job]!,answers.map((a,i)=>[a,()=>finish(i===1,i===1?(job===7?'Dokładnie. Nawet podlewać nie trzeba!':'Dzięki! Dzieciaki proszą, żebyś jutro zapomniał.'): 'Prawie!')]))
+   return
+  }
   if(job===2){hidden=Math.floor(Math.random()*spots.length);target=7;close();toast('Darek się schował. Szukaj wokół boiska!');return}
   if(job===6){page('Zagadka Romka',intro[6]!,['Maluch','Trzepak','Pies sąsiada'].map((s,i)=>[s,()=>finish(i===1,i===1?'Trzepak! Kariera w administracji stoi otworem.':'Nie ten lokator.')]));return}
   if(job===4){
@@ -97,14 +106,47 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ;(box.querySelector('.meter i') as HTMLElement).style.left=pos()*100+'%'
   },20)
  }
+ function shop(line='Batonik kosztuje 2 zł.'){
+  const options:[string,()=>void][]=[]
+  if(progress.debt){
+   options.push(['Oddaj batonik',()=>{progress.goods--;progress.rep++;progress.debt=false;save();shop('Towar wrócił na półkę. Zaufanie powoli wraca.')}])
+   if(progress.cash>=2)options.push(['Spłać dług',()=>{progress.cash-=2;progress.rep+=2;progress.debt=false;save();shop('Rachunek wyrównany.')}])
+  }else{
+   if(progress.cash>=2)options.push(['Kup · 2 zł',()=>{progress.cash-=2;progress.goods++;save();shop('Smacznego!')}])
+   options.push(['Ukradnij',()=>{progress.goods++;progress.rep-=2;progress.debt=true;save();shop('Basia zauważyła kradzież. Reputacja −2. Oddaj towar lub zapłać.')}])
+   if(progress.goods)options.push(['Zjedz batonik',()=>{progress.goods--;save();shop('Został tylko papierek.')}])
+  }
+  page('Sklep u Basi',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b>'+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
+ }
+ function paint(){
+  const {p,canvas,map}=streetData.mural
+  page('Graffiti','Przeciągnij palcem lub myszą. Możesz też wpisać podpis.<canvas id="spray" width="512" height="192"></canvas><input id="tag" placeholder="Twój napis" maxlength="24"><input type="color" aria-label="Kolor" id="ink" value="#ffbf3e">',[
+   ['Napisz',()=>{ctx.fillStyle=color.value;ctx.font='italic 900 78px Arial';ctx.textAlign='center';ctx.fillText(box.querySelector<HTMLInputElement>('#tag')!.value,256,122,485)}],
+   ['Wyczyść',clear],
+   ['Zapisz na ścianie',()=>{p.drawImage(c,0,0);map.needsUpdate=true;close();try{localStorage.setItem('mural96',canvas.toDataURL())}catch{toast('Napis pozostanie tylko w tej sesji.')}}]
+  ])
+  const c=box.querySelector<HTMLCanvasElement>('#spray')!,ctx=c.getContext('2d')!,color=box.querySelector<HTMLInputElement>('#ink')!
+  function clear(){ctx.fillStyle='#414751';ctx.fillRect(0,0,512,192)}
+  if(localStorage.getItem('mural96'))ctx.drawImage(canvas,0,0)
+  else clear()
+  function spray(e:PointerEvent){
+   const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*512/r.width,y=(e.clientY-r.top)*192/r.height
+   const mist=ctx.createRadialGradient(x,y,0,x,y,15)
+   mist.addColorStop(0,color.value);mist.addColorStop(1,color.value+'00')
+   ctx.fillStyle=mist;ctx.fillRect(x-15,y-15,30,30)
+  }
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);spray(e)}
+  c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))spray(e)}
+ }
  function journal(){
-  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Wybierz cel na mapie.',
-  goals.map(([name],i)=>[(i>=5?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}]))
+  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. Wybierz cel na mapie.',
+  goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}]))
  }
  function action(){
   if(ride)return 'Zsiądź'
   if(seat)return 'Wstań'
   if(dist(goals[4]![1],goals[4]![2])<1.6)return 'Wsiądź na rower'
+  if(dist(-9,.4)<2.05)return 'Graffiti'
   const n=nearby()
   if(n>=0)return n===2&&hidden>=0?'Złap Darka':'Rozmawiaj · '+locals[n]![0]
   if(bench())return 'Usiądź'
@@ -116,10 +158,12 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(ride){ride=false;goals[4]![1]=feet.x;goals[4]![2]=feet.z}
   else if(seat)seat=false
   else if(s.startsWith('Wsiądź'))ride=true
+  else if(s==='Graffiti')paint()
   else if(s==='Usiądź')seat=true
   else{
    job=nearby()
-   if(job===2&&hidden>=0){hidden=-1;target=0;finish(true,'Darek: „Widziałeś mnie? To przez te odblaski od mamy!”')}
+   if(job===9)shop()
+   else if(job===2&&hidden>=0){hidden=-1;target=0;finish(true,'Darek: „Widziałeś mnie? To przez te odblaski od mamy!”')}
    else page(locals[job]![0],intro[job]!,[[locals[job]![4],begin],['Może później',close]])
   }return true
  }
@@ -128,7 +172,9 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(value&&!muted)void song.play().catch(()=>{})
   else song.pause()
  }
- return {action,interact,journal,play,toggle:()=>{muted=!muted;play(active)},
+ return {action,interact,journal,play,
+  reward(){progress.cash+=5;progress.xp[0]=Math.min(5,progress.xp[0]!+1);save()},
+  release(){if(ride){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},
   get boost(){return progress.xp[0]!* .25},get goal():[string,number,number]{return hidden>=0&&target===7?[dist(spots[hidden]![0],spots[hidden]![1])<7?'Gorąco!':dist(spots[hidden]![0],spots[hidden]![1])<16?'Ciepło…':'Szukaj Darka',Math.round(spots[hidden]![0]/20)*20,Math.round(spots[hidden]![1]/20)*20]:goals[target]!},get bike(){return goals[4]!},
   update(){song.volume=muted?0:Math.min(.48,Math.max(0,(22-dist(-24,17))*.028))}}

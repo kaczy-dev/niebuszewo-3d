@@ -2,7 +2,7 @@
 
 [Zagraj w przeglądarce](https://niebuszewo-3d.vercel.app/)
 
-Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Letnie popołudnie w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra jednoosobowa na komputer i telefon.
+Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra jednoosobowa na komputer i telefon.
 
 ## Nowe miejsca i zadania
 
@@ -13,6 +13,18 @@ Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po s
 - **Umiejętności**. Sprint przyspiesza bieg, celność i rytm zwiększają pole trafienia w wyzwaniach w pubie. Poziomy i ukończone zadania zapisują się w tej przeglądarce.
 - **Interakcje**. Użyj E albo żółtego przycisku przy rowerze, ławce, drzwiach lub sąsiedzie. Aby zsiąść lub wstać, użyj go ponownie.
 - **Telefon**. Lewym drążkiem chodzisz i biegasz, przesunięcie palcem po scenie obraca kamerę. Wygodniej gra się poziomo.
+
+## Sezony i życie na ulicy
+
+W menu wybierz porę roku, pogodę i wydarzenie. Zimą A i D lub drążek sterują sankami. Wystarczą trzy bramki z pięciu. Latem biegnij za znacznikami, jesienią zbieraj kasztany, a wiosną pisanki. Zwycięstwo daje 5 zł i punkt sprintu do limitu pięciu punktów. Przez Esc lub przycisk pauzy można przerwać zawody.
+
+- **Klatki**. Numer 43 ma otwierane drzwi. Pozostałe 63 wejścia w grze prowadzą do wspólnego modelu klatki przez E. Na parterze użyj E przy drzwiach, by wrócić pod wybrany adres. Dotyczy to również niższych bloków, które korzystają z takiej samej liczby pięter wewnątrz. Numeracja i rozmieszczenie są umowne.
+- **Pojazdy**. Wybierz na minimapie samochód, rower lub KuKirin. Naciśnij E obok pojazdu. Samochód i hulajnoga mają gaz, hamowanie i cofanie pod W/S. Skręcaj A/D, zwolnij i wysiądź przez E. Na telefonie użyj drążka. Hulajnoga jest współczesnym dodatkiem do realiów lat 90. Model jazdy jest zręcznościowy.
+- **Graffiti**. Na ścianie na lewo od klatki 43 naciśnij E. Rysuj, wpisz tekst lub zmień kolor, potem zapisz obraz. Wpisy pozostają w tej przeglądarce.
+- **Spożywczy**. U Basi można kupić lub ukraść batonik. Po kradzieży spada reputacja, a kolejne zakupy wymagają oddania towaru lub uregulowania długu.
+- **Sąsiedzi**. Wiesiek na balkonie i pan Henio przed szkołą mają nowe zagadki. Postacie i ich historie są fikcyjne.
+
+[Tarczowa 1](https://sprawdzadres.pl/zachodniopomorskie/szczecin/tarczowa/1) posłużyła za odniesienie dla zabudowy. [SP 35 przy Świętoborzyców 40](https://nabor.pcss.pl/szczecin/szkolapodstawowa/Info/89189) została przesunięta bliżej podwórka, ponieważ [odległość od Łuczniczej 43](https://sprawdzadres.pl/zachodniopomorskie/szczecin/lucznicza/43) przekracza zasięg mapy. Gra obejmuje fragment ulicy. Budynki i górka są autorskimi modelami.
 
 ## Multiplayer w planie
 
@@ -55,4 +67,4 @@ Po zbudowaniu uruchom `npm run preview`, a w osobnym terminalu `node tools/qa.mj
 
 Mapa 300 × 300 m jest autorską interpretacją miejsca. [Zdjęcie bloku z 2022 r.](https://commons.wikimedia.org/wiki/File:37-43_%C5%81ucznicza_Street_in_Szczecin,_2022.jpg), [widok okolicy z 2011 r.](https://zbc.ksiaznica.szczecin.pl/publication/55229) oraz [dane o wysokości](https://cleanwhale.pl/budynki/szczecin/ulica/lucznicza/43) są współczesnymi punktami odniesienia. Położenie boiska, elewacje, szczegóły klatki i okoliczne drogi są przybliżone. Modele i materiały powstały dla tej gry. Nie dołączono cudzych zdjęć ani tekstur z map.
 
-Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Tekstury są generowane w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Samochody są elementem scenerii.
+Grafika jest uproszczona. Oświetlenie wykorzystuje cienie dynamiczne i imitację cieni kontaktowych. Tekstury są generowane w przeglądarce. Nie wykonano skanowania budynków, wypalania pełnego oświetlenia pośredniego ani kompresji KTX2. Winda i mieszkania pozostają zamknięte. Jeden czerwony samochód przy zachodniej ulicy jest grywalny. Pozostałe auta stanowią element scenerii.

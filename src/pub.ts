@@ -8,7 +8,10 @@ export const locals=[
  ['Pani Krysia',18.9,12,0xa24242,'Klasy'],
  ['Mirek',-18.9,29,0x45875a,'Papier, kamień, nożyce'],
  ['Ola',25,20,0x794ab2,'Refleks'],
- ['Pan Romek',6,3.9,0x797c83,'Zagadka']
+ ['Pan Romek',6,3.9,0x797c83,'Zagadka'],
+ ['Wiesiek',-126.25,33,0x346080,'Balkon na Tarczowej'],
+ ['Pan Henio',82,75,0x696b79,'SP 35'],
+ ['Pani Basia',27,48,0xb25233,'Sklep spożywczy']
 ] as const
 export const spots=[[-17,46],[20,35],[27,31],[-30,24],[13,53],[28,15]] as const
 export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){
@@ -85,8 +88,8 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
   const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
   arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;club.add(m)
  }
- const crowd=locals.map(([,x,z,color])=>{const p=person(color);p.position.set(x,x<-20?.1:.016,z);scene.add(p);return p})
- const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,2.12,crowd[i].position.z,1.52,.38))
+ const crowd=locals.map(([,x,z,color])=>{const p=person(color);p.position.set(x,x<-120?.56:x<-20?.1:.016,z);scene.add(p);return p})
+ const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,i===7?2.67:2.12,crowd[i].position.z,1.52,.38))
  const dancers=[person(0x487990),person(0xb72d4b)]
  dancers.forEach(p=>club.add(p))
  const color=new T.Color()

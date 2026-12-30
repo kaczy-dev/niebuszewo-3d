@@ -14,6 +14,8 @@ Rozdzielczość wynosiła 1920 × 1080. Każda próba zaczynała się po trzech 
 
 Skrypt `node tools/life.mjs` po zbudowaniu gry uruchamia lokalny podgląd w Edge. Sprawdza sterowanie dotykowe w emulacji, cele, interakcje, radar i zachowanie meczu po opuszczeniu boiska. Jako argument przyjmuje też adres wdrożenia. Nie zastępuje testu na fizycznym telefonie.
 
+Skrypt `node tools/expansion.mjs` sprawdza na komputerze i w emulacji dotyku cztery przykładowe wejścia, obie zagadki, zakupy i zwrot po kradzieży, zapis muralu, jazdę, zmianę pogody oraz wydarzenia. Przenosi postać do punktów interakcji. Sprawdza dojazd do mety sanek, bez wymogu wygranej. Przyspieszanie pojazdów w obu widokach korzysta z klawisza W.
+
 ## Testy funkcjonalne
 
 - Vitest i Rapier przeszły osiem testów obejmujących m.in. linię bramkową, aut, strzał, podanie, zdobycie gola przez boty i powrót do treningu.
