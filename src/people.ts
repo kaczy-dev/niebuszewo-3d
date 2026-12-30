@@ -285,8 +285,27 @@ export function person(shirt:number,identity?:number){
   }else{
     torso.custom(jacketMesh(),0xffffff)
   }
-  torso.taper(skin,0,.487,0,.06,.073,.152)
-  torso.taper(trim,0,.46,0,.077,.114,.032,.92)
+  // Both ends are hidden by the head and shirt. Spend the cap triangles
+  // on a narrower throat with soft shading under the chin instead.
+  const neck=new THREE.CylinderGeometry(.062,.076,.152,12,2,true)
+  const np=neck.getAttribute('position'),neckTone=new Float32Array(np.count)
+  for(let i=0;i<np.count;i++){
+    const x=np.getX(i),z=np.getZ(i),row=Math.floor(i/13)
+    const throat=row===1
+    np.setXYZ(i,x*(throat?.82:1),np.getY(i)+.487,z*(throat?.84:.94)+.004*row)
+    neckTone[i]=throat?.94-.12*Math.abs(x)/.069:row===0?.73-.24*Math.max(0,z/.062):.58
+  }
+  neck.userData.dye=neckTone
+  neck.computeVertexNormals()
+  torso.custom(neck,skin)
+  const collar=new THREE.CylinderGeometry(.071,.117,.037,12)
+  const cpRim=collar.getAttribute('position')
+  for(let i=0;i<cpRim.count;i++){
+    const z=cpRim.getZ(i)
+    cpRim.setXYZ(i,cpRim.getX(i),.466+cpRim.getY(i)-.12*z,.91*z)
+  }
+  collar.computeVertexNormals()
+  torso.custom(collar,trim)
   if(sport){
     torso.strip(white,.102,.331,.13,.048,.055,.013)
     torso.strip(shirt,.102,.339,.139,.032,.012,.008)

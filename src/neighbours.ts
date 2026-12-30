@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -67,7 +67,18 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  rudzik.position.set(-24,.023,34)
  rudzik.rotation.y=Math.PI/2
  rudzik.userData.smoker=true
- residents.push(king,gigi,rudzik)
+ const pupil=person(0x2887a0,1)
+ pupil.position.set(26,.023,34)
+ pupil.rotation.y=-Math.PI/2
+ pupil.scale.setScalar(.81)
+ residents.push(king,gigi,rudzik,pupil)
+ const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
+ chalk.name='Kreda szkolna'
+ chalk.position.set(26,.065,35.65)
+ chalk.visible=false
+ chalk.userData.warmup=true
+ scene.add(chalk)
+ let homework=0
  const callWalk=stroll(gigi,[[-17.6,24],[-17.6,47],[-18.4,47],[-18.4,13],[-17.6,13]],1.15)
  let shout=0
  const patrol=stroll(king,[[18.35,29],[18.35,47],[17.55,47],[17.55,29]],.84)
@@ -85,6 +96,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   pen.font='bold 41px Arial';pen.textAlign='center';pen.fillText(name,192,50,360)
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
   const sign=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+  sign.userData.warmup=true
   sign.position.y=2.06;residents[i].add(sign);return sign
  })
  const cylinder=new T.CylinderGeometry(1,1,1,12)
@@ -127,14 +139,15 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.'],
   ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!'],
   ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!'],
-  ['Stoper pożyczony od wuefisty. Od dwóch lat.','Mój rekord? Pięć sekund w cztery i pół!']
+  ['Stoper pożyczony od wuefisty. Od dwóch lat.','Mój rekord? Pięć sekund w cztery i pół!'],
+  ['Z matmy mam już plus. Pionową kreskę sam dorysowałem!','Tablica czysta, sumienie prawie.']
  ]
  const visits=names.map(()=>0)
  let truce=0
  function nearest(){
   let best=-1,limit=2.25
   residents.forEach((m,i)=>{
-   const distance=m.position.distanceTo(feet)
+   const distance=m===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95?0:m.position.distanceTo(feet)
    if(distance<limit&&(feet.z>0||i===1&&floor)){limit=distance;best=i}
   })
   return best
@@ -143,7 +156,15 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   const i=nearest()
   if(i<0)return false
   let line=conversations[i][visits[i]++%2]
-  if(i===6&&!won){
+  if(residents[i]===pupil&&homework<2){
+   if(homework===0){
+    homework=1;chalk.visible=true
+    line='Dyżur w klasie! Znajdź żółtą kredę przy południowym słupku trzepaka.'
+   }else if(chalk.position.distanceTo(feet)<.95){
+    homework=2;chalk.visible=false;reward()
+    line='Jest kreda! Masz piątaka. Teraz muszę zgubić sprawdzian.'
+   }else line='Podejdź do południowego słupka i wybierz „Podnieś kredę”.'
+  }else if(i===6&&!won){
    if(watch===undefined){
     watch=clock
     line='Start! Odlicz w głowie 5 sekund i wciśnij Stop. Masz pół sekundy zapasu!'
@@ -171,7 +192,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  const recoil=residents.map(()=>0)
  function encounter(){
   const i=nearest()
-  if(i<0)return
+  if(i<0||residents[i]===pupil)return
   return {name:names[i],talk,react(deed:Deed){
    if(deed==='hit')recoil[i]=.65
    nextVoice=clock+5
@@ -252,12 +273,19 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    const dist=m.position.distanceTo(feet)
    m.visible=dist<54
    labels[i].visible=dist<8&&dist>2.25;labels[i].scale.set(1.52,.3,1).multiplyScalar(clamp(dist*.22,.43,1))
-   goals[i][1]=m.position.x;goals[i][2]=m.position.z
+   const goal=m===pupil&&homework===1?chalk.position:m.position
+   goals[i][1]=goal.x;goals[i][2]=goal.z
    const diff=Math.atan2(feet.x-m.position.x,feet.z-m.position.z)-m.rotation.y
    m.userData.lookYaw=(1-smoothstep(dist,2,6))*Math.atan2(Math.sin(diff),Math.cos(diff))
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {goals,update,talk,encounter,get action(){const i=nearest();return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]},
+ return {goals,update,talk,encounter,
+  get socialName(){const i=nearest();return i<0||residents[i]===pupil?'':names[i].split(' · ')[0]},
+  get action(){
+   const i=nearest()
+   if(residents[i]===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95)return 'Podnieś kredę'
+   return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]
+  },
   get state(){return {goals,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

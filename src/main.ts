@@ -690,7 +690,7 @@ async function init(){
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
     :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko w wyszukiwarce':''
-  const socialName=socialAllowed()&&yard.neighbours96.action
+  const socialName=socialAllowed()&&yard.neighbours96.socialName
   if(touch)el('#keyKeyY').hidden=!socialName
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
   msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
@@ -742,10 +742,18 @@ async function init(){
  if(backend==='WebGL 2'){
   msg('#status','Przygotowywanie materiałów osiedla…')
   const culled:T.Object3D[]=[]
+  // Nearby nameplates are normally hidden until the player approaches.
+  const hidden:T.Object3D[]=[]
+  scene.traverse(o=>{
+   if(o.userData.warmup&&!o.visible){hidden.push(o);o.visible=true}
+  })
   scene.traverseVisible(o=>{if(o.frustumCulled){culled.push(o);o.frustumCulled=false}})
   try{await renderer.compileAsync(scene,camera)}
   catch(error){console.warn('Shader warmup',error)}
-  finally{for(const o of culled)o.frustumCulled=true}
+  finally{
+   for(const o of culled)o.frustumCulled=true
+   for(const o of hidden)o.visible=false
+  }
  }
  el('#room').removeAttribute('disabled')
  el('#dress').removeAttribute('disabled')

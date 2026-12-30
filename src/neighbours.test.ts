@@ -11,6 +11,30 @@ vi.mock('./people',()=>({person(){
  return actor
 }}))
 
+it('allows a school errand at the rack, without adult interaction options',()=>{
+ vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
+ try{
+  const scene=new Scene(),feet=new Vector3(26,0,34),reward=vi.fn()
+  const yard=neighbours(scene,feet,vi.fn(),reward)
+  yard.update(.016,true,false)
+  expect(yard.action).toBe('Szatan')
+  expect(yard.socialName).toBe('')
+  expect(yard.encounter()).toBeUndefined()
+  yard.talk();yard.talk()
+  expect(reward).not.toHaveBeenCalled()
+  yard.update(.016,true,false)
+  const chalk=scene.getObjectByName('Kreda szkolna')!
+  expect(chalk.visible).toBe(true)
+  const [,x,z]=yard.goals.find(([name])=>name.startsWith('Szatan'))!
+  feet.set(x,0,z)
+  expect(yard.action).toBe('Podnieś kredę')
+  expect(yard.encounter()).toBeUndefined()
+  yard.talk();yard.talk()
+  expect(chalk.visible).toBe(false)
+  expect(reward).toHaveBeenCalledTimes(1)
+ }finally{vi.unstubAllGlobals()}
+})
+
 it('Gigi carries a phone, patrols, shouts once nearby and accepts interactions',()=>{
  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
  try{

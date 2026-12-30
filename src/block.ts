@@ -453,8 +453,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x,H+.13,depth/2,5.41,.28,depth+.32,0xc0b29d,render)
     box(x,H+.31,depth/2,5.52,.085,depth+.4,dark)
     for(const a of [-1,1]){
-      box(x+a*2.52,1.3,1.12,.15,2.6,2.14,0x9b9080,render)
+      box(x+a*2.52,1.305,1.12,.15,2.61,2.14,0x9b9080,render)
       box(x+a*2.52,.18,1.12,.16,.36,2.16,dark,stone)
+      // Cap the plinth and reveal the edge of the projecting concrete bay
+      // when the entrance is approached along the pavement.
+      box(x+a*2.52,.376,1.12,.183,.032,2.19,0x70695e)
+      box(x+a*2.52,2.553,1.12,.206,.114,2.235,0x807667,stone)
+      box(x+a*2.52,1.437,2.201,.113,2.091,.022,0xbcae95,render)
       box(x+a*2.42,H/2+1.4,depth+.09,.23,H-2.8,.21,ivory,render)
     }
     for(let f=1;f<12;f++){
@@ -836,16 +841,26 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   batch()
   // Painted vestibule, cantilevered concrete canopy and post boxes.
   box(0,2.64,-.1,1.8,.48,.24,0x897f70,render,true)
-  box(0,2.725,1.03,4.36,.2,2.26,0xaba493,render,true)
-  box(0,2.855,1.03,4.45,.085,2.33,0x535754)
-  lamp(2.62,.89)
+  // The stair bay already fills the space above 2.61 m. Extend the
+  // canopy out past that overhang so the flashing and braces are visible.
+  box(0,2.572,1.53,4.36,.076,2.98,0xaba493,render)
+  solid(0,2.572,1.53,4.36,.076,2.98)
+  box(0,2.629,2.828,4.45,.04,.48,0x535754)
+  box(0,2.572,3.051,4.45,.084,.034,0x6a6c64)
+  box(0,2.523,2.978,4.32,.022,.03,0x49493e)
+  lamp(2.534,.89)
   for(const a of [-1,1]){
     box(a*1.65,1.31,.154,1.49,2.62,.142,0xdda480,channel)
     box(a*.947,1.2,.09,.093,2.4,.34,green)
-    box(a*1.89,2.36,.636,.089,.092,1.39,green,metal,false,-.52)
+    box(a*1.89,2.295,.905,.089,.092,1.45,green,metal,false,-.35)
+    box(a*1.89,2.052,.247,.155,.253,.044,green)
+    for(const y of [1.968,2.136])box(a*1.89,y,.277,.034,.034,.022,chrome)
     box(a*1.65,.175,.237,1.49,.35,.05,0x554f48,stone)
   }
   box(0,2.44,.09,1.99,.081,.34,green)
+  // Solid enamel sign backs close the gap behind the address plates.
+  box(1.67,1.85,.229,1.026,.646,.016,0x14273b)
+  box(-1.64,1.77,.229,.816,.326,.014,0x233a31)
   plaque(1.67,1.85,.238,1.02,.64,['Łucznicza','43'],'#173d68','#faf4dc')
   plaque(-1.64,1.77,.237,.81,.32,['KLATKA  I','m. 1 – 46'],'#374b43','#efe8d4')
   box(1.31,1.19,.286,.33,.52,.11,dark)

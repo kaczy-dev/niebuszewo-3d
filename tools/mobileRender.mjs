@@ -13,6 +13,17 @@ try{
  const shot=async n=>p.screenshot({path:'../../work/'+n+'m.png'})
  try{
  p.setDefaultNavigationTimeout(60000)
+ if(process.env.TRACE_GL)await p.addInitScript(()=>{
+  const gl=WebGL2RenderingContext.prototype
+  for(const name of ['getProgramParameter','texImage2D','texSubImage2D','bufferData']){
+   const original=gl[name]
+   gl[name]=function(...args){
+    const start=performance.now(),out=original.apply(this,args)
+    if(window.qa&&performance.now()-start>8)console.log('frame-ms GL',name,Math.round(performance.now()-start))
+    return out
+   }
+  }
+ })
  p.on('console',m=>{if(m.text().startsWith('frame-ms'))console.log(m.text())})
  await p.goto((process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1&profile=1',{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
@@ -22,7 +33,18 @@ try{
 
  await p.locator('#go').tap()
  for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09]]){
-  await warp(x,z,yaw)
+  const firstPeak=await p.evaluate(async ([x,z,yaw,pitch])=>{
+   const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+   await next()
+   let last=performance.now(),peak=0
+   qa.warp(x,0,z,yaw);qa.look(pitch)
+   for(let i=0;i<20;i++){
+    await next()
+    const now=performance.now()
+    peak=Math.max(peak,now-last);last=now
+   }
+   return Math.round(peak)
+  },[x,z,yaw,pitch])
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)
    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -36,7 +58,7 @@ try{
    }
    return {ms:Math.round((performance.now()-start)/18),calls:Math.round(calls/18),triangles:Math.round(triangles/18)}
   },pitch)
-  console.log(name,result)
+  console.log(name,{firstPeak,...result})
   if(['trees','neighbour','players'].includes(name)){
    await p.evaluate(()=>document.querySelector('#hud').hidden=true)
    await shot('profile-'+name)
@@ -127,6 +149,10 @@ try{
  await p.evaluate(()=>{qa.warp(4.8,19.65,7.3,0);qa.look(-.1);document.querySelector('#hud').hidden=true})
  await p.waitForTimeout(500)
  await shot('profile-fiszu')
+ await warp(3.2,6.2,.56)
+ await p.evaluate(()=>qa.look(.09))
+ await p.waitForTimeout(350)
+ await shot('profile-entry43')
  await warp(-46,11,Math.PI/2)
  await p.evaluate(()=>qa.look(-.24))
  await p.waitForTimeout(350)
