@@ -53,11 +53,19 @@ try{
    await page.locator('.cityMini').waitFor()
    console.log(name,await page.locator('#hud').getAttribute('data-coords'))
    if(x<0){
+    const street=await page.evaluate(()=>document.querySelector('#hud').dataset.coords.split(',').map(Number))
     if(name==='Łucznicza 39'){await page.waitForTimeout(600);await shot('door39')}
     await page.keyboard.press('e')
     await page.waitForFunction(()=>document.querySelector('#place')?.textContent?.includes('PARTER'))
+    await page.waitForFunction(([x,z])=>{
+     const [a,b]=document.querySelector('#hud').dataset.coords.split(',').map(Number)
+     return Math.abs(Math.hypot(a-x,b-z)-3.2)<.3
+    },street,{timeout:5000})
     await page.keyboard.press('e')
-    await page.waitForFunction(x=>Math.abs(parseFloat(document.querySelector('#hud').dataset.coords)-x)<.8,x)
+    await page.waitForFunction(([x,z])=>{
+     const [a,b]=document.querySelector('#hud').dataset.coords.split(',').map(Number)
+     return Math.hypot(a-x,b-z)<.4
+    },street,{timeout:5000})
    }
   }
   await shot('pitchOSM')

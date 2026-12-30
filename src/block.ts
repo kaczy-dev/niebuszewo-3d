@@ -956,8 +956,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // One enamel atlas for all landings. Keep one mesh per three floors
   // so the existing stair visibility test still removes distant floors.
   const plates=document.createElement('canvas')
-  plates.width=2048;plates.height=1024
+  const plateScale=matchMedia('(pointer:coarse)').matches?.75:1
+  plates.width=2048*plateScale;plates.height=1024*plateScale
   const pen=plates.getContext('2d',{willReadFrequently:true})!
+  pen.scale(plateScale,plateScale)
   const enamel=new THREE.CanvasTexture(plates)
   enamel.colorSpace=THREE.SRGBColorSpace;enamel.anisotropy=2
   const signMaterial=new THREE.MeshBasicMaterial({map:enamel})
@@ -991,7 +993,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const i=buf.p.length/3,dx=Math.cos(angle)*w/2,dz=-Math.sin(angle)*w/2
     for(const row of [0,1])for(const side of [-1,1]){
       buf.p.push(x+side*dx,y+(.5-row)*h,z+side*dz)
-      buf.uv.push((u+8+(side>0?width:0))/plates.width,1-(v+8+row*height)/plates.height)
+      buf.uv.push((u+8+(side>0?width:0))/2048,1-(v+8+row*height)/1024)
     }
     buf.indices.push(i,i+2,i+1,i+2,i+3,i+1)
   }

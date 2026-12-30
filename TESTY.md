@@ -132,3 +132,9 @@ W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono
 ### Pukanie i stałe zbiórki
 
 99 testów jednostkowych. Lokalna emulacja Chrome WebGL 390 × 844 po współdzieleniu tekstur podłoża, start 5090, 4858, 4968 ms. Mediana 4968 ms wobec 5532 ms przed współdzieleniem i 4511 ms w poprzedniej sesji. Pomiary z różnych sesji nie izolują wpływu obciążenia komputera. Marsz i streaming p95 20 ms, pierwszy widok drzew maksymalnie 25 ms, pierwsze 12 klatek po starcie maksymalnie 50 ms.
+
+### Korekta nóg na stopniach i współrzędne klatek
+
+104 testy jednostkowe. W tools/touch.mjs zapis pomiarów do work/stair-contacts.json obejmuje pięty, czubki, położenie kapsuły, stan podparcia i fazę kroku. Przed zmianą zagłębienie przy wejściu sięgało 17 cm. Po korekcie w próbkach z obu biegów w górę i w dół poniżej 1 mm. Maksymalny prześwit niższej podeszwy 8,3 cm. Przeniesienie między biegami jest programowe. Ciągłe przejście z nawrotem i nagranie boczne pozostają do sprawdzenia.
+
+tools/city.mjs weryfikuje pozycję na parterze i po wyjściu dla numerów 31, 33, 35, 37, 39 i 41. Chrome WebGL 390 × 844 na komputerze, mediana trzech startów przed zmianami 4664 ms, po 4738 ms. Brak potwierdzonego przyspieszenia. Marsz i streaming p95 19 ms, pierwszy widok drzew maksymalnie 23 ms. Atlas tabliczek dla ekranów dotykowych ma 1536 × 768 pikseli.

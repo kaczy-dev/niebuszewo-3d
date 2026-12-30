@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {writeFile} from 'node:fs/promises'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
 const server=process.argv[2]?null:await preview({preview:{port:4193,strictPort:true,host:'127.0.0.1'}})
@@ -94,13 +95,41 @@ for(const mobile of [true]){
  await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Winda w cenie'))
  assert.equal(await cash(),initial-2)
  console.log('Fiszu entrance fee and conversation OK')
- await warp(-.9,-2.52);await climb(1.33,-6.79)
+ await warp(-.9,-2.52)
+ await p.evaluate(()=>{
+  window.steps=[]
+  function collect(){
+   steps.push(stepSample())
+   if(steps.length<900)window.stepFrame=requestAnimationFrame(collect)
+  }
+  collect()
+ })
+ await climb(1.33,-6.79)
  await p.evaluate(()=>qa.warp(.9,1.44,-7.21,Math.PI))
  await p.waitForTimeout(320)
  const nextFlight=await point('#stick')
  await send('touchStart',[nextFlight]);await send('touchMove',[{...nextFlight,y:nextFlight.y-38}])
  try{await p.waitForFunction(()=>qa.state().y>2.78&&qa.state().z> -3.1,null,{timeout:5500})}
  finally{await send('touchEnd')}
+ const split=await p.evaluate(()=>steps.length)
+ for(const [x,y,z,yaw] of [[.9,2.88,-2.52,0],[-.9,1.44,-7.21,Math.PI]]){
+  await p.evaluate(args=>qa.warp(...args),[x,y,z,yaw])
+  await p.waitForTimeout(330)
+  const stick=await point('#stick')
+  await send('touchStart',[stick]);await send('touchMove',[{...stick,y:stick.y-38}])
+  try{await p.waitForFunction(([x,y])=>qa.state().y<y-1.30&&(x>0?qa.state().z< -6.68:qa.state().z> -3.1),[x,y],{timeout:8000})}
+  finally{await send('touchEnd')}
+ }
+ const trace=await p.evaluate(()=>{cancelAnimationFrame(stepFrame);return steps})
+ await writeFile('../../work/stair-contacts.json',JSON.stringify(trace))
+ for(const run of [trace.slice(0,split),trace.slice(split)])for(const side of [-1,1]){
+  const flight=run.filter(s=>side*s.feet[0]>.3&&s.feet[2]<-3.4&&s.feet[2]>-6.28&&s.ground)
+  assert.ok(flight.length>2)
+  const gaps=flight.map(s=>Math.min(...s.shoes.flatMap(k=>[k.heel,k.toe])))
+  assert.ok(gaps.every(Number.isFinite))
+  console.log('stair contacts',side,flight.length,Math.min(...gaps),Math.max(...gaps))
+  assert.ok(Math.min(...gaps)>-.025,'Shoe passed through a stair tread')
+ }
  await warp(0,17.2)
  await p.locator('#keyL').waitFor()
  const shooter=await point('#keyL',3)

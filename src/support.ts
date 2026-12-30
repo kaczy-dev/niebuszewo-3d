@@ -51,6 +51,16 @@ export function stairSpeed(x:number,y:number,z:number,speed:number){
  return speed-Math.max(0,speed-limit)*(1-gap*gap*(3-2*gap))
 }
 
+// QA measures the actual boxes, independently of controller ramp smoothing.
+export function stairContact(x:number,y:number,z:number){
+ if(z>=-3.4)return Math.round(y/2.88)*2.88
+ if(z<=-6.28)return Math.round((y-1.44)/2.88)*2.88+1.44
+ if(Math.abs(x)<.06||Math.abs(x)>1.78)return NaN
+ const run=x<0?-3.4-z:z+6.28
+ const h=(x<0?0:1.44)+Math.min(8,1+Math.floor(run/.36))*.18
+ return h+Math.max(0,Math.min(10,Math.round((y-h)/2.88)))*2.88
+}
+
 // The controller climbs a smooth ramp while the shoes meet individual treads.
 export function treadSurface(x:number,y:number,z:number){
  if(Math.abs(x)<.14||Math.abs(x)>1.78||z< -6.44||z> -3.24)return y

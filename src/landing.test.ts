@@ -4,6 +4,32 @@ import {landing} from './landing'
 
 vi.mock('./people',()=>({person:()=>new Group()}))
 
+it('requires a knock at 9, a conversation with Tomek and a second knock to finish the call',()=>{
+ const feet=new Vector3(),say=vi.fn(),reward=vi.fn()
+ const halls=landing(new Scene(),feet,say,reward)
+ const visit=(floor:number,x:number,z=-1)=>{
+  feet.set(x,floor*2.88,z)
+  halls.update(.5,true,true)
+ }
+ const knock=()=>{
+  visit(2,-2.82,-1.85)
+  expect(halls.action).toBe('Zapukaj · 9')
+  halls.talk()
+ }
+ visit(8,1.31);halls.talk()
+ knock()
+ expect(say).toHaveBeenLastCalledWith('Mieszkanie 9',expect.stringContaining('Tomka'))
+ visit(8,1.31)
+ knock()
+ expect(reward).not.toHaveBeenCalled()
+ visit(8,1.31);halls.talk()
+ expect(say).toHaveBeenLastCalledWith('Tomek',expect.stringContaining('na drugim'))
+ knock()
+ expect(say).toHaveBeenLastCalledWith('Mieszkanie 9',expect.stringContaining('piątaka'))
+ halls.update(9,true,false);halls.talk()
+ expect(reward).toHaveBeenCalledTimes(1)
+})
+
 it('spreads new rigs across frames and reuses them when changing floors',()=>{
  const scene=new Scene(),feet=new Vector3(0,7*2.88,-1)
  const halls=landing(scene,feet,vi.fn())

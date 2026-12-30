@@ -98,6 +98,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   let nextChat=0,reply=false,focusUntil=0,delivery=0
   let tape:'idle'|'borrow'|'rewind'|'return'|'done'='idle'
   let readyAt=0
+  let call:'idle'|'find'|'report'|'done'='idle'
   let door=0
   const lastKnock=new Map<number,number>()
   function knock(){
@@ -109,8 +110,25 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     let line=answers[door%answers.length]
     if(door===29)line=tape==='done'?'Słychać cały blok! Kto mu dał ten ołówek?!':'Magnetofon zjadł taśmę. Zapytaj Darka, czy nie trzeba pomóc.'
     if(door===25&&delivery===1)line='Romek jest na korytarzu. Powiedz mu, że Irena czeka na garnek!'
-    if(elapsed<8)line='Już słyszę! Teraz proszę zapukać od środka, bo klamka odpadła.'
+    if(door===9&&call==='report'){
+      call='done'
+      reward?.()
+      line='Ciotka mówi, że ma dla niego naklejkę napastnika. '+(reward?'Masz piątaka za fatygę!':'Dzięki!')
+    }else if(elapsed<8)line='Już słyszę! Teraz proszę zapukać od środka, bo klamka odpadła.'
+    else if(door===9){
+      if(call==='idle')call='find'
+      line=call==='done'?'Tomek już dzwonił. Chciał dwóch napastników i trenera.':'Ciotka z Polic czeka przy telefonie! Znajdź Tomka na ósmym i wróć pod dziewiątkę.'
+    }
     say('Mieszkanie '+door,line)
+  }
+  function phone(name:string,manual:boolean){
+    if(name==='Pan Marian'&&call==='idle'&&!manual)return 'Słyszysz ten telefon? Zapukaj pod dziewiątkę, tu obok. Zaraz całe Police się rozłączą!'
+    if(name==='Pani Celina'&&call==='find')return 'Tomek stoi obok. Powiedz, że do telefonu, bo na mleko już nie reaguje.'
+    if(name==='Tomek'){
+      if(call==='find'&&manual)call='report'
+      if(call==='report')return 'Ciotka? Już lecę! Zapukaj pod 9 na drugim i powiedz, żeby nie odkładała słuchawki.'
+      if(call==='done')return 'Ciotka przysłała napastnika! Teraz tylko muszę go odkleić z koperty.'
+    }
   }
   function cassette(name:string,manual:boolean){
     if(name==='Darek'){
@@ -151,7 +169,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    const line=cassette(name,manual)
+    const line=cassette(name,manual)??phone(name,manual)
     if(line)say(name,line)
     else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){

@@ -1,4 +1,5 @@
 import {onRoof,deckHeight} from './roofSpace'
+import {stairContact} from './support'
 import {gaitAdvance} from './motion'
 import {jacketMesh,fabric} from './tailoring'
 import clips from './moves.json'
@@ -160,6 +161,34 @@ function shoeSole(){
   return g
 }
 
+// Probe the rounded outsole, including the leading edge before the ankle
+// crosses the riser. Only the local player on a flight needs this pass.
+let solePoints:ReturnType<typeof shoeSole>['attributes']['position']|undefined
+const shoePoint=new THREE.Vector3()
+function fitStairs(a:Actor,dt:number){
+ const enabled=a.root.userData.onStairs
+ const lifts=a.root.userData.stairLifts??=[0,0]
+ for(let i=0;i<2;i++){
+  const leg=a.legs[i],knee=a.knees[i]
+  leg.position.y=0
+  if(!enabled){lifts[i]=0;continue}
+  const points=solePoints??=shoeSole().getAttribute('position')
+  knee.updateWorldMatrix(true,false)
+  let lift=0
+  for(let j=0;j<points.count;j++){
+   const v=shoePoint.fromBufferAttribute(points,j).applyMatrix4(knee.matrixWorld)
+   const h=stairContact(v.x,a.root.position.y,v.z)
+   if(h>v.y)lift=Math.max(lift,h-v.y)
+  }
+  lifts[i]=Math.max(Math.min(.18,lift),lifts[i]-dt*1.6)
+ }
+ if(!enabled)return
+ // Share the rise between pelvis and legs while keeping the rear foot planted.
+ const rise=(lifts[0]+lifts[1])*.5
+ a.hips.position.y+=rise
+ for(let i=0;i<2;i++)a.legs[i].position.y=lifts[i]-rise
+}
+
 // Diagnostic only. Sample the same sole vertices and transforms as the model.
 export function soleProbe(){
  const points=shoeSole().getAttribute('position'),v=new THREE.Vector3()
@@ -171,6 +200,7 @@ export function soleProbe(){
    for(let i=0;i<points.count;i++){
     v.fromBufferAttribute(points,i).applyMatrix4(knee.matrixWorld)
     const gap=v.y-height(v.x,v.z)
+    if(!Number.isFinite(gap))continue
     if(points.getZ(i)>.05)toe=Math.min(toe,gap)
     else heel=Math.min(heel,gap)
    }
@@ -1075,6 +1105,7 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
     }
    }
    animateActor(a,dt,hero,firstPerson,false,!low||distance<limit*limit*.32)
+   if(root===hero)fitStairs(a,dt)
    if(shadows.count<=381&&distance<38**2&&((pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
     const surface=pos.y>1?deckHeight(pos.x,pos.z):streetHeight(pos.x,pos.z)
     contact(pos.x,pos.z,1.08,surface)

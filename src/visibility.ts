@@ -1,4 +1,15 @@
-import {Matrix4} from 'three'
+import {Matrix4,type Box3,type Sphere,type Vector3} from 'three'
+
+// Spheres reach far past the sides of long rows of plants. A batch can
+// safely leave its detail range if either enclosing volume rules it out.
+export function withinDetail(eye:Vector3,sphere:Sphere,box:Box3,range:number){
+ const limit=sphere.radius+range
+ if(eye.distanceToSquared(sphere.center)>limit*limit)return false
+ const dx=Math.max(box.min.x-eye.x,0,eye.x-box.max.x)
+ const dy=Math.max(box.min.y-eye.y,0,eye.y-box.max.y)
+ const dz=Math.max(box.min.z-eye.z,0,eye.z-box.max.z)
+ return dx*dx+dy*dy+dz*dz<=range*range
+}
 
 // Partition costly static batches along their widest horizontal axis.
 // Keep complete transforms, including rotated nonuniform scales. Three computes

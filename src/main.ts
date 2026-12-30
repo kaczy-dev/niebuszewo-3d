@@ -1,7 +1,7 @@
 import {entrance43} from './entrance43'
 import {preparePitch} from './preparePitch'
 import * as pitchFrame from './pitchFrame'
-import {hillSurface,treadSurface,stairSpeed} from './support'
+import {hillSurface,treadSurface,stairSpeed,stairContact} from './support'
 import {onRoof as aboveBlock,roofHeight,deckHeight} from './roofSpace'
 import {roofParty} from './roofParty'
 import {pierzyna} from './pierzyna'
@@ -31,6 +31,7 @@ import {life} from './life'
 import {pub} from './pub'
 import {peerMarkers} from './peerMarkers'
 import {controls,mapView,touch} from './mobile'
+import {AtlasFrame} from './atlasFrame'
 import * as T from 'three'
 import {WebGPURenderer} from 'three/webgpu'
 import R from '@dimforge/rapier3d-compat'
@@ -185,6 +186,7 @@ async function init(){
   pitch=-.11;seasonUI();notify('Do zobaczenia za rok!')
  }
  const map=mapView(el('#hud'),routes)
+ const atlasFrame=new AtlasFrame()
  let travelling=false,streetLabel='',nextStreet=0
  const lookout=toOSM(8,20)
  const roofView=toOSM(1,29)
@@ -836,6 +838,7 @@ async function init(){
   const cameraBase=avatar.position.y
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
   if(standing&&!city.riding)supportModel(avatar.position,ground)
+  avatar.userData.onStairs=ground&&standing&&!city.riding&&Math.abs(feet.x)<1.9&&feet.z< -2.95&&feet.z> -6.73&&feet.y<31.95
   motor.animate(avatar.userData,standing)
   const phase=T.MathUtils.lerp(lastGait,gait,alpha)
   avatar.userData.gait=standing&&!city.riding?phase:undefined
@@ -895,16 +898,18 @@ async function init(){
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0,avatar.userData.windup>0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
-  const [east,south]=entry?toOSM(entry[1],entry[2]):toOSM(feet.x,feet.z)
+  const location=atlasFrame.locate(entry,entry?town.entryAngles.get(entry):undefined,feet)
+  const [east,south]=toOSM(location.x,location.z)
   if(!travelling)town.update(east,south)
   const destination=climate.active?climate.goal:city.goal
-  gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?markers.dots:undefined,lobby.meetingAt(roomId()))
+  const mapYaw=rig.heading+atlasFrame.angle
+  gps(east,south,mapYaw-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?atlasFrame.peers(markers.dots):undefined,atlasFrame.meeting(lobby.meetingAt(roomId())))
   if(performance.now()>nextStreet){
    nextStreet=performance.now()+600
-   streetLabel=Math.hypot(feet.x,feet.z)<32?'Łucznicza 43':nearest(town.rows(),east,south,true).label
-   el('#hud').dataset.coords=feet.x.toFixed(1)+','+feet.z.toFixed(1)
+   streetLabel=entry?.[0]??(Math.hypot(feet.x,feet.z)<32?'Łucznicza 43':nearest(town.rows(),east,south,true).label)
+   el('#hud').dataset.coords=location.x.toFixed(1)+','+location.z.toFixed(1)
   }
-  map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot,roomId())
+  map(location,mapYaw,destination,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot,roomId())
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
   const beatTime=city.musicTime??clock
@@ -1074,6 +1079,15 @@ async function init(){
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  const probe=params.has('qa')?soleProbe():undefined
+ function contactHeight(x:number,z:number){
+  if(onRoof())return deckHeight(x,z)
+  if(inside())return insideFlat()?9*floorHeight:stairContact(x,feet.y,z)
+  return Math.max(streetHeight(x,z),hillSurface(x,z))
+ }
+ if(probe)Object.assign(window,{stepSample:()=>({
+  phase:avatar.userData.gait??gait,ground,feet:feet.toArray(),capsule:body.translation().y,
+  shoes:probe(avatar,contactHeight)
+ })})
  if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }

@@ -1,6 +1,6 @@
 import {elevation} from './panels'
 import {breeze} from './breeze'
-import {spatialBatches} from './visibility'
+import {spatialBatches,withinDetail} from './visibility'
 import {streetSurface} from './support'
 import {groundLayer} from './ground'
 import {groundTexture} from './groundTextures'
@@ -1001,6 +1001,13 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.receiveShadow=mat!==ao
       mesh.matrixAutoUpdate=false
       mesh.computeBoundingSphere()
+      if(mat===blades||geo===volume||geo===spray||geo===twig){
+        mesh.computeBoundingBox()
+        // Wind can displace the highest spray by 14 cm in a storm.
+        const margin=geo===spray?.15:mat===blades?.26:0
+        mesh.boundingBox!.expandByScalar(margin)
+        mesh.boundingSphere!.radius+=margin
+      }
       if(mat===blades)patches.push(mesh)
       if(geo===volume)crowns.push(mesh)
       if(geo===spray||geo===twig)sprigs.push(mesh)
@@ -1016,11 +1023,11 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const magnification=Math.max(1,.74/Math.tan(fov*Math.PI/360))
     for(const mesh of crowns){
       const limit=(mesh.geometry===volume?36:31)*magnification
-      mesh.geometry=low&&mesh.boundingSphere!.distanceToPoint(eye)>limit?distantVolume:volume
+      mesh.geometry=low&&!withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,limit)?distantVolume:volume
     }
     for(const mesh of sprigs){
       const range=(mesh.visible?52:46)*magnification
-      mesh.visible=!low||mesh.boundingSphere!.distanceToPoint(eye)<range
+      mesh.visible=!low||withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,range)
     }
     if(previousLow!==low){
       for(const mesh of detailShadows)mesh.castShadow=!low
@@ -1028,8 +1035,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     // A fully faded patch is underground. Keep seasonal visibility independent.
     for(const mesh of patches){
-      const bounds=mesh.boundingSphere!
-      mesh.count=bounds.distanceToPoint(eye)>22?0:mesh.instanceMatrix.count
+      mesh.count=withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,22)?mesh.instanceMatrix.count:0
     }
   }
   return {lawn:grass,wind,updateDetail,paths}

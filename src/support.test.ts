@@ -1,5 +1,17 @@
 import {it,expect} from 'vitest'
 import {gaitAdvance} from './motion'
+import {stairContact} from './support'
+it('measures all tread centres and both landings independently of ramp height',()=>{
+ for(let floor=0;floor<11;floor++){
+  const y=floor*2.88
+  for(const a of [-1,1])for(let i=0;i<8;i++){
+   const top=y+(a>0?1.44:0)+(i+1)*.18
+   expect(stairContact(a*.92,top-.12,-4.84+a*(i-3.5)*.36)).toBeCloseTo(top)
+  }
+  expect(stairContact(0,y+.04,-2)).toBeCloseTo(y)
+  expect(stairContact(0,y+1.48,-7)).toBeCloseTo(y+1.44)
+ }
+})
 import {stairSpeed,streetSurface,hillSurface,treadSurface} from './support'
 
 it('matches strip corners, end overlap and the highest street layer',()=>{

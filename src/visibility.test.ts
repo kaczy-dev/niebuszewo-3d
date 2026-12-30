@@ -1,6 +1,15 @@
 import {expect,it} from 'vitest'
-import {Matrix4} from 'three'
-import {spatialBatches} from './visibility'
+import {Box3,Matrix4,Sphere,Vector3} from 'three'
+import {spatialBatches,withinDetail} from './visibility'
+it('drops distant rows inside an oversized sphere but keeps the tips when zoomed',()=>{
+ const box=new Box3(new Vector3(-42,0,-1),new Vector3(42,8,1))
+ const sphere=box.getBoundingSphere(new Sphere())
+ const eye=new Vector3(0,4,50)
+ expect(sphere.distanceToPoint(eye)).toBeLessThan(46)
+ expect(withinDetail(eye,sphere,box,46)).toBe(false)
+ expect(withinDetail(eye,sphere,box,52)).toBe(true)
+ expect(withinDetail(eye.set(42,8,47),sphere,box,46)).toBe(true)
+})
 it('preserves every instance and separates distant groups for independent culling',()=>{
  const transforms=Array.from({length:64},(_,i)=>new Matrix4().makeTranslation(i%2?-72:72,0,i%5))
  const batches=spatialBatches(transforms,600)

@@ -150,7 +150,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
    c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.strokeRect(-5,-5,10,10);c.restore()
   }
   if(meeting&&meeting.until>performance.now()){
-   const [mx,mz]=meeting.hall?[x,z]:toOSM(meeting.x,meeting.z)
+   const [mx,mz]=toOSM(meeting.x,meeting.z)
    const dx=(mx-x)*scale,dz=(mz-z)*scale
    const k=full?1:Math.min(1,(w/2-14)/Math.max(1,Math.hypot(dx,dz)))
    const u=px+dx*k,v=py+dz*k
