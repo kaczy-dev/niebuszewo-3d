@@ -16,7 +16,18 @@ function canopyTexture(cutout:boolean){
  const pen=c.getContext('2d')!
  let seed=43
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- if(!cutout){pen.fillStyle='#686d63';pen.fillRect(0,0,256,256)}
+ if(!cutout){
+  // Open pockets in the backing before drawing the fine foliage, leaving
+  // individual leaves across the gaps. The far material ignores this alpha.
+  pen.fillStyle='#686d63';pen.fillRect(0,0,256,256)
+  pen.globalCompositeOperation='destination-out'
+  pen.globalAlpha=.76
+  for(let i=0;i<470;i++){
+   const x=(i*97.81)%256,y=(i*43.91+i*i*.137)%256
+   pen.beginPath();pen.ellipse(x,y,5+i%8,2+i%4,i*2.4,0,Math.PI*2);pen.fill()
+  }
+  pen.globalCompositeOperation='source-over';pen.globalAlpha=1
+ }
  for(let i=0;i<96;i++){
   // Keep the entire leaflet (19 px spread + 6 px radius) clear of the
   // borders, including the first few mip levels used by distant trees.
@@ -41,6 +52,7 @@ function canopyTexture(cutout:boolean){
 const fronds=new T.MeshLambertMaterial({map:canopyTexture(true),alphaTest:.31,alphaToCoverage:true,side:T.DoubleSide})
 const wood=new T.MeshLambertMaterial({color:0x5c4c3d})
 const leaves=new T.MeshLambertMaterial({map:canopyTexture(false),vertexColors:true})
+const nearLeaves=new T.MeshLambertMaterial({map:leaves.map,vertexColors:true,alphaTest:.47,alphaToCoverage:true})
 function crownShape(detail:number){
  const g=new T.IcosahedronGeometry(1,detail)
  const {position,normal}=g.attributes
@@ -88,9 +100,10 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
  }
  for(const trees of [close,far]){
   if(!trees.length)continue
-  const near=trees===close,cardCount=mobile?9:14
+  // At most 300 trees × 3 extra sprays × 8 triangles = 7200 triangles.
+  const near=trees===close,cardCount=(mobile?9:14)+(near&&trees.length<=300?3:0)
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.085,.218,1,near?7:5,1,true),wood,trees.length*(near?4:1))
-  const crowns=new T.InstancedMesh(crownShape(near?1:0),leaves,trees.length*(near?3:1))
+  const crowns=new T.InstancedMesh(crownShape(near?1:0),near?nearLeaves:leaves,trees.length*(near?3:1))
   const spray=near?new T.PlaneGeometry(1,1,2,2):null
   if(spray){
    // Curve the perimeter into the crown so an edge-on cluster stays attached.
@@ -142,8 +155,8 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
     const spread=w*(.147-.026*branch+.018*shape)
     const level=Math.floor(j/3),layers=Math.ceil((cardCount-branch)/3)
     const dy=(level+.5)/layers-.5
-    const a=axis+1.08*Math.sin(level*2.4+axis),lobe=Math.sin(a*3)
-    const radius=w*(.161+.009*lobe)*Math.sqrt(1-3*dy*dy)
+    const a=axis+(level%2===0?-.92:.92)+.38*Math.sin(level*2.4+axis),lobe=Math.sin(a*3)
+    const radius=w*(.201+.009*lobe)*Math.sqrt(1-3*dy*dy)
     transform.position.set(x+Math.sin(axis)*spread+Math.sin(a)*radius,
      h*(.575+branch*.086+.029*shape*(branch-1)+.46*dy),
      z+Math.cos(axis)*spread+Math.cos(a)*radius)

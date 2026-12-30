@@ -17,6 +17,26 @@ export function pauseAudio(value:boolean){
 }
 export function mute(){muted=!muted;updateVolume();return muted}
 
+// One decoder for both locations. The window has its own directional,
+// low-pass filtered signal, while the club keeps the original stereo mix.
+export function connectMusic(song:HTMLAudioElement){
+  if(!context)return
+  const c=context,source=c.createMediaElementSource(song)
+  const pub=c.createGain(),windowGain=c.createGain(),pan=c.createStereoPanner()
+  const filter=c.createBiquadFilter()
+  pub.gain.value=windowGain.gain.value=0
+  filter.type='lowpass';filter.Q.value=-3
+  source.connect(pub).connect(c.destination)
+  source.connect(filter).connect(pan).connect(windowGain).connect(master)
+  song.volume=1
+  return (club:number,level:number,side:number,cutoff:number)=>{
+    pub.gain.setTargetAtTime(club,c.currentTime,.045)
+    windowGain.gain.setTargetAtTime(level,c.currentTime,.055)
+    pan.pan.setTargetAtTime(clamp(side),c.currentTime,.04)
+    filter.frequency.setTargetAtTime(cutoff,c.currentTime,.08)
+  }
+}
+
 export function unlock(){
   if(!context){
     const c=context=new AudioContext()

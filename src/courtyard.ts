@@ -11,6 +11,11 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
  neighbour.position.set(7.7,2.95,.22)
  neighbour.userData.window=true
  scene.add(neighbour,senior,runner)
+ const host=person(0xec762a,3)
+ host.name='Gospodarz imprezy na dachu'
+ host.position.set(.84,12*2.88+.3525,2.38)
+ scene.add(host)
+ let nextInvite=0,waveUntil=0
  const windowFrame=new T.Group()
  windowFrame.position.set(8,4.49,.215)
  scene.add(windowFrame)
@@ -52,6 +57,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
   voice=new SpeechSynthesisUtterance(text)
   voice.lang='pl-PL';voice.voice=polish[0];voice.rate=1.13
   voice.pitch=name.startsWith('Leon')||name==='Pan Józek'?.83:1.16;voice.volume=.64
+  if(name==='Dach 43'){voice.pitch=1.07;voice.volume=1;voice.rate=1.05}
   speechSynthesis.speak(voice)
  }
  const halls=landing(scene,feet,say)
@@ -96,6 +102,16 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
  function update(dt:number,free:boolean,primary=true){
   time+=dt
   const audible=free&&feet.y<2&&feet.z>0
+  host.visible=primary&&feet.z>1&&feet.distanceToSquared(host.position)<85**2
+  if(host.visible){
+   host.rotation.y=T.MathUtils.clamp(Math.atan2(feet.x-.84,Math.max(1,feet.z-2.38)),-.8,.8)
+   host.userData.lookPitch=.36
+   if(audible&&feet.z>12&&feet.z<50&&Math.abs(feet.x)<7&&time>until&&time>=nextInvite&&stage!=='return'){
+    say('Dach 43','Dawajcie na imprezę na dachu!')
+    nextInvite=time+55;waveUntil=time+3.6
+   }
+   host.userData.wave=time<waveUntil||time%11<2
+  }
   if(!free||time>until){subtitle.textContent='';neighbour.userData.wave=false}
   if(!free&&voice)silence()
   neighbour.visible=feet.distanceTo(neighbour.position)<42

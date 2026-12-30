@@ -31,7 +31,13 @@ try{
  const shaderErrors=[]
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
 
+ await p.evaluate(()=>document.querySelector('#go').addEventListener('click',()=>{
+  const start=performance.now()
+  requestAnimationFrame(()=>console.log('frame-ms click-to-raf',Math.round(performance.now()-start)))
+ },{capture:true,once:true}))
  await p.locator('#go').tap()
+ await p.waitForFunction(()=>qa.state().frames.length>=12)
+ console.log('startup',await p.evaluate(()=>({ready:Math.round(performance.getEntriesByName('game-ready')[0]?.startTime||0),first:qa.state().frames.slice(0,12).map(Math.round),song:qa.music()})))
  for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09]]){
   const firstPeak=await p.evaluate(async ([x,z,yaw,pitch])=>{
    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -149,6 +155,20 @@ try{
  await p.evaluate(()=>{qa.warp(4.8,19.65,7.3,0);qa.look(-.1);document.querySelector('#hud').hidden=true})
  await p.waitForTimeout(500)
  await shot('profile-fiszu')
+ await p.evaluate(()=>{qa.warp(8,20.1,4.6,0);qa.look(-.055)})
+ await p.waitForTimeout(500)
+ await shot('pierzyna')
+ const stereo=await p.evaluate(()=>qa.music())
+ assert.ok(stereo.spatial&&!stereo.paused&&stereo.time>0&&stereo.windowLevel>.9)
+ await p.keyboard.press('m')
+ await p.waitForFunction(()=>qa.music().paused)
+ await p.keyboard.press('m')
+ await p.waitForFunction(()=>!qa.music().paused)
+ await p.evaluate(()=>{qa.warp(8,0,20,0);qa.look(.79)})
+ await p.waitForTimeout(400)
+ await shot('pierzyna-street')
+ const street=await p.evaluate(()=>qa.music())
+ assert.ok(street.windowLevel>0&&street.windowLevel<stereo.windowLevel)
  await warp(3.2,6.2,.56)
  await p.evaluate(()=>qa.look(.09))
  await p.waitForTimeout(350)

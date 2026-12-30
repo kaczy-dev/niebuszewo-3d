@@ -34,6 +34,7 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  panel.addEventListener('keydown',e=>{if(e.target instanceof HTMLCanvasElement&&(e.key==='Enter'||e.key===' '))pause()},true)
  search.querySelector('button')!.onclick=()=>search.close()
  const suggestions=['Łucznicza 43','ANKA','Boisko 3×3','SP 35 · brama','Sylwek · Nowy Rok','Łucznicza 31','Łucznicza 33','Łucznicza 35','Łucznicza 37','Łucznicza 39','Łucznicza 41','Tarczowa','Sosnowa','Wały Chrobrego','Jasne Błonia','Aleja Papieża Jana Pawła II']
+ suggestions.splice(1,0,'Pierzyna · 7 piętro','Dach 43 · impreza')
  function results(){
   if(!names.length)return
   const q=fold(input.value)
@@ -56,6 +57,8 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  fetch('/szczecin/index.json').then(r=>r.json()).then(data=>{
   overview=data.overview;places=data.places
   places['ANKA']=[...toOSM(22,15.5)]
+  places['Pierzyna · 7 piętro']=[...toOSM(8,20)]
+  places['Dach 43 · impreza']=[...toOSM(1,29)]
   places['Boisko 3×3']=[...toOSM(field.x,field.z)]
   places['SP 35 · brama']=[...toOSM(187.7,-331)]
   places['Sylwek · Nowy Rok']=[...toOSM(sylwek.x+1,sylwek.z)]

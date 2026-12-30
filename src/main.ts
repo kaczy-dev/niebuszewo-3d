@@ -1,4 +1,5 @@
 import * as pitchFrame from './pitchFrame'
+import {pierzyna} from './pierzyna'
 import {rotation,toWorld,toLocal} from './pitchFrame'
 import {metropolis,toOSM} from './metropolis'
 import {atlas} from './atlas'
@@ -46,9 +47,8 @@ function el(s:string){
 const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent=t}
 const params=new URLSearchParams(location.search)
 async function init(){
- await R.init()
  const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
- await renderer.init()
+ await Promise.all([R.init(),renderer.init()])
  const backend='isWebGPUBackend' in renderer.backend?'WebGPU':'WebGL 2'
  const canvas=renderer.domElement as HTMLCanvasElement
  document.body.prepend(canvas)
@@ -69,16 +69,17 @@ async function init(){
  }
  solid(0,-.5,0,50000,1,50000)
 
+ const environmentReady=environment(scene,touch)
  const {lawn,wind,updateDetail}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
+ const updateWindow=pierzyna(scene)
  const renderCrowd=crowdRenderer(scene)
- const env=await environment(scene,touch)
  const updateClub=pub(scene,solid)
  const updateShop=places(scene,solid)
  const district=street(scene,solid),fleet=vehicles(scene,Math.atan2(26.1,.8)),climate=weather(scene,solid,lawn)
  const town=metropolis(scene,world,district.doors)
- await town.load(0,0)
+ const [env]=await Promise.all([environmentReady,town.load(0,0)])
  const profile=climate.profile
  world.createCollider(R.ColliderDesc.trimesh(new Float32Array(profile.attributes.position!.array),new Uint32Array(profile.index!.array)))
  let entry:Goal|undefined
@@ -146,18 +147,22 @@ async function init(){
  }
  const map=mapView(el('#hud'),routes)
  let travelling=false,streetLabel='',nextStreet=0
+ const lookout=toOSM(8,20)
+ const roofView=toOSM(1,29)
  const gps=atlas(el('#hud'),town.rows,async(x,z)=>{
   if(sport.playing||climate.active||party.active||lobby.active||travelling){notify('Zakończ aktywność przed podróżą');return}
   travelling=true
   try{
    if(!await town.load(x,z)){notify('Brak mapy w tym miejscu');return}
-   const target=town.arrival(x,z)
+   const pierzynaView=Math.hypot(x-lookout[0],z-lookout[1])<.01
+   const roof=Math.hypot(x-roofView[0],z-roofView[1])<.01
+   const target=roof?[1,29]:pierzynaView?[8,20]:town.arrival(x,z)
    if(!target){await town.load(...toOSM(feet.x,feet.z));notify('Wybierz pobliską ulicę');return}
    city.release();dismount();entry=undefined
    const onField=pitchFrame.pitchArrival(target[0],target[1])
    const arrival=town.arrivalYaw(target[0],target[1])
-   warp(target[0],0,target[1],onField?rotation+Math.PI:arrival)
-   pitch=onField?-.4:-.11;nextStreet=0;notice=0;msg('#notice','')
+   warp(target[0],0,target[1],roof||pierzynaView?0:onField?rotation+Math.PI:arrival)
+   pitch=roof?.94:pierzynaView?.79:onField?-.4:-.11;nextStreet=0;notice=0;msg('#notice','')
    world.step()
   }catch{notify('Nie udało się pobrać mapy')}
   finally{travelling=false;menu(false)}
@@ -584,7 +589,7 @@ async function init(){
  }
  const frames:number[]=[]
  let fps=0,prev=performance.now(),sec=0,count=0
- function draw(delta:number){
+ function draw(delta:number,prepareOnly=false){
   const level=Math.max(0,Math.round(feet.y/floorHeight))
   const hero=sport.playing?(red(lobby.slot)?redHero:blueHero):clothes.model(-1,clothes.selected)
   if(hero!==avatar){avatar.visible=false;avatar=hero}
@@ -618,7 +623,7 @@ async function init(){
   }
   updateClub(feet,clock,city.hidden,yaw,delta)
   updateShop(feet,delta)
-  city.update()
+  city.update(rig.heading)
   updateFlat(feet,city.antenna===2,clock)
   yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat())
   avatar.visible=started&&fleet.index!==0
@@ -647,6 +652,7 @@ async function init(){
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
+  updateWindow(city.musicTime,eye)
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
@@ -695,6 +701,7 @@ async function init(){
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
   msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
+  if(prepareOnly)return
   if(params.has('qa'))renderer.info.reset()
   if(traceFrames)renderStart=performance.now()
   renderer.render(scene,camera)
@@ -736,7 +743,9 @@ async function init(){
  }
  el('#online').addEventListener('close',()=>{seasonUI();el('#quit').hidden=!sport.playing||lobby.guest})
  shade.apply(scene)
- world.step();seasonUI();draw(0)
+ // Queue programs before the very first WebGL draw, otherwise the driver
+ // synchronously links the menu's materials one at a time.
+ world.step();seasonUI();draw(0,true)
  // WebGL links new material variants synchronously on first sight. Warm the
  // whole visible district before play, including objects behind the camera.
  if(backend==='WebGL 2'){
@@ -755,12 +764,22 @@ async function init(){
    for(const o of hidden)o.visible=false
   }
  }
+ // Warm the actual player view too. The menu camera faces a different
+ // direction, and the physics controller's first sweep allocates scratch space.
+ started=true
+ tick();draw(0)
+ started=false
+ draw(0)
+ performance.mark('game-ready')
+ el('#go').addEventListener('pointerdown',()=>{
+  pauseAudio(true);unlock()
+ },{once:true})
  el('#room').removeAttribute('disabled')
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
- if(params.has('qa'))Object.assign(window,{qa:{stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

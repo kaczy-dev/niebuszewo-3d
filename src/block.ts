@@ -535,11 +535,73 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   box(0,H+.12,-6.5,64.45,.24,13.45,0x787970,render,true)
   box(0,H+.26,-6.5,64.55,.07,13.55,dark)
   for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render)
-  function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false){
+  function pierzynaWindow(x:number,y:number,frame:number){
+    const sill=y-.779
+    // Exposed jambs and dark recess instead of the usual reflective pane.
+    box(x,y,.111,1.87,1.47,.062,0x211c1a)
+    for(const a of [-1,1]){
+      box(x+a*.952,y,.168,.064,1.58,.15,frame)
+      box(x,y+a*.757,.168,1.84,.064,.15,frame)
+    }
+    box(x,y-.813,.204,2.16,.068,.37,chrome)
+    // Open wooden sash hinged on the right, with a clear sightline to the DJ.
+    box(x+.917,y,.577,.05,1.45,.052,frame)
+    for(const a of [-1,1]){
+      box(x+.917,y+a*.701,.397,.05,.048,.36,frame)
+      box(x+.5+a*.307,sill+.233,.262,.222,.466,.244,0x392c25)
+    }
+    box(x+.5,sill+.184,.262,.372,.368,.244,0x333439)
+    // The paint and the face of the stereo share one cutout atlas and draw.
+    const map=canvasMap(512,448,c=>{
+      c.save();c.translate(256,77);c.rotate(-.048)
+      c.font='italic 900 106px Arial';c.textAlign='center';c.textBaseline='middle'
+      c.lineJoin='round';c.lineWidth=15;c.strokeStyle='#24182c'
+      c.strokeText('Pierzyna',0,0,456)
+      c.lineWidth=6;c.strokeStyle='#ffc052';c.strokeText('Pierzyna',0,0,456)
+      c.fillStyle='#ffecac';c.fillText('Pierzyna',0,0,456)
+      c.restore()
+      for(const mid of [68,444]){
+        c.fillStyle='#16171a';c.fillRect(mid-62,168,124,272)
+        for(const [cy,r] of [[230,36],[354,57]]){
+          const cone=c.createRadialGradient(mid,cy,0,mid,cy,r)
+          cone.addColorStop(0,'#939792');cone.addColorStop(.29,'#171719')
+          cone.addColorStop(.78,'#696967');cone.addColorStop(.9,'#171719');cone.addColorStop(1,'#bdb4a0')
+          c.fillStyle=cone;c.beginPath();c.arc(mid,cy,r,0,Math.PI*2);c.fill()
+        }
+      }
+      c.fillStyle='#171715';c.fillRect(144,235,224,200)
+      c.fillStyle='#87dfb2'
+      for(let i=0;i<16;i++)c.fillRect(158+i*9,281,6,-(9+20*Math.sin(i*1.6)**2))
+      c.fillStyle='#bbb7ac';c.beginPath();c.arc(330,266,21,0,Math.PI*2);c.fill()
+      for(const k of [154,260]){
+        c.fillStyle='#686866';c.fillRect(k,303,95,85)
+        c.fillStyle='#202326';c.fillRect(k+8,319,79,31)
+        c.fillStyle='#c6c3b5'
+        for(let i=0;i<5;i++)c.fillRect(k+i*19,400,16,19)
+      }
+    })
+    const geo=new THREE.BufferGeometry()
+    geo.setAttribute('position',new THREE.Float32BufferAttribute([
+      -1.15,-.65,.081,1.15,-.65,.081,1.15,-.09,.081,-1.15,-.09,.081,
+      .082,0,.387,.918,0,.387,.918,.466,.387,.082,.466,.387
+    ],3))
+    const split=1-160/448
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,split,1,split,1,1,0,1,0,0,1,0,1,split,0,split],2))
+    geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
+    const detail=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map,alphaTest:.4}))
+    detail.position.set(x,sill,0);front.add(detail)
+  }
+  function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false,open=false){
     const style=flatStyle(x,y,z)
     const frame=rand()<.18?0x857056:(!stair&&(style&32)?0xd0c7ae:ivory)
     const pane=stair?(s>0?new THREE.Color(0xe4ebe2).multiplyScalar(.67+.33*age()):0x95afb2):
       new THREE.Color(pick(panes)).lerp(skyTint,.51+.02*((style>>6)&15))
+    if(open){
+      // Preserve the bead placement seed used by subsequent windows.
+      if(rand()<.55)rand()
+      pierzynaWindow(x,y,frame)
+      return
+    }
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
     const glazing=stair?(s>0?stairFront:frosted):windows[style%4]
@@ -622,7 +684,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         const plaster=new THREE.Color(balcony?0xcbbd91:elevationColor(x,f))
         plaster.multiplyScalar(.94+.006*(flatStyle(x,y,z)%16))
         box(x,y+1.44,z,3.17,2.85,.115,plaster,panels[+balcony])
-        windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
+        windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49,false,s===1&&i===10&&f===7)
         if(balcony){
           const fiszu=s===1&&f===7&&i===9
           if(fiszu){

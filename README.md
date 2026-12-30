@@ -43,6 +43,8 @@ Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palce
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 
 - **Pub Pod Sumem** znajdziesz w pobliżu klatki 43. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
+- **Pierzyna · 7 piętro** w wyszukiwarce ustawia widok z boiska na okno obok baneru Fiszu. Wieża i klub korzystają z tego samego nagrania. Dźwięk z okna słabnie wraz z odległością, za ścianą traci wysokie tony. Przycisk ♫ lub M wycisza dźwięk gry.
+- **Dach 43 · impreza** kieruje pod blok z widokiem na gospodarza. Woła do graczy ze środka boiska najwyżej raz na 55 sekund. Do odczytania kwestii potrzebny jest lokalny polski głos systemowy. Tekst pojawia się też na ekranie.
 - **Podwórko**. Darek organizuje chowanego, Krysia zaprasza do gry w klasy, Mirek gra w papier, kamień i nożyce, Ola mierzy refleks, a Romek zadaje zagadkę.
 - **Umiejętności**. Sprint przyspiesza bieg, celność i rytm zwiększają pole trafienia w wyzwaniach w pubie. Poziomy i ukończone zadania zapisują się w tej przeglądarce.
 - **Interakcje**. Użyj E albo żółtego przycisku przy rowerze, ławce, drzwiach lub sąsiedzie. Aby zsiąść lub wstać, użyj go ponownie.
