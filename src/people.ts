@@ -164,6 +164,11 @@ function tailor(target:THREE.Group,material=cloth){
         const socket=Math.exp(-((px-.047)**2/.0012+(py-.039)**2/.00033))
         warmth=front*Math.exp(-((px-.063)**2/.0014+(py+.002)**2/.00083))
         shade*=1-.32*front*socket-.18*THREE.MathUtils.smoothstep(py,.055,.105)
+        // Bake the cheekbone highlight and the soft hollow below it.
+        const cheek=THREE.MathUtils.smoothstep(px,.025,.074)*front
+        shade+=cheek*(.09*THREE.MathUtils.smoothstep(py,-.016,.009)-.13)*
+          (1-THREE.MathUtils.smoothstep(py,.01,.036))
+        shade+=warmth*.09
         const jaw=1-THREE.MathUtils.smoothstep(py,-.085,-.008)
         shade*=1-jaw*(.21+geometry.userData.beard*front)
         warmth+=.42*front*Math.exp(-(px*px/.00045+(py+.012)**2/.0006))
@@ -346,29 +351,34 @@ export function person(shirt:number,identity?:number){
     face.oval(browTone,s*.066,.055,.111,.014,.0035,.005,0,-s*.22)
     if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
   }
-  const lip=older?0x8c4e42:0xa75e50
+  const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
+  const upperLip=lip.clone().multiplyScalar(.69).getHex()
   const chin=new THREE.Color(skin).multiplyScalar(1-.8*skull.userData.beard).getHex()
   face.oval(chin,0,-.054,.097,.06,.04,.038)
   const mouthWidth=.03+.002*Math.sin(variant*3.4)
-  face.oval(lip,0,-.041,.136,mouthWidth,.005,.004)
-  for(const s of [-1,1])face.oval(lip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
-  face.oval(0x57352b,0,-.037,.139,.032,.002,.003)
+  face.oval(lip.getHex(),0,-.041,.136,mouthWidth,.005,.004)
+  for(const s of [-1,1])face.oval(upperLip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
+  face.oval(0x623831,0,-.037,.139,mouthWidth,.0014,.002)
   // Narrow bridge widening towards the tip, with side planes for the light.
   const nose=new THREE.LatheGeometry([
     new THREE.Vector2(0,-.018),new THREE.Vector2(.014,-.011),new THREE.Vector2(.016,-.004),
     new THREE.Vector2(.011,.013),new THREE.Vector2(.009,.039),new THREE.Vector2(0,.053)
   ],9)
   const bridge=nose.getAttribute('position')
+  const noseTone=new Float32Array(bridge.count)
+  const ridge=[.61,.78,1.02,1.035,.97,.94]
   for(let i=0;i<bridge.count;i++){
+    noseTone[i]=ridge[i%6]-.17*THREE.MathUtils.smoothstep(Math.abs(bridge.getX(i)),0,.014)
     bridge.setZ(i,.136-.39*bridge.getY(i)+1.15*bridge.getZ(i))
   }
+  nose.userData.dye=noseTone
   smoothLathe(nose,6)
   face.custom(nose,skin)
 
   for(const s of [-1,1]){
     face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
     face.oval(skin,s*.012,-.011,.14,.011,.008,.01)
-    face.oval(lip,s*.122,.01,.008,.011,.024,.008)
+    face.oval(upperLip,s*.122,.01,.008,.011,.024,.008)
     face.oval(0x56372e,s*.009,-.016,.148,.004,.0024,.003)
     if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{

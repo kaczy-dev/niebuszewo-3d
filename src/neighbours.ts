@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -63,7 +63,11 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  gigi.userData.beer=true
  const phone=handset()
  gigi.getObjectByName('hand')!.add(phone)
- residents.push(king,gigi)
+ const rudzik=person(0x964127,4)
+ rudzik.position.set(-24,.023,34)
+ rudzik.rotation.y=Math.PI/2
+ rudzik.userData.smoker=true
+ residents.push(king,gigi,rudzik)
  const callWalk=stroll(gigi,[[-17.6,24],[-17.6,47],[-18.4,47],[-18.4,13],[-17.6,13]],1.15)
  let shout=0
  const patrol=stroll(king,[[18.35,29],[18.35,47],[17.55,47],[17.55,29]],.84)
@@ -107,6 +111,9 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  cig.position.set(-.017,-.341,.021);cig.rotation.z=1.2
  prop(cig,.006,.087,.044,0xf5ebd6);prop(cig,.0065,.027,.014,0xb27636)
  prop(cig,.0065,.009,.087,0xff6824)
+ const stub=cig.clone()
+ rudzik.getObjectByName('leftHand')!.add(stub)
+ let watch:number|undefined,won=false
  const can=bruno.getObjectByName('can')!
  const pocket=bruno.getObjectByName('chest')!
  const hand=bruno.getObjectByName('hand')!
@@ -119,7 +126,8 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   ['Nie stoję pod sklepem. Robię rundę honorową.','Z pubu na boisko i z powrotem. Taka moja liga.'],
   ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.'],
   ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!'],
-  ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!']
+  ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!'],
+  ['Stoper pożyczony od wuefisty. Od dwóch lat.','Mój rekord? Pięć sekund w cztery i pół!']
  ]
  const visits=names.map(()=>0)
  let truce=0
@@ -135,7 +143,19 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   const i=nearest()
   if(i<0)return false
   let line=conversations[i][visits[i]++%2]
-  if(i===4&&truce<2){
+  if(i===6&&!won){
+   if(watch===undefined){
+    watch=clock
+    line='Start! Odlicz w głowie 5 sekund i wciśnij Stop. Masz pół sekundy zapasu!'
+   }else{
+    const time=clock-watch
+    watch=undefined
+    const result=time.toFixed(2).replace('.',',')+' s. '
+    won=Math.abs(time-5)<=.5
+    if(won){reward();line=result+'Masz piątaka! Ja przez ten czas nawet nie znalazłem zapałek.'}
+    else line=result+(time<5?'Falstart!':'Przespałeś przystanek!')+' Jeszcze raz?'
+   }
+  }else if(i===4&&truce<2){
    truce=1
    line='Spytaj Mazanową przy dzieciakach, do której wolno grać.'
   }else if(i===0&&truce===1){
@@ -166,6 +186,12 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    floor=upstairs
   }
   const near=free?nearest():-1
+  stub.visible=rudzik.position.distanceToSquared(feet)<12**2
+  if(watch!==undefined){
+   if(near!==6)watch=undefined
+   else if(clock-watch>9){watch=undefined;say('Rudzik','Dziewięć sekund! Ty liczysz po niemiecku? Spróbuj jeszcze raz.')}
+   nextVoice=clock+2
+  }
   if(floor){
    if(near!==1)landingTime+=dt
    leon.position.set(1.34*Math.sin(landingTime*.67),11.54,-1.16)
@@ -232,6 +258,6 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {goals,update,talk,encounter,get action(){const i=nearest();return i<0?'':names[i].split(' · ')[0]},
+ return {goals,update,talk,encounter,get action(){const i=nearest();return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]},
   get state(){return {goals,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

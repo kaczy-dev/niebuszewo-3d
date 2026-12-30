@@ -55,3 +55,24 @@ it('Kaczak rewards a single round trip to Mazanowa',()=>{
   expect(reward).toHaveBeenCalledTimes(1)
  }finally{vi.unstubAllGlobals()}
 })
+
+it('Rudzik cancels on departure and pays once after a five second count',()=>{
+ vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
+ try{
+  const feet=new Vector3(-23,0,34),reward=vi.fn()
+  const yard=neighbours(new Scene(),feet,vi.fn(),reward)
+  expect(yard.action).toBe('Rudzik')
+  yard.talk()
+  expect(yard.action).toBe('Stop')
+  feet.x=-20;yard.update(.1,true,true);feet.x=-23
+  expect(yard.action).toBe('Rudzik')
+  yard.talk();yard.update(1,true,true);yard.talk()
+  expect(reward).not.toHaveBeenCalled()
+  for(let i=0;i<2;i++){
+   yard.talk()
+   for(let j=0;j<300;j++)yard.update(1/60,true,true)
+   yard.talk()
+  }
+  expect(reward).toHaveBeenCalledTimes(1)
+ }finally{vi.unstubAllGlobals()}
+})

@@ -26,6 +26,7 @@ function buildingMaterials(){
   const facade=sheet(1024,c=>{
     for(let row=0;row<4;row++)for(let col=0;col<4;col++){
       c.save();c.translate(col*256,row*256)
+      c.beginPath();c.rect(0,0,256,256);c.clip()
       c.fillStyle=['#e3dfd4','#d9d4c8','#e5e0d3','#e6e2d9'][Math.floor(random()*4)]
       c.fillRect(0,0,256,256)
       c.fillStyle='#594d4037';c.fillRect(0,0,2,256);c.fillRect(0,0,256,3)
@@ -54,7 +55,11 @@ function buildingMaterials(){
       fall.addColorStop(0,'#34221383');fall.addColorStop(.19,'#523c272b');fall.addColorStop(1,'#49352800')
       c.fillStyle=fall;c.fillRect(44,185,170,71)
       c.fillStyle='#574f48';c.fillRect(47,45,162,143)
-      c.fillStyle=random()<.15?'#927358':'#eee9df';c.fillRect(52,50,154,137)
+      // Mirror the opening sash on selected panels, keeping the balcony axis.
+      c.save()
+      if((row*3+col)%5<2){c.translate(256,0);c.scale(-1,1)}
+      const frame=random()<.15?'#927358':'#eee9df'
+      c.fillStyle=frame;c.fillRect(51,50,154,137)
       for(const [x,w] of [[58,44],[108,92]]){
         const sky=c.createLinearGradient(0,56,0,181)
         sky.addColorStop(0,'#8fa6b6');sky.addColorStop(.61,'#526169');sky.addColorStop(.62,'#38423f');sky.addColorStop(1,'#2c3030')
@@ -68,7 +73,7 @@ function buildingMaterials(){
           const end=curtain<.32?178:100
           for(let j=0;j<w;j+=3){
             c.fillStyle='rgba(242,233,212,'+(.34+.16*Math.cos(j*.55)+random()*.15)+')'
-            c.fillRect(x+j,56,3,end-56)
+            c.fillRect(x+j,56,Math.min(3,w-j),end-56)
           }
         }
         c.fillStyle='#141e2455';c.fillRect(x,56,w,10);c.fillRect(x,56,4,125)
@@ -77,14 +82,24 @@ function buildingMaterials(){
           c.fillStyle='#34271977'
           for(let y=60;y<101+row*12;y+=5)c.fillRect(x,y,w,1.3)
         }
+        c.strokeStyle='#282c2e9c';c.lineWidth=1.5;c.strokeRect(x,56,w,125)
+        if(w===44){
+          const crossbar=row%2?97:90
+          c.fillStyle='#24201d88';c.fillRect(x,crossbar+3,w,3)
+          c.fillStyle=frame;c.fillRect(x,crossbar,w,4)
+          c.fillStyle='#fff9e898';c.fillRect(x,crossbar,w,1)
+        }
       }
+      c.restore()
       c.fillStyle='#605c52';c.fillRect(43,187,172,6)
       c.fillStyle='#f8f2e1';c.fillRect(43,184,172,5)
       if(balcony){
         c.fillStyle='#373e3b';c.fillRect(14,150,228,5)
         for(let i=15;i<246;i+=32)c.fillRect(i,153,3,88)
-        c.fillStyle='#878d82';c.fillRect(14,174,228,69)
+        c.fillStyle=['#a4a773','#a9afa4','#9b9e72','#979e91'][row];c.fillRect(14,174,228,69)
         for(let i=15;i<240;i+=6){c.fillStyle='#2928273a';c.fillRect(i,174,1.7,69)}
+        c.fillStyle='#575b51';c.fillRect(14,172,228,3)
+        for(const post of [18,127,235])c.fillRect(post,151,3,89)
         c.fillStyle='#cecabd';c.fillRect(9,240,238,11)
         c.fillStyle='#514c46';c.fillRect(9,251,238,5)
         if(row!==1){
@@ -182,7 +197,11 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
       if(span<.001)continue
       const blank=span<1.95||eave<2.8
       wall.strip(a,b,-.32,base,.012,.2,.022,.033,plinth,.27,.87)
-      const u=blank?.01:((key+i)%4)*.25,w=blank?.021:Math.max(1,Math.round(span/3.3))*.25
+      // Match the 3.2 m panel rhythm of no. 43 on nearby slab blocks.
+      // Texture and projecting sills must share a bay count even after rounding.
+      const bayWidth=lucznicza||(!pitched&&height>=12&&first.lengthSq()<180**2)?3.2:3.3
+      const bays=Math.max(1,Math.round(span/bayWidth))
+      const u=blank?.01:((key+i)%4)*.25,w=blank?.021:bays*.25
       if(lucznicza){
         const floor=(top-base)/levels
         for(const [low,high,color] of [[0,4,0xffef88],[4,10,span<6?0xffde90:0xfff2cd],[10,levels,0xffac89]]){
@@ -209,7 +228,7 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
             detail.index.push(n+4,n+5,n+6,n+4,n+6,n+7)
           }
         }
-        const bays=Math.round(span/3.3),step=span/bays
+        const step=span/bays
         slab(.24,.105,0,top,.14,steel)
         slab(span*.5,span,top,.125,.19,trim)
         for(let j=0;j<bays;j++){

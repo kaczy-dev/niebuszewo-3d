@@ -335,11 +335,16 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const near=Math.hypot(x,z-25)<65&&w>1
     const streetTree=x< -50&&z>0&&z<75&&w>2
     part(near||streetTree?volume:distantVolume,coreMat,x,y,z,w,h*.93,w*.9,tint,a)
+    // On columnar trees a full-height rotated spray can poke far beyond
+    // the crown. Limit its reach and keep the tall axis close to vertical.
+    // The full height still drives placement and the distant silhouette.
+    const leafHeight=Math.min(h,w*1.35)
+    const tilt=Math.min(1,w/h)
     if((near||streetTree)&&w>2&&h>2){
       for(let j=0;j<(near?5:3);j++){
         const angle=a+2.4*j,lobe=Math.sin(angle*3),spread=(.28+.055*lobe)*w
         part(spray,foliage,x+spread*Math.sin(angle),y+h*((j-3)*.06+.041*lobe),z+spread*Math.cos(angle),
-          w*.41,h*(.41+.094*Math.sin(angle)),w*.52,tint,angle+.42,-.68+.21*lobe,angle*.38)
+          w*.41,leafHeight*(.41+.094*Math.sin(angle)),w*.52,tint,angle+.42,(-.68+.21*lobe)*tilt,.61*lobe*tilt)
       }
     }
     const count=near?(w<2?20:18):streetTree?11:5
@@ -348,8 +353,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const r=(.314+.042*lobe)*Math.sqrt(1-4*dy*dy)
       const spread=1+.14*Math.sin(phi*7)
       const roll=Math.cos(phi*3)
+      const shortShrub=w<2&&h<=w
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.75,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.48)*spread,h*(w<2?.83:.45+.04*roll),w*.46,tint,phi+.34*roll,-dy*1.85+.14*lobe,.81*roll)
+        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll),w*.46,tint,
+        phi+.34*roll,(-dy*1.85+.14*lobe)*tilt,.81*roll*tilt)
     }
   }
   function tree(x:number,z:number,h:number){
