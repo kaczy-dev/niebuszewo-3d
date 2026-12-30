@@ -55,6 +55,20 @@ for(const mobile of [true]){
  await send('touchStart',[nextFlight]);await send('touchMove',[{...nextFlight,y:nextFlight.y-38}])
  try{await p.waitForFunction(()=>qa.state().y>2.78&&qa.state().z> -3.1,null,{timeout:5500})}
  finally{await send('touchEnd')}
+ await warp(0,17.2)
+ await p.locator('#keyL').waitFor()
+ const shooter=await point('#keyL',3)
+ await send('touchStart',[shooter])
+ await send('touchCancel')
+ await p.waitForTimeout(200)
+ assert.ok(Math.abs((await state()).ball.z-16)<.1)
+ await send('touchStart',[shooter])
+ await send('touchMove',[{...shooter,x:shooter.x-42}])
+ await p.waitForFunction(()=>qa.state().yaw>.1&&parseFloat(document.querySelector('#charge i').style.width)>25)
+ await shot('windup')
+ await send('touchEnd')
+ await p.waitForFunction(()=>qa.state().ball.x<-.09&&qa.state().ball.z<15.5)
+ console.log('cancel, aim and shoot OK')
  await warp(0,29);await hit('KeyE')
  for(const [w,h] of [[320,660],[390,844],[568,320],[844,390]]){
   await screen(w,h);await shot('pitch'+w)

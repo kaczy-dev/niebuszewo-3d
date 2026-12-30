@@ -60,7 +60,7 @@ async function init(){
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
- const env=await environment(scene)
+ const env=await environment(scene,touch)
  const updateClub=pub(scene,solid)
  const updateShop=places(scene,solid)
  const district=street(scene,solid),fleet=vehicles(scene),climate=weather(scene,solid,lawn)
@@ -454,12 +454,18 @@ async function init(){
   if(!playing||touch&&e.isTrusted)return
   if(fleet.moving||party.active||climate.active||!atPitch()||city.riding||city.sitting)return
   if(e.button===0)charge=0
-  if(e.button===2){if(lobby.guest)lobby.send('pass');else sport.kick(.48,true);avatar.userData.kick=.3}
+  if(e.button===2)strikeBall(.48,true)
  })
+ function strikeBall(power:number,pass:boolean){
+  if(lobby.guest)lobby.send(pass?'pass':'shot',power)
+  else if(!sport.kick(power,pass,yaw))return
+  avatar.userData.kick=.3
+  avatar.userData.force=pass?.38:.5+.5*power
+ }
  addEventListener('cancel-shot',()=>{charge=-1})
  addEventListener('mouseup',e=>{
   if(playing&&charge>=0&&e.button===0){
-   if(lobby.guest)lobby.send('shot',charge);else sport.kick(charge,false);avatar.userData.kick=.3;charge=-1
+   strikeBall(charge,false);charge=-1
   }
  })
  const dt=1/60
@@ -573,8 +579,8 @@ async function init(){
   yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat())
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
-  sport.sync()
-  const ball=sport.ball.translation()
+  const ball=sport.sync(lobby.guest?1:alpha)
+  avatar.userData.windup=charge>=0&&ground&&Math.hypot(feet.x-ball.x,feet.z-ball.z)<1.95?charge:0
   ambience(delta,feet.x,feet.y,feet.z,yaw,inside(),ball.x,ball.z)
   eye.copy(avatar.position)
   const stride=ground&&rig.bob&&standing&&!city.riding&&!motor.sliding?Math.min(1,avatar.userData.speed/4):0
@@ -583,12 +589,12 @@ async function init(){
   eye.y=eyeHeight
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
-  rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0)
+  rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0,avatar.userData.windup>0)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints&&!insideFlat(),lobby.players,lobby.slot)
   party.update(delta,camera,low)
   if(party.active&&party.done)endParty()
-  renderCrowd(camera,avatar,low,delta,rig.close)
+  renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
   updateDetail(camera.position,low)

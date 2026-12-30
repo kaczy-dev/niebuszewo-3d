@@ -1,11 +1,12 @@
+import {cloudMap} from './clouds'
 import {shadowAnchor} from './ground'
 import * as T from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {positionLocal, mix, color, float, mx_noise_float, uniform, vec3} from 'three/tsl'
+import {positionLocal, mix, color, float, mx_noise_float, texture, uniform, vec3} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {pedestrians} from './walkers'
 
-export async function environment(scene:T.Scene){
+export async function environment(scene:T.Scene,mobile:boolean){
  scene.fog=new T.FogExp2(0xdce6e6,.008)
  const skyMaterial=new MeshBasicNodeMaterial()
  const dir=positionLocal.normalize(), height=dir.y.max(0)
@@ -14,7 +15,13 @@ export async function environment(scene:T.Scene){
  const sunVector=uniform(new T.Vector3(34,43,22).normalize())
  const drift=uniform(0)
  const uv=dir.div(height.add(.09)).mul(3).add(vec3(drift,0,drift.mul(.28)))
- const noise=mx_noise_float(uv).add(mx_noise_float(uv.mul(3)).mul(.31))
+ const mobileClouds=()=>{
+  const map=cloudMap()
+  const base=texture(map,uv.xz.mul(.103)).r.sub(.5)
+  const detail=texture(map,uv.zx.mul(.247).add(drift.mul(.042))).r.sub(.5)
+  return base.mul(1.7).add(detail.mul(.62))
+ }
+ const noise=mobile?mobileClouds():mx_noise_float(uv).add(mx_noise_float(uv.mul(3)).mul(.31))
    .add(mx_noise_float(uv.mul(8)).mul(.14)).add(mx_noise_float(uv.mul(22)).mul(.06))
  const cloud=noise.smoothstep(.04,.52)
  const clear=mix(mix(color(0xe4ebe7),color(0x508ac9),height.pow(.58)),mix(color(0xd0d8dd),color(0xfffcf4),noise.smoothstep(.15,.83)),cloud.mul(float(1).sub(height.mul(.4))))
@@ -31,7 +38,7 @@ export async function environment(scene:T.Scene){
  skyMaterial.side=T.BackSide;skyMaterial.fog=false;skyMaterial.depthWrite=false
  const sky=new T.Mesh(new T.SphereGeometry(290,40,18),skyMaterial)
  // Draw clouds after opaque surfaces, before transparent glows and decals.
- // Early depth rejection skips the four noise octaves behind blocks and roads.
+ // Early depth rejection skips cloud shading behind blocks and roads.
  sky.renderOrder=10
  const sun=new T.DirectionalLight(0xffe6bf,2.4)
  sun.castShadow=true

@@ -48,11 +48,23 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
   const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
   if(names[code])b.setAttribute('aria-label',names[code])
-  b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId)
+  let pressed=-1,lastX=0
+  b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()
+   if(pressed!==-1)return
+   pressed=e.pointerId;lastX=e.clientX;b.setPointerCapture(pressed)
    if(code.length===1)window.dispatchEvent(new MouseEvent('mousedown',{button:code==='L'?0:2}));else key(code,true)}
-  b.onpointerup=()=>{if(code==='L')window.dispatchEvent(new MouseEvent('mouseup',{button:0}));else key(code,false)}
-  b.onlostpointercapture=()=>{if(code!=='L')key(code,false)}
-  b.onpointercancel=()=>{if(code==='L')window.dispatchEvent(new Event('cancel-shot'))}
+  if(code==='L')b.onpointermove=e=>{
+   if(pressed!==e.pointerId)return
+   look((e.clientX-lastX)*.76,0);lastX=e.clientX
+  }
+  const release=(e:PointerEvent)=>{
+   if(pressed!==e.pointerId)return
+   pressed=-1
+   if(code==='L'){
+    window.dispatchEvent(e.type==='pointerup'?new MouseEvent('mouseup',{button:0}):new Event('cancel-shot'))
+   }else if(code!=='R')key(code,false)
+  }
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=release
   b.onclick=e=>{
    if(e.detail!==0)return
    if(code.length===1){

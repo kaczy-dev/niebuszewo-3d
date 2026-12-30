@@ -150,7 +150,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(let n=0;n<6;n++)box(-111,.028,9+n*6,3.7,.01,.095,0xd4cfbb)
   for(let n=0;n<6;n++)shadow(-106+n*2.35,50,5.4,2.45)
   surface(-27,7.5,2.28,9,.017,paving,2.4)
-  surface(0,6.6,2.6,13.2,.018,paving,2.4)
+  surface(0,6,2.6,12,.018,paving,2.4)
   for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
     box(x,.02,z,3.8,.01,.09,0xd5cfaf)

@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
-  shirt:number,skin:number,hair:number,shorts:number,sport:boolean,
+  shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
   phase:number,time:number,pace:number,wave:number,blink:number[],blinkPeriod:number,older:boolean
@@ -316,7 +316,9 @@ export function person(shirt:number,identity?:number){
   }
   root.userData.speed=0
   root.userData.kick=0
-  actors.push({shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
+  const casters:THREE.Mesh[]=[]
+  hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
+  actors.push({casters,casting:true,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
     blink,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
   return root
 }
@@ -354,7 +356,11 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const breath=Math.sin(time*1.72+.16*Math.sin(time*.49))
     const blinkTime=time%actor.blinkPeriod
     actor.blink[0]=THREE.MathUtils.smoothstep(blinkTime,.6,.665)*(1-THREE.MathUtils.smoothstep(blinkTime,.69,.79))
-    const strike=Math.sin(kick*Math.PI)*1.27
+    const ready=!pose&&!dance?(root.userData.windup??0):0
+    const force=root.userData.force??.82
+    const strike=Math.sin(kick*Math.PI)*1.27*force
+    const swing=ready*.68-strike
+    const balance=ready*.15+strike*.1
     if(dance)blend(clips.Dance,time*.68,1)
     else{
       // Skip fully overwritten clips when a faster gait has full weight.
@@ -376,7 +382,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     upper.rotation.set(pose?(ride?.26:0):sample[1]*.62+brake+land*.25-strike*.12,pose?0:sample[2]*.74,pose?0:lean)
     const twist=root===hero&&!pose&&!dance?(root.userData.twist??0):0
     hips.rotation.y=twist
-    upper.rotation.y-=twist*.84
+    upper.rotation.y-=twist*.84+swing*.28
+    upper.rotation.z+=balance
+    upper.rotation.x+=ready*.16
     if(!pose&&!dance&&!root.userData.window){
       const shift=idle*(1-air)*(1-squat)
       upper.rotation.z+=.021*shift*Math.sin(time*1.35)
@@ -397,9 +405,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     for(let i=0;i<2;i++){
       const side=i===0?-1:1,base=3+i*5
       const pedal=ride?.39*side*Math.sin(phase*6.28):0
-      legs[i].rotation.x=pose?(ride?-.84:-1.55)+pedal:sample[base]-land*.55-(i===1?strike:0)
+      legs[i].rotation.x=pose?(ride?-.84:-1.55)+pedal:sample[base]-land*.55+(i===1?swing:-balance*.65)
       legs[i].rotation.z=side*.035
-      knees[i].rotation.x=pose?(ride?1.2:1.55)-pedal*.72:sample[base+1]+land*1.1
+      knees[i].rotation.x=pose?(ride?1.2:1.55)-pedal*.72:sample[base+1]+land*1.1+(i===1?ready*.64:balance*1.28)
       if(skid){
         legs[i].rotation.x=THREE.MathUtils.lerp(legs[i].rotation.x,i?-1.35:-1.64,skid)
         knees[i].rotation.x=THREE.MathUtils.lerp(knees[i].rotation.x,i?.38:1.75,skid)
@@ -410,8 +418,8 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         const sole=Math.hypot(.023*Math.cos(angle),.146*Math.sin(angle))
         hips.position.y=Math.max(hips.position.y,reach+sole)
       }
-      arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-strike*.22
-      arms[i].rotation.z=pose?side*.12:sample[base+4]*.78
+      arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-side*swing*.38
+      arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*balance*1.9
       elbows[i].rotation.x=pose?-.43:sample[base+3]
       if(root.userData.window){
         arms[i].rotation.x=-1.05
@@ -468,7 +476,7 @@ export function crowdRenderer(scene:THREE.Scene){
   batch.setColorAt(batch.count++,color.setHex(tint))
  }
  const view=new THREE.Frustum(),projection=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),2)
- return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean,dt:number,firstPerson:boolean)=>{
+ return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean,dt:number,firstPerson:boolean,ball:THREE.Vector3)=>{
   batch.castShadow=!low
   if(low){
    camera.updateMatrixWorld()
@@ -476,6 +484,10 @@ export function crowdRenderer(scene:THREE.Scene){
    view.setFromProjectionMatrix(projection,camera.coordinateSystem)
   }
   shadows.count=batch.count=0
+  if(Math.abs(ball.x)<12&&Math.abs(ball.z-30)<18&&ball.y<2){
+   const height=Math.max(0,ball.y-.135)
+   contact(ball.x,ball.z,.52+height*.18)
+  }
   const limit=(low?11:25)/Math.tan(camera.fov*Math.PI/360)
   for(const a of actors){
    const {root,hips,upper,head,shirt,skin,hair,shorts,sport}=a
@@ -485,6 +497,13 @@ export function crowdRenderer(scene:THREE.Scene){
     continue
    }
    const distance=root.position.distanceToSquared(camera.position)
+   // Keep contact shading further out, with hysteresis at the edge of the
+   // mobile shadow range so a turning camera does not churn render lists.
+   const casting=!low||root===hero||distance<(a.casting?10:8)**2
+   if(a.casting!==casting){
+    for(const mesh of a.casters)mesh.castShadow=casting
+    a.casting=casting
+   }
    const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+16<=batch.instanceMatrix.count
    // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
    // raised interiors, riders and airborne players.

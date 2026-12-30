@@ -119,3 +119,35 @@ it('a player capsule cannot bump the dead ball before a restart',()=>{
   expect(game.ball.translation().x).toBeCloseTo(0)
   expect(game.ball.translation().z).toBeCloseTo(30)
 })
+
+it('uses the release angle even before another simulation tick',()=>{
+ const {game,at}=fixture()
+ at(0,.25,30)
+ expect(game.kick(.4,false,Math.PI/2)).toBe(true)
+ expect(game.ball.linvel().x).toBeLessThan(-10)
+ expect(Math.abs(game.ball.linvel().z)).toBeLessThan(.001)
+ expect(game.kick(.4,false)).toBeFalsy()
+})
+it('interpolates only the visual position and snaps on reset',()=>{
+ const {game,at,tick}=fixture()
+ at(0,.25,30)
+ const start=game.ball.translation()
+ game.kick(.3,false)
+ tick()
+ const end=game.ball.translation()
+ expect(game.sync(.5).z).toBeCloseTo((start.z+end.z)/2,5)
+ expect(game.ball.translation()).toEqual(end)
+ game.reset()
+ expect(game.sync(0).z).toBeCloseTo(16)
+})
+it('loses speed on the pitch without rolling backwards',()=>{
+ const {game,tick}=fixture()
+ game.ball.setTranslation({x:0,y:.135,z:30},true)
+ game.ball.setLinvel({x:.2,y:0,z:0},true)
+ game.ball.setAngvel({x:0,y:0,z:-.2/.135},true)
+ for(let i=0;i<60;i++){
+  tick()
+  expect(game.ball.linvel().x).toBeGreaterThan(-.003)
+ }
+ expect(Math.abs(game.ball.linvel().x)).toBeLessThan(.01)
+})

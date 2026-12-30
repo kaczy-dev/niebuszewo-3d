@@ -33,6 +33,22 @@ function dirt(lawn?:THREE.Texture|null) {
     ctx.ellipse(x,z,.15+random()*1.25,.25+random()*1.6,random(),0,Math.PI*2)
     ctx.fill()
   }
+  // Bare goal mouths and boot scuffs under the chalk. Independent seed so
+  // the grit and the frayed pitch boundary do not change between versions.
+  for(const z of [-16,0,16]){
+    ctx.save()
+    ctx.translate(0,z);ctx.scale(z?4:3,z?2.4:3)
+    const worn=ctx.createRadialGradient(0,0,.03,0,0,1)
+    worn.addColorStop(0,'#a97b4ab3');worn.addColorStop(1,'#c3966500')
+    ctx.fillStyle=worn;ctx.fillRect(-1,-1,2,2)
+    ctx.restore()
+    for(let i=0;i<175;i++){
+      const a=i*2.39996+z,r=Math.sqrt(i/175)
+      const x=Math.cos(a)*r*3.1,y=z+Math.sin(a)*r*1.94
+      ctx.fillStyle=i%3?'#6946234a':'#ead3a638'
+      ctx.beginPath();ctx.ellipse(x,y,.035,.126,a*.17,0,Math.PI*2);ctx.fill()
+    }
+  }
   ctx.strokeStyle = '#fff3ceea'
   ctx.lineWidth = .095
   ctx.strokeRect(-11,-17,22,34)
@@ -78,7 +94,7 @@ function dirt(lawn?:THREE.Texture|null) {
   ctx.putImageData(pixels,0,0)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 8
+  map.anisotropy = 4
   if(!lawn)return new THREE.MeshStandardMaterial({map,roughness:1})
   const material=new MeshStandardNodeMaterial({roughness:1})
   const pitchMap=texture(map)
@@ -192,15 +208,28 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   let taker:typeof bots[number]|undefined
   const protectedBall=()=>playing && (!!taker || (lastTouch<0 && lock>0))
   const score=()=>blue+' : '+red
-  function sync(){
+  const previous=new THREE.Vector3(),rotation=new THREE.Quaternion()
+  const current=new THREE.Vector3(),spin=new THREE.Quaternion()
+  function remember(){
+    previous.copy(ball.translation())
+    const q=ball.rotation()
+    rotation.set(q.x,q.y,q.z,q.w)
+  }
+  function sync(alpha=1){
     // A passing player capsule cannot move a dead ball before the restart.
     if(taker){
       ball.setTranslation({x:taker.p.x,y:radius+.02,z:taker.p.z+taker.side*.77},true)
       ball.setLinvel({x:0,y:0,z:0},true)
       ball.setAngvel({x:0,y:0,z:0},true)
     }
-    mesh.position.copy(ball.translation())
-    mesh.quaternion.copy(ball.rotation())
+    current.copy(ball.translation())
+    const q=ball.rotation()
+    spin.set(q.x,q.y,q.z,q.w)
+    // Render between simulation steps. Never interpolate a restart or warp.
+    const blend=taker||current.distanceToSquared(previous)>1?1:alpha
+    mesh.position.lerpVectors(previous,current,blend)
+    mesh.quaternion.slerpQuaternions(rotation,spin,blend)
+    return mesh.position
   }
   function place(x:number,z:number){
     ball.setTranslation({x,y:radius+.02,z},true)
@@ -211,6 +240,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     cool=0
     lock=30
     slide=0
+    remember()
     sync()
   }
   function formation(){
@@ -247,24 +277,26 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     ball.setAngvel({x:z/radius*.65,y:0,z:-x/radius*.65},true)
     lock=delay
   }
-  function kick(power:number,pass:boolean){
+  function kick(power:number,pass:boolean,yaw?:number){
     if(cool>0 || protectedBall()) return
     const p=ball.translation()
     if(Math.hypot(p.x-hero.x,p.z-hero.z)>1.95 || Math.abs(p.y-hero.y)>1.55){
       notify('Podejdź bliżej piłki.')
       return
     }
-    let x=aim.x,z=aim.z
+    const xAim=yaw===undefined?aim.x:-Math.sin(yaw),zAim=yaw===undefined?aim.z:-Math.cos(yaw)
+    let x=xAim,z=zAim
     let speed=10+16*clamp(power,0,1)
     if(pass){
       speed=12
       if(playing){
         let best=-Infinity
         for(const b of bots){
-          if(b.side<0) continue
+          if(b.side<0||!b.group.visible) continue
           const dx=b.p.x-p.x,dz=b.p.z-p.z,d=Math.hypot(dx,dz)
-          const rank=(dx*aim.x+dz*aim.z)/d-d*.025
-          if(rank>best && d>1.3){
+          if(d<=1.3)continue
+          const rank=(dx*xAim+dz*zAim)/d-d*.025
+          if(rank>best){
             best=rank
             x=dx
             z=dz
@@ -276,6 +308,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     hit(x,z,speed,pass?.62:1+3.1*clamp(power,0,1),12)
     cool=13
     kickSound()
+    return true
   }
   function tackle(){
     if(slide>0 || protectedBall()) return
@@ -327,6 +360,18 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     return true
   }
   function step(pos:THREE.Vector3,dir:THREE.Vector3,moving:boolean){
+    remember()
+    // Rolling resistance on the hard-packed pitch. Preserve free flight and
+    // bounce impulses, and stop the final slow roll without reversing it.
+    if(!taker&&!ball.isSleeping()&&previous.y<=radius+.009){
+      const v=ball.linvel(),speed=Math.hypot(v.x,v.z)
+      if(Math.abs(v.y)<.12&&speed>.001){
+        const scale=Math.max(0,1-.48/(60*speed))
+        ball.setLinvel({x:v.x*scale,y:v.y,z:v.z*scale},true)
+        const w=ball.angvel()
+        ball.setAngvel({x:w.x*scale,y:w.y,z:w.z*scale},true)
+      }
+    }
     pace=moving?clamp(hero.distanceTo(pos)*60,3,7.2):0
     hero.copy(pos)
     if(passWait>0) passWait--

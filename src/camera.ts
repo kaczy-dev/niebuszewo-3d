@@ -25,7 +25,7 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
  }
  let mode=0,foot=0,ride=1,mounted=false,car=false
  const previous=[0,1]
- let arm=0,side=1,orbit=0,hold=0,fov=73,heading=0,close=true
+ let shotLift=0,arm=0,side=1,orbit=0,hold=0,fov=73,heading=0,close=true
  const zooms=[1,1,1,1,1]
  const title=()=>car?['Z dachu','Za autem','Z boku','Szeroki','Z góry'][mode]:labels[mode]
  function context(driving:boolean,auto:boolean){
@@ -56,7 +56,7 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   }
   return {yaw:mounted?0:-dx*factor,pitch:dy*factor*(settings.inverted?1:-1)}
  }
- function update(eye:T.Vector3,yaw:number,pitch:number,dt:number,field:boolean,rear:boolean,motionFov=0){
+ function update(eye:T.Vector3,yaw:number,pitch:number,dt:number,field:boolean,rear:boolean,motionFov=0,charging=false){
   hold-=dt
   if(hold<=0)orbit=damp(orbit,0,5,dt)
   heading=yaw+(rear?Math.PI:orbit)
@@ -67,6 +67,8 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   camera.position.copy(eye)
   if(car)camera.position.y+=.23
   const overhead=mode===4
+  const followBall=mode===1&&field&&!mounted&&!rear
+  shotLift=followBall?damp(shotLift,charging?1:0,charging?10:5,dt):0
   const tilt=overhead?clamp(-1.22+pitch*.4,-1.53,-.85):clamp(pitch,-1.25,1.22)
   camera.rotation.set(mode===0?pitch:tilt,heading,0,'YXZ')
   close=mode===0
@@ -77,10 +79,18 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   const reach=car?Math.max(3.9,framing):framing
   const across=mode===2?side*(car?.43:.34)*Math.min(1,camera.aspect):field&&!mounted&&mode===1?.16*Math.min(1,camera.aspect):0
   const lift=overhead?0:field&&!mounted?.51:mode===2?.14:.27
+  // Orbit up around the player before the obstruction sweep. Keep the same
+  // point framed instead of pitching down independently of the camera arm.
+  const extra=shotLift>.001?shotLift*clamp(1.09-Math.atan2(lift-Math.sin(tilt),Math.cos(tilt)),0,.62):0
   camera.getWorldDirection(offset).negate()
   offset.y+=lift
   offset.x+=Math.cos(heading)*across;offset.z-=Math.sin(heading)*across
   offset.normalize()
+  if(extra>0){
+   const angle=Math.asin(offset.y)+extra
+   const scale=Math.cos(angle)/Math.hypot(offset.x,offset.z)
+   offset.x*=scale;offset.z*=scale;offset.y=Math.sin(angle)
+  }
   // Sweep a volume so the near plane also clears corners and door frames.
   const hit=world.castShape(camera.position,rotation,offset,probe,0,reach,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
   const limit=hit?Math.max(0,hit.time_of_impact-.025):reach
@@ -88,7 +98,7 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   close=arm<(car?2:.62)
   if(close){camera.rotation.x=pitch;return}
   camera.position.addScaledVector(offset,arm)
-  camera.rotation.x-=Math.min(1,arm/2)*lift*(.47+portrait*.36)
+  camera.rotation.x-=Math.min(1,arm/2)*(lift*(.47+portrait*.36)+extra)
  }
  return {context,select,overhead:()=>select(mode===4?previous[Number(mounted)]:4),zoom,rotate,update,reset,swap(){side*=-1;return select(2)+(side<0?' · lewe':' · prawe')},
   get mode(){return mode},get heading(){return heading},get bob(){return settings.bob},
