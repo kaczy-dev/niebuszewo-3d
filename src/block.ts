@@ -242,6 +242,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     edge.addColorStop(0,'#30241d7d');edge.addColorStop(.15,'#2c262100')
     edge.addColorStop(.8,'#2c262100');edge.addColorStop(1,'#322b2094')
     c.fillStyle=edge;c.fillRect(0,0,512,128)
+    // Occlusion where the projecting loggia dividers meet the corrugated sheet.
+    for(const x of [0,512]){
+      const span=x?-62:62
+      const side=c.createLinearGradient(x,0,x+span,0)
+      side.addColorStop(0,'#2d281ba6')
+      side.addColorStop(.24,'#39342346')
+      side.addColorStop(1,'#473f3000')
+      c.fillStyle=side;c.fillRect(x,0,span,128)
+    }
     for(let x=0;x<=512;x+=127){
       c.fillStyle='#29211945';c.fillRect(x,0,6,128)
       for(let i=0;i<17;i++){

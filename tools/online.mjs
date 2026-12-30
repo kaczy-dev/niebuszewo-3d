@@ -21,7 +21,7 @@ try{
  const host=await game(false),guest=await game(true)
  await host.evaluate(()=>document.querySelector('#daylight').click())
  await host.locator('#host').click()
- await host.locator('#enter').waitFor()
+ try{await host.locator('#enter').waitFor()}catch(e){console.log(await host.locator('#online output').innerText());throw e}
  const code=await host.locator('#online input').inputValue()
  await guest.locator('#online input').fill(code);await guest.locator('#join').click()
  try{await guest.locator('#enter').waitFor()}catch(e){console.log(await guest.locator('#online output').innerText());throw e}
@@ -111,6 +111,10 @@ try{
  await guest.screenshot({path:'../../work/teamSignal.png'})
  await signal(guest,'')
  console.log('Bidirectional team signals and expiry OK')
+ await host.locator('#roomBadge').click()
+ await host.locator('#teamChoices').getByRole('button',{name:'Boisko',exact:true}).click()
+ for(const page of [host,guest])await page.waitForFunction(()=>qa.state().meeting?.z===16,null,{timeout:6500})
+ console.log('Shared pitch destination OK')
  const car=async page=>{
   await page.evaluate(()=>qa.warp(-51,0,11.4))
   await page.waitForFunction(()=>qa.state().ground)

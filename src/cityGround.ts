@@ -3,10 +3,9 @@ import {sectorSheets} from './sectorSheets'
 import {buildingMaterials,cityBuildings} from './cityBuildings'
 
 export type Row=[number,number[][],number,string]
-const loader=new T.TextureLoader()
+import {groundTexture} from './groundTextures'
 const mats=['','', 'asphalt_02','concrete_pavement_02','leafy_grass',''].map((name,k)=>{
- const map=name?loader.load('/materials/'+name+'-Diffuse.webp'):null
- if(map){map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4}
+ const map=name?groundTexture(name):null
  return new T.MeshLambertMaterial({map,side:T.DoubleSide,color:k===5?0x447880:k===4?0xb7c596:0xffffff})
 })
 export const lawn=mats[4]

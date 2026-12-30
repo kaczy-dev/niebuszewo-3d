@@ -128,3 +128,7 @@ W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono
 ### Kaseta, zbiórki i mobilna murawa
 
 97 testów jednostkowych. W lokalnym Chrome WebGL 390 × 844 po zmniejszeniu tekstury boiska na dotyku do 768 × 1152 trzy starty zajęły 5122, 4335 i 4511 ms. W tools/mobileRender.mjs marsz i doczytywanie mapy osiągnęły p95 19 ms, pierwszy widok drzew maksymalnie 24 ms. Pomiary w emulacji.
+
+### Pukanie i stałe zbiórki
+
+99 testów jednostkowych. Lokalna emulacja Chrome WebGL 390 × 844 po współdzieleniu tekstur podłoża, start 5090, 4858, 4968 ms. Mediana 4968 ms wobec 5532 ms przed współdzieleniem i 4511 ms w poprzedniej sesji. Pomiary z różnych sesji nie izolują wpływu obciążenia komputera. Marsz i streaming p95 20 ms, pierwszy widok drzew maksymalnie 25 ms, pierwsze 12 klatek po starcie maksymalnie 50 ms.

@@ -301,7 +301,12 @@ function tailor(target:THREE.Group,material=cloth){
           warmth-=.32*trough
         }
         const jaw=1-THREE.MathUtils.smoothstep(py,-.085,-.008)
-        shade*=1-jaw*(.21+geometry.userData.beard*front)
+        // Stubble is denser at the jawline, lighter beside the mouth.
+        // Let cool hair show through the skin colour on the existing rings.
+        const stubble=geometry.userData.beard*front*jaw
+          *(1+.4*THREE.MathUtils.smoothstep(px,.015,.075))
+        shade*=1-jaw*.21-stubble
+        warmth-=1.55*stubble
         warmth+=.42*front*Math.exp(-(px*px/.00045+(py+.012)**2/.0006))
       }
       colors[i*3]=rgb.r*shade*(1+.085*warmth)

@@ -1,5 +1,7 @@
 import type {DataConnection,Peer} from 'peerjs'
 import {peerBadge} from './peerMarkers'
+import {field} from './pitchFrame'
+import {deckHeight} from './roofSpace'
 import {validFleet,type VehicleState} from "./vehicles"
 // Pose[10]: on foot -1, driving 0/1/2, requesting 3/4/5. Only the host grants seats.
 export type Pose=[number,number,number,number,number,number,number,number,number,number,number]
@@ -10,7 +12,16 @@ const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===
 function pose(a:unknown):a is Pose{
  return valid(a,11)&&[-1,0,1,2,3,4,5].includes(a[10])&&Number.isInteger(a[9])&&a[9]>=0&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
 }
-export const signals=['Chodź tu','Pomocy','Podaj'] as const
+export const signals=['Chodź tu','Pomocy','Podaj','Winda 43','Dach 43','Boisko'] as const
+// Both peers resolve landmarks locally. The first three wire IDs stay unchanged.
+export function signalTarget(index:number,caller?:Pose):Pose|undefined{
+ switch(signals[index]){
+  case 'Chodź tu':return caller
+  case 'Winda 43':return [2.22,0,-2.03,0,0,0,0,0,0,0,-1]
+  case 'Dach 43':return [8.5,deckHeight(8.5,-3.8),-3.8,0,0,0,0,0,0,0,-1]
+  case 'Boisko':return [field.x,field.y,field.z,0,0,0,0,0,0,0,-1]
+ }
+}
 const signalDuration=3000
 export function signalGate(){
  const next=new Map<number,number>()
@@ -30,9 +41,9 @@ export function rendezvous(){
  let current:Meeting|undefined
  let height=0
  return {
-  mark(id:number,position:Pose,now:number){
+  mark(id:number,position:Pose,now:number,index=0){
    if(!Number.isInteger(id)||id<0||id>=5||!pose(position))return
-   current={id,x:position[0],z:position[2],hall:position[9],until:now+30000}
+   current={id,x:position[0],z:position[2],hall:position[9],until:now+(index===0?30000:90000)}
    height=position[1]
   },
   at(hall:number,now:number){
@@ -88,7 +99,8 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   show(id,index)
   // A single frozen pose travels with a call, never on every world frame.
   const point=index===0?(id===0?read():pose(where)?where:players.get(id)):undefined
-  if(point)meeting.mark(id,point,performance.now())
+  const target=signalTarget(index,point)
+  if(target)meeting.mark(id,target,performance.now(),index)
   for(const c of guests.values())send(c,{type:'signal',slot:id,signal:index,pose:point})
   return true
  }
@@ -199,7 +211,8 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(slot>0&&m.type==='signal'){
    if(players.has(m.slot)&&Number.isInteger(m.signal)&&m.signal>=0&&m.signal<signals.length){
     show(m.slot,m.signal)
-    if(m.signal===0)meeting.mark(m.slot,m.pose??players.get(m.slot)!,performance.now())
+    const target=signalTarget(m.signal,m.pose??players.get(m.slot))
+    if(target)meeting.mark(m.slot,target,performance.now(),m.signal)
    }
    return
   }

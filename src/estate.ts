@@ -3,6 +3,7 @@ import {breeze} from './breeze'
 import {spatialBatches} from './visibility'
 import {streetSurface} from './support'
 import {groundLayer} from './ground'
+import {groundTexture} from './groundTextures'
 
 import * as THREE from 'three'
 
@@ -51,18 +52,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
   }
   // Three shared material pairs for every road, path and lawn on the estate.
-  const loader=new THREE.TextureLoader()
   function groundMaterial(id:string,roughness:number,strength:number){
-    function tile(kind:string){
-      const texture=loader.load('/materials/'+id+'-'+kind+'.webp')
-      texture.wrapS=texture.wrapT=THREE.RepeatWrapping
-      texture.anisotropy=kind==='Diffuse'?8:4
-      return texture
-    }
-    const map=tile('Diffuse')
-    map.colorSpace=THREE.SRGBColorSpace
     return new THREE.MeshStandardMaterial({
-      map,normalMap:tile('nor_gl'),normalScale:new THREE.Vector2(strength,strength),roughness
+      map:groundTexture(id),normalMap:groundTexture(id,'nor_gl'),normalScale:new THREE.Vector2(strength,strength),roughness
     })
   }
   const grass=groundMaterial('leafy_grass',.96,.79)
@@ -349,7 +341,12 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const lip=38*(square-split)
       const tone=168+ridge*28-split*(53+31*fleck)+lip+24*fleck+40*(noise()-.5)
       const i=(y*s+x)*4
-      img.data[i]=tone+4;img.data[i+1]=tone;img.data[i+2]=tone-6;img.data[i+3]=255
+      // Pale grey-green lichen grows in broken patches on raised bark.
+      // Integer frequencies preserve the seam of the repeating trunk tile.
+      const colony=sine[(4*x+3*y)&mask]+sine[(x-5*y)&mask]+.48*fleck
+      const lichen=Math.max(0,colony-1.42)*(1-split)
+      img.data[i]=tone+4+lichen*27;img.data[i+1]=tone+lichen*50
+      img.data[i+2]=tone-6+lichen*36;img.data[i+3]=255
     }
     c.putImageData(img,0,0)
     for(let i=0;i<1900;i++){

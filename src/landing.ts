@@ -74,12 +74,44 @@ const chatter:Record<number,[string,string]> = {
   11:['Jurek, a kto zmywa po imprezie?', 'Pani Mario, podobno ma padać.']
 }
 
+// Apartment numbers match the enamel plates in block.ts. The lift and
+// flat 37 have their own actions, so keep their thresholds clear.
+function threshold({x,y,z}:T.Vector3){
+  if(Math.abs(x)<2.46||Math.abs(x)>3.31)return 0
+  const level=Math.round(y/1.44)
+  if(level<1||level>22||Math.abs(y-level*1.44)>.24)return 0
+  if(level%2)return Math.abs(z+7.52)<.56?2*level+(x<0?1:2):0
+  return x<0&&level!==18&&Math.abs(z+1.85)<.5?2*level+1:0
+}
+const answers=[
+  'Jeśli to listonosz, proszę zostawić emeryturę i zabrać rachunki!',
+  'Cichutko, właśnie nagrywam piosenkę z radia na kasetę.',
+  'Kto tam? Jak po wiertarkę, to poszła piętro wyżej.',
+  'Mecz jeszcze trwa! Po cukier w przerwie!',
+  'Proszę chwilkę, zdejmuję łańcuch… z roweru. Drzwi się zacięły.',
+  'Wszystkie słoiki już oddałam. Te po ogórkach też!',
+  'Nie otworzę, bo kot ucieknie. Ostatnio wrócił windą.',
+]
 export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:string)=>void,reward?:()=>void){
   const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveUntil:0,explainUntil:0}))
   let floor=0,time=0,nearest:Neighbor|undefined,greeted=false
   let nextChat=0,reply=false,focusUntil=0,delivery=0
   let tape:'idle'|'borrow'|'rewind'|'return'|'done'='idle'
   let readyAt=0
+  let door=0
+  const lastKnock=new Map<number,number>()
+  function knock(){
+    const elapsed=time-(lastKnock.get(door)??-Infinity)
+    if(elapsed<1)return
+    lastKnock.set(door,time)
+    focusUntil=time+3.8
+    nextChat=time+12;reply=false;greeted=true
+    let line=answers[door%answers.length]
+    if(door===29)line=tape==='done'?'Słychać cały blok! Kto mu dał ten ołówek?!':'Magnetofon zjadł taśmę. Zapytaj Darka, czy nie trzeba pomóc.'
+    if(door===25&&delivery===1)line='Romek jest na korytarzu. Powiedz mu, że Irena czeka na garnek!'
+    if(elapsed<8)line='Już słyszę! Teraz proszę zapukać od środka, bo klamka odpadła.'
+    say('Mieszkanie '+door,line)
+  }
   function cassette(name:string,manual:boolean){
     if(name==='Darek'){
       if(tape==='idle'&&manual)tape='borrow'
@@ -137,6 +169,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   function update(dt:number,active:boolean,canSpeak:boolean){
     time+=dt
+    door=active?threshold(feet):0
     nearest=undefined
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
       ? Math.floor((feet.y+1)/2.88) : 0
@@ -199,7 +232,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       model.userData.wave=time<actor.waveUntil
       model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil
     }
-    if(!canSpeak)return
+    if(!canSpeak||door)return
     if(nearest&&!greeted){speak(nearest);return}
     if(time>=nextChat&&Math.abs(feet.y-floor*2.88)<.48&&feet.z> -3.4){
       const [slot,name]=group[Number(reply)]
@@ -212,7 +245,11 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   return {
     update,
-    get action(){return nearest?.[1]??''},
-    talk(){if(!nearest)return false;speak(nearest,true);return true}
+    get action(){return door?'Zapukaj · '+door:nearest?.[1]??''},
+    talk(){
+      if(door){knock();return true}
+      if(!nearest)return false
+      speak(nearest,true);return true
+    }
   }
 }

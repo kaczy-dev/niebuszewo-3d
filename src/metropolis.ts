@@ -6,8 +6,20 @@ import {terrain,inside,nearest,lawn,type Row} from './cityGround'
 import type {Goal} from './street'
 
 // The playable entrance faces local +Z, west on the georeferenced map.
-export const fromOSM=(x:number,z:number)=>[z-.2,-6.1-x] as const
-export const toOSM=(x:number,z:number)=>[-6.1-z,x+.2] as const
+export const fromOSM=(x:number,z:number):[number,number]=>[z-.2,-6.1-x]
+export const toOSM=(x:number,z:number):[number,number]=>[-6.1-z,x+.2]
+async function fetchTile(id:string):Promise<Row[]>{
+ const response=await fetch('/szczecin/'+id+'.json')
+ if(response.status===404)return []
+ if(!response.ok)throw Error(id)
+ return response.json()
+}
+// Consume the HTML preloads while the physics engine starts. Failed preloads
+// get a normal retry when the first sector requests them.
+const initial=new Map<string,Promise<Row[]|undefined>>()
+if(typeof document!=='undefined'){
+ for(const id of ['-1_-1','-1_0','0_-1','0_0'])initial.set(id,fetchTile(id).catch(()=>undefined))
+}
 const reserves=[[-35,35,-14,59],[-109,-90,39,55],[-134,-110,24,44],[44,69,-12,55]]
 // Preserve the two northern wings beyond the hand-built courtyard.
 function northWing(path:number[][],limit:number){
@@ -20,8 +32,13 @@ function northWing(path:number[][],limit:number){
  return result
 }
 function overlaps(path:number[][]){
- const xx=path.map(p=>p[0]),zz=path.map(p=>p[1])
- const l=Math.min(...xx),r=Math.max(...xx),t=Math.min(...zz),b=Math.max(...zz)
+ let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
+ for(const [x,z] of path){
+  if(x<l)l=x
+  if(x>r)r=x
+  if(z<t)t=z
+  if(z>b)b=z
+ }
  return reserves.some(([a,c,d,e])=>l<c&&r>a&&t<e&&b>d)
 }
 export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
@@ -93,10 +110,9 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     for(let b=Math.floor((z-360)/640);b<=Math.floor((z+360)/640);b++)ids.push(a+'_'+b)
    const tiles=await Promise.all(ids.map(async id=>{
     if(cache.has(id))return cache.get(id)!
-    const response=await fetch('/szczecin/'+id+'.json')
-    if(response.status===404)return []
-    if(!response.ok)throw Error(id)
-    return await response.json() as Row[]
+    const early=initial.get(id)
+    initial.delete(id)
+    return (await early)??fetchTile(id)
    }))
    if(token!==version)return false
    const unique=new Map<string,Row>()
@@ -129,9 +145,9 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     }
     let [kind,p,height]=r
     if(kind===7)continue
-    if(mobile&&kind!==6&&p.every(([a,b])=>(a-x)**2+(b-z)**2>285**2)&&p.length<60&&
+    if(mobile&&kind!==6&&p.length<60&&p.every(([a,b])=>(a-x)**2+(b-z)**2>285**2)&&
       (p.every(([a])=>a>x+260)||p.every(([a])=>a<x-260)||p.every(([,b])=>b>z+260)||p.every(([,b])=>b<z-260)))continue
-    let path=p.map(([u,v])=>Array.from(fromOSM(u,v)))
+    let path:number[][]=p.map(([u,v])=>fromOSM(u,v))
     if(kind===1){
      if(overlaps(path)){
       const west=path.some(([a,b])=>Math.abs(a+58.5)<.2&&Math.abs(b-59.8)<.2)
@@ -139,7 +155,7 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
       if(!home&&!west)continue
       path=northWing(path,home?-32:-36)
       if(path.length<3)continue
-      p=path.map(([a,b])=>Array.from(toOSM(a,b)))
+      p=path.map(([a,b])=>toOSM(a,b))
       r=[kind,p,height,r[3]]
      }
      buildings.push(r)

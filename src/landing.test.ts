@@ -83,3 +83,27 @@ it('requires a borrowed pencil, time to rewind and a manual return before paying
  visit(7,-2.58);halls.talk()
  expect(say).toHaveBeenLastCalledWith('Pani Halina',expect.stringContaining('magnetofon'))
 })
+
+it('matches apartment plates and keeps the lift, flat 37 and inactive hall free',()=>{
+ const feet=new Vector3(),say=vi.fn()
+ const halls=landing(new Scene(),feet,say)
+ const visit=(x:number,level:number,z:number,active=true)=>{
+  feet.set(x,level*2.88,z)
+  halls.update(.016,active,true)
+  return halls.action
+ }
+ expect(visit(-2.82,7,-1.85)).toBe('Zapukaj · 29')
+ expect(say).not.toHaveBeenCalled()
+ expect(halls.talk()).toBe(true)
+ expect(say).toHaveBeenLastCalledWith('Mieszkanie 29',expect.stringContaining('Darka'))
+ halls.talk()
+ expect(say).toHaveBeenCalledTimes(1)
+ halls.update(1.2,true,true);halls.talk()
+ expect(say).toHaveBeenLastCalledWith('Mieszkanie 29',expect.stringContaining('klamka'))
+ expect(visit(-2.82,7.5,-7.52)).toBe('Zapukaj · 31')
+ expect(visit(2.82,7.5,-7.52)).toBe('Zapukaj · 32')
+ expect(visit(2.82,7.5,-7.52,false)).toBe('')
+ expect(halls.talk()).toBe(false)
+ expect(visit(-2.82,9,-1.85)).not.toContain('Zapukaj')
+ expect(visit(2.82,7,-1.85)).not.toContain('Zapukaj')
+})

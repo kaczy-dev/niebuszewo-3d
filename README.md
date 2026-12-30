@@ -199,3 +199,9 @@ W multiplayerze sygnał „Chodź tu” zostawia na mapie numerowany punkt na 30
 Zacznij u Darka na siódmym piętrze klatki 43. Pożycz ołówek od Oli na piątym, wróć do Darka i daj mu trzy sekundy na przewinięcie taśmy. Oddaj ołówek Oli za 5 zł.
 
 Po sygnale „Chodź tu” obok kodu pokoju pojawia się odległość od celu lub kierunek i różnica wysokości. Znak ✓ potwierdza dotarcie. Licznik obejmuje graczy do 3 m od punktu, w tej samej klatce i z różnicą wysokości poniżej 1,6 m.
+
+### Kto tam?
+
+Przy lewych drzwiach na piętrach klatki 43 i po obu stronach półpiętra pojawia się „Zapukaj”. Użyj przycisku akcji lub E. Pod numerami 25 i 29 sąsiedzi reagują na zadania z garnkiem i kasetą. Ponów pukanie po kilku sekundach, żeby usłyszeć inną odpowiedź w napisach. Mieszkanie 37 zachowuje wejście.
+
+W menu sygnałów wybierz „Winda 43”, „Dach 43” lub „Boisko”. Cel pozostaje na mapie przez 90 sekund. „Chodź tu” nadal wyznacza miejsce gracza na 30 sekund.

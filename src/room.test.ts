@@ -1,5 +1,23 @@
 import {expect,it} from 'vitest'
-import {signalGate,signals,rendezvous,type Pose} from './room'
+import {signalGate,signals,signalTarget,rendezvous,type Pose} from './room'
+
+it('keeps wire IDs and navigates to landmarks independently of sender location',()=>{
+ const remote:Pose=[215,6,-75,0,0,0,0,0,0,41*32,-1]
+ expect(signals.slice(0,3)).toEqual(['Chodź tu','Pomocy','Podaj'])
+ expect(signalTarget(0,remote)).toBe(remote)
+ for(const index of [1,2,6,-1])expect(signalTarget(index,remote)).toBeUndefined()
+ const pin=rendezvous()
+ for(const index of [3,4,5]){
+  const target=signalTarget(index,remote)!
+  expect(target).toEqual(signalTarget(index))
+  pin.mark(2,target,100,index)
+  expect(pin.at(0,90099)).toMatchObject({x:target[0],z:target[2]})
+  expect(pin.at(0,90100)).toBeUndefined()
+ }
+ expect(signalTarget(4)![1]).toBeGreaterThan(34)
+ expect(signalTarget(3)![1]).toBe(0)
+ expect(signalTarget(5)![2]).toBe(16)
+})
 
 it('accepts known signals only from room slots, without consuming valid cooldowns',()=>{
  const gate=signalGate()
