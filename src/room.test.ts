@@ -42,3 +42,24 @@ it('only replaces a rendezvous with a valid signal and clears it on departure',(
  pin.clear()
  expect(pin.at(0,405)).toBeUndefined()
 })
+
+it('guides teammates vertically and counts only nearby players on the same floor',()=>{
+ const pin=rendezvous()
+ const caller:Pose=[0,6,0,0,0,0,0,0,0,43*32,-1]
+ const local:Pose=[3,3,0,0,0,0,0,0,0,43*32,-1]
+ const other:Pose=[0,6,0,0,0,0,0,0,0,41*32,-1]
+ const team=new Map<number,Pose>([[0,caller],[1,local],[2,other]])
+ pin.mark(0,caller,100)
+ expect(pin.progress(other,team,101)).toBe('')
+ expect(pin.progress(local,team,101)).toBe(' · ⚑ ↑3 m · 1/3')
+ local[1]=9
+ expect(pin.progress(local,team,102)).toContain('↓3 m')
+ local[1]=6
+ expect(pin.progress(local,team,103)).toBe(' · ⚑ ✓ · 2/3')
+ caller[0]=10
+ expect(pin.progress(caller,team,104)).toBe(' · ⚑ 10 m · 1/3')
+ expect(pin.progress(local,team,30100)).toBe('')
+ pin.mark(1,local,30200)
+ pin.clear(1)
+ expect(pin.progress(local,team,30201)).toBe('')
+})

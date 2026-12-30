@@ -124,3 +124,7 @@ W trzech osobnych procesach Chrome na lokalnym serwerze przed zmianami zmierzono
 - tools/online.mjs potwierdza stałą pozycję znacznika po odejściu nadawcy, limit pięciu graczy, wspólne pojazdy i ponowne dołączenie.
 - tools/mobileRender.mjs przed ostatnią zmianą pętli tekstury murawy, emulacja mobilna w Chrome, marsz p95 20 ms, streaming p95 19 ms, pierwszy widok drzew maks. 24 ms.
 - tools/boot.mjs w trzech osobnych procesach Chrome, lokalny build WebGL, 390 × 844. Przed zmianą pętli murawy 5237, 6174, 4967 ms. Po zmianie 5017, 4737, 4670 ms. Mała próba nie rozstrzyga o wydajności na fizycznym telefonie.
+
+### Kaseta, zbiórki i mobilna murawa
+
+97 testów jednostkowych. W lokalnym Chrome WebGL 390 × 844 po zmniejszeniu tekstury boiska na dotyku do 768 × 1152 trzy starty zajęły 5122, 4335 i 4511 ms. W tools/mobileRender.mjs marsz i doczytywanie mapy osiągnęły p95 19 ms, pierwszy widok drzew maksymalnie 24 ms. Pomiary w emulacji.

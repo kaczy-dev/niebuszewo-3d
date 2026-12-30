@@ -18,8 +18,8 @@ const localFrame={rotation:0,toWorld:identity,toLocal:identity,worldDir:identity
 function dirt(lawn?:THREE.Texture|null,prepared?:ImageData) {
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({color:0xb59467})
   const canvas = document.createElement('canvas')
-  canvas.width = 1152
-  canvas.height = 1728
+  canvas.width = prepared?.width ?? 1152
+  canvas.height = prepared?.height ?? 1728
   const ctx = canvas.getContext('2d',{willReadFrequently:true})!
   const pixels=prepared??pitchPaint(ctx,!!lawn)
   ctx.putImageData(pixels,0,0)

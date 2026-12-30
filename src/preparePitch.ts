@@ -1,6 +1,6 @@
 // Complete the seeded surface off the main thread while Rapier and WebGL start.
 // A blocked worker or an unsupported canvas falls back to the same painter.
-export function preparePitch():Promise<ImageData|undefined>{
+export function preparePitch(mobile:boolean):Promise<ImageData|undefined>{
  if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')return Promise.resolve(undefined)
  return new Promise(resolve=>{
   try{
@@ -14,6 +14,7 @@ export function preparePitch():Promise<ImageData|undefined>{
    worker.onmessage=e=>finish(e.data)
    worker.onerror=e=>{e.preventDefault();finish()}
    worker.onmessageerror=()=>finish()
+   worker.postMessage(mobile)
   }catch{resolve(undefined)}
  })
 }

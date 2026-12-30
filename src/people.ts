@@ -292,6 +292,14 @@ function tailor(target:THREE.Group,material=cloth){
         shade+=cheek*(.09*THREE.MathUtils.smoothstep(py,-.016,.009)-.13)*
           (1-THREE.MathUtils.smoothstep(py,.01,.036))
         shade+=warmth*.09
+        // The ring below the eye catches a little less light on older faces.
+        // Keep the tint on the front so it fades naturally towards the ear.
+        if(geometry.userData.older && py>0 && py<.027){
+          const trough=front*THREE.MathUtils.smoothstep(px,.008,.036)*
+            (1-THREE.MathUtils.smoothstep(px,.057,.091))
+          shade*=1-.14*trough
+          warmth-=.32*trough
+        }
         const jaw=1-THREE.MathUtils.smoothstep(py,-.085,-.008)
         shade*=1-jaw*(.21+geometry.userData.beard*front)
         warmth+=.42*front*Math.exp(-(px*px/.00045+(py+.012)**2/.0006))
@@ -527,7 +535,8 @@ export function person(shirt:number,identity?:number){
     const temple=1+.026*Math.sin(variant*5.7)*cheek
     vertices.setX(i,vertices.getX(i)*(y<0?jaw:temple))
     const x=Math.abs(vertices.getX(i)),front=Math.max(0,vertices.getZ(i)/r)
-    const relief=.006*cheek*Math.exp(-((x-.066)**2)/.0008)
+    const relief=(older?.004:.006)*cheek*Math.exp(-((x-.066)**2)/.0008)
+      -(older?.004*Math.exp(-((x-.079)**2/.0006+(y+.022)**2/.00065)):0)
       -.005*Math.exp(-((x-.045)**2/.00055+(y-.036)**2/.00018))
       +.003*Math.exp(-(x*x/.0004+(y-.034)**2/.001))
     // Form the chin in the jaw surface so its skin tone and normals blend.
@@ -536,6 +545,7 @@ export function person(shirt:number,identity?:number){
     vertices.setZ(i,vertices.getZ(i)*d/r*hairline+Math.max(0,.01-y)*.34+front*relief+chin)
   }
   skull.userData.skin=true
+  skull.userData.older=older
   skull.userData.beard=fiszu?.24:darek?.23:longHair||sport?0:older?.11:variant%3===1?.18:.04
   smoothLathe(skull,contour.length)
   face.custom(skull,skin)

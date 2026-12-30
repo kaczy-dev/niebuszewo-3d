@@ -78,6 +78,39 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveUntil:0,explainUntil:0}))
   let floor=0,time=0,nearest:Neighbor|undefined,greeted=false
   let nextChat=0,reply=false,focusUntil=0,delivery=0
+  let tape:'idle'|'borrow'|'rewind'|'return'|'done'='idle'
+  let readyAt=0
+  function cassette(name:string,manual:boolean){
+    if(name==='Darek'){
+      if(tape==='idle'&&manual)tape='borrow'
+      if(tape==='borrow')return 'Ola na piątym ma ołówek. Pożycz go, bo magnetofon zjadł mi taśmę!'
+      if(tape==='rewind'){
+        if(!manual)return 'Masz ołówek? Chodź, ratujemy kasetę!'
+        readyAt=time+3
+        tape='return'
+        return 'Kręcę, kręcę… Jeszcze trzy sekundy i oddam ołówek!'
+      }
+      if(tape==='return')return time<readyAt?'Jeszcze obrót… Nie ciągnij, bo pęknie!':'Gra! Zanieś ołówek Oli na piąte, zanim zacznie się matematyka.'
+      if(tape==='done')return 'Cała strona B to mama Marka, jak woła go na obiad!'
+    }
+    if(name==='Ola'){
+      if(tape==='borrow'&&manual){
+        tape='rewind'
+        return 'Proszę, mój jedyny HB. Zanieś Darkowi na siódme i koniecznie oddaj!'
+      }
+      if(tape==='rewind')return 'Darek czeka na siódmym. Tylko bez ostrzenia!'
+      if(tape==='return'){
+        if(time<readyAt)return 'Poczekaj chwilę, Darek jeszcze przewija.'
+        if(!manual)return 'Udało się? Oddasz mi ołówek?'
+        tape='done'
+        reward?.()
+        return 'Dzięki! '+(reward?'Masz piątaka. ':'')+'Teraz mogę odrobić matmę. Chyba że ktoś ma jeszcze kasetę?'
+      }
+      if(tape==='done')return 'Ołówek działa. Gorzej z ułamkami.'
+    }
+    if(name==='Marek'&&tape==='borrow')return 'Ola stoi obok. Ma napęd do kaset z gumką na końcu.'
+    if(name==='Pani Halina'&&(tape==='done'||tape==='return'&&time>=readyAt))return 'Kto naprawił Darkowi magnetofon?! Już było tak cicho!'
+  }
   const replies=new Set<Neighbor>()
   function speak(n:Neighbor,manual=false){
     const [slot,name,first,second]=n
@@ -86,7 +119,9 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    if(manual&&name==='Irena'&&delivery<3){
+    const line=cassette(name,manual)
+    if(line)say(name,line)
+    else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){
         delivery=3;reward?.()
         say(name,'Garnek wrócił! '+(reward?'Masz piątaka. ':'')+'A pokrywka pewnie odbiera satelitę na dziesiątym.')
@@ -162,7 +197,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       model.userData.lookYaw=attentive?0:.32*Math.sin(time*1.6+i*2)
       model.userData.lookPitch=yielding?.16:0
       model.userData.wave=time<actor.waveUntil
-      model.userData.teach=!attentive&&time<actor.explainUntil
+      model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil
     }
     if(!canSpeak)return
     if(nearest&&!greeted){speak(nearest);return}

@@ -95,6 +95,10 @@ try{
  const signal=async(page,label)=>page.waitForFunction(label=>document.querySelector('#teamSignal').textContent===label,label,{timeout:6500})
  await signal(host,'Gracz 2 · Chodź tu')
  await host.waitForFunction(()=>qa.state().meeting?.id===1)
+ for(const page of [host,guest]){
+  await page.waitForFunction(()=>document.querySelector('#roomBadge').textContent.includes('⚑'))
+  assert.ok(await page.locator('#roomBadge').evaluate(el=>el.getBoundingClientRect().left>=0 && el.getBoundingClientRect().right<=innerWidth))
+ }
  const here=await host.evaluate(()=>qa.state().meeting)
  await guest.evaluate(()=>qa.warp(8,0,20))
  await host.waitForFunction(()=>qa.state().clients.some(([id,pose])=>id===1&&pose[0]>7))

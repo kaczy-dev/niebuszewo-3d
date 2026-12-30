@@ -55,7 +55,7 @@ const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent
 const params=new URLSearchParams(location.search)
 async function init(){
  performance.mark('boot-init')
- const pitchReady=preparePitch()
+ const pitchReady=preparePitch(touch)
  const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
  const engines=Promise.all([R.init(),renderer.init()])
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
@@ -931,7 +931,7 @@ async function init(){
   const roomName=venue(feet.x,feet.y,feet.z)
   climate.update(feet,clock,delta,inside()||inClub||shop||!!roomName)
   const address=entry?.[0]??'Łucznicza 43'
-  if(lobby.active){
+  if(lobby.active&&!lobby.meetingAt(roomId())){
    const next=tour.find((_,i)=>!(visited&(1<<i)))
    msg('#roomBadge',(sport.playing?(red(lobby.slot)?'Czerwoni':'Niebiescy'):next?'Razem · '+next[0]:'Trasa ✓')+' · '+lobby.players.size+'/5')
   }

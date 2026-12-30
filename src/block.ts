@@ -175,6 +175,19 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         }
       }
       const left=recessed?35:88
+      // Fine bevel and uneven filler around the jambs. Keep these in the
+      // diffuse atlas so even distant windows get a readable recess.
+      for(const side of [-1,1]){
+        const x=side<0?left:512-left
+        const reveal=c.createLinearGradient(x,0,x+side*13,0)
+        reveal.addColorStop(0,'#2d261d91')
+        reveal.addColorStop(.33,'#56463848')
+        reveal.addColorStop(.46,'#fff8df55')
+        reveal.addColorStop(1,'#fff8df00')
+        c.fillStyle=reveal;c.fillRect(x,82,side*13,286)
+        c.fillStyle='#64564229'
+        for(let i=0;i<16;i++)c.fillRect(x,82+(i*83%271),side*(2+i%5),3+i%11)
+      }
       c.shadowColor='#23170ddd';c.shadowBlur=22;c.shadowOffsetY=9
       c.fillStyle='#645e54';c.fillRect(left,82,512-left*2,286)
       c.shadowColor='transparent'

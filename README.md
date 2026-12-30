@@ -193,3 +193,9 @@ Dotknij plakietki pokoju ze stanem drużyny i wybierz „Chodź tu”, „Pomocy
 Przy windzie wybierz „W kabinie” albo „Na dachu windy”, potem piętro. Drugi tryb pokazuje przejazd w szybie z pierwszej osoby. Przycisk „Dach” prowadzi na imprezę na budynku. Na pierwszym piętrze porozmawiaj z Ireną, odwiedź Romana na szóstym i wróć po 5 zł. Sąsiedzi reagują na bliskość gracza, przystają na rozmowę i ustępują miejsca.
 
 W multiplayerze sygnał „Chodź tu” zostawia na mapie numerowany punkt na 30 sekund. Możesz ruszyć dalej, a drużyna nadal widzi miejsce spotkania.
+
+### Kaseta Darka i zbiórki
+
+Zacznij u Darka na siódmym piętrze klatki 43. Pożycz ołówek od Oli na piątym, wróć do Darka i daj mu trzy sekundy na przewinięcie taśmy. Oddaj ołówek Oli za 5 zł.
+
+Po sygnale „Chodź tu” obok kodu pokoju pojawia się odległość od celu lub kierunek i różnica wysokości. Znak ✓ potwierdza dotarcie. Licznik obejmuje graczy do 3 m od punktu, w tej samej klatce i z różnicą wysokości poniżej 1,6 m.

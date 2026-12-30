@@ -301,7 +301,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       // asymmetrical shoulder avoids the ball silhouette on distant trees.
       const shoulder=Math.sin(6*v.x-4*v.z+v.y)*(.48-v.y)
       const brightness=.78+.67*v.y+.084*lobe+.082*shoulder
-      colors.setXYZ(i,brightness*.96,brightness,brightness+.07-.14*v.y)
+      // Yellow-green tips on exposed shoots, cooler light under the canopy.
+      const tips=THREE.MathUtils.smoothstep(v.y+.075*lobe,.04,.43)
+      colors.setXYZ(i,brightness*(.94+.14*tips),brightness,brightness+.07-.14*v.y-.09*tips)
       v.multiplyScalar(.82+.074*lobe+.047*shoulder)
       v.x+=.22*v.y*v.y;v.z-=.069*v.y
       vertices.setXYZ(i,v.x,v.y,v.z)

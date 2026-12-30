@@ -28,14 +28,29 @@ export function signalGate(){
 export type Meeting={id:number,x:number,z:number,hall:number,until:number}
 export function rendezvous(){
  let current:Meeting|undefined
+ let height=0
  return {
   mark(id:number,position:Pose,now:number){
    if(!Number.isInteger(id)||id<0||id>=5||!pose(position))return
    current={id,x:position[0],z:position[2],hall:position[9],until:now+30000}
+   height=position[1]
   },
   at(hall:number,now:number){
    if(current&&current.until<=now)current=undefined
    return current?.hall===hall?current:undefined
+  },
+  progress(local:Pose,players:ReadonlyMap<number,Pose>,now:number){
+   if(!current||now>=current.until||local[9]!==current.hall)return ''
+   const {x,z,hall}=current
+   let count=0
+   for(const p of players.values()){
+    if(p[9]===hall&&Math.abs(p[1]-height)<1.6&&(p[0]-x)**2+(p[2]-z)**2<=9)count++
+   }
+   const distance=Math.hypot(local[0]-x,local[2]-z)
+   const direction=Math.abs(height-local[1])>=1.6
+    ? (height>local[1]?'↑':'↓')+Math.round(Math.abs(height-local[1]))+' m'
+    : distance<=3?'✓':Math.ceil(distance)+' m'
+   return ' · ⚑ '+direction+' · '+count+'/'+players.size
   },
   clear(id?:number){if(id===undefined||current?.id===id)current=undefined}
  }
@@ -101,11 +116,19 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   item.onclick=()=>{signal(index);closeChoices()}
   choices.append(item)
  })
+ function updateBadge(){
+  const local=players.get(slot)
+  const progress=local?meeting.progress(local,players,performance.now()):''
+  const text=slot>=0?code+' · '+players.size+'/5'+progress:''
+  if(badge.textContent!==text)badge.textContent=text
+  const title=progress?'Sygnały · odległość do zbiórki i liczba graczy na miejscu':'Sygnały do graczy'
+  if(badge.title!==title)badge.title=title
+ }
  function ui(message='',busy=false){
   const active=slot>=0
   badge.tabIndex=active?0:-1
   status.textContent=message||(active?'Kod '+code+' · '+players.size+'/5 · '+(slot?'Gracz '+(slot+1):'Gospodarz'):'')
-  badge.textContent=active?code+' · '+players.size+'/5':''
+  updateBadge()
   button('leave').hidden=!active&&!busy
   button('host').disabled=button('join').disabled=input.disabled=busy||active
   button('enter').hidden=button('invite').hidden=!active
@@ -125,6 +148,8 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(slot<0)return
   const p=read()
   players.set(slot,p)
+  if(meeting.at(p[9],performance.now()))updateBadge()
+  else if(badge.title!=='Sygnały do graczy')badge.title='Sygnały do graczy'
   if(slot===0){
    if(!guests.size)return
    const frame={type:'frame',players:Array.from(players),ready:Array.from(ready),world:snapshot()}
