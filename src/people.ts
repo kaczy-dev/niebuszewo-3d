@@ -1,3 +1,4 @@
+import {jacketMesh,fabric} from './tailoring'
 import clips from './moves.json'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -13,9 +14,13 @@ function joint(parent:THREE.Group,x:number,y:number,z=0) {
 }
 
 // Bake every rigid piece into a single draw call, including trims and facial features.
-function tailor(target:THREE.Group){
+function tailor(target:THREE.Group,material=cloth){
   const pieces:THREE.BufferGeometry[]=[]
   function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0){
+    if(material!==cloth&&geometry.type!=='LatheGeometry'){
+      const uv=geometry.getAttribute('uv')
+      for(let i=0;i<uv.count;i++)uv.setXY(i,.015625,.96875)
+    }
     geometry.rotateX(rx)
     geometry.rotateZ(rz)
     geometry.translate(x,y,z)
@@ -35,7 +40,7 @@ function tailor(target:THREE.Group){
     strip:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
       part(new THREE.BoxGeometry(w,h,d),color,x,y,z,rx,rz),
     finish:()=>{
-      const mesh=new THREE.Mesh(mergeGeometries(pieces),cloth)
+      const mesh=new THREE.Mesh(mergeGeometries(pieces),material)
       mesh.castShadow=true
       mesh.receiveShadow=true
       target.add(mesh)
@@ -76,10 +81,15 @@ export function person(shirt:number,identity?:number){
   const belt=tailor(hips)
   belt.oval(shorts,0,.005,-.012,.186,.126,.132)
   belt.finish()
-  const torso=tailor(upper)
-  torso.taper(shirt,0,.186,0,.211,.181,.42,.71)
-  torso.oval(shirt,0,.372,0,.247,.111,.149)
-  torso.taper(shirt,0,.011,0,.18,.194,.099,.72)
+  const weave=jacket?'track':denim?'denim':shirt===0x345869?'sailor':'cotton'
+  const torso=tailor(upper,sport?cloth:fabric(shirt,weave))
+  if(sport){
+    torso.taper(shirt,0,.186,0,.211,.181,.42,.71)
+    torso.oval(shirt,0,.372,0,.247,.111,.149)
+    torso.taper(shirt,0,.011,0,.18,.194,.099,.72)
+  }else{
+    torso.custom(jacketMesh(),0xffffff)
+  }
   torso.taper(skin,0,.487,0,.077,.088,.148)
   torso.taper(trim,0,.46,0,.094,.116,.032,.92)
   if(sport){
@@ -95,30 +105,14 @@ export function person(shirt:number,identity?:number){
       if(digits[(id+7)%10][i]==='1')torso.strip(white,x,y,-.145,x?.022:.11,x?.09:.022,.016,-.05)
     })
   }else{
-    torso.strip(ink,0,.21,.145,.013,.43,.01,.07)
-    for(const s of [-1,1]) torso.strip(trim,.099*s,.093,.119,.088,.016,.016,0,s*.65)
-  }
-  if(!sport){
-    torso.taper(ink,0,-.013,0,.196,.192,.032,.73)
-    torso.strip(0xd0c8b3,0,.34,.155,.02,.031,.013)
-    if(jacket||denim){
-      for(const s of [-1,1]){
-        torso.strip(accent,s*.084,.339,.142,.178,.043,.018,0,s*.27)
-        torso.strip(accent,s*.084,.339,-.143,.178,.043,.017,0,s*.27)
-        torso.strip(ink,s*.048,.426,.11,.056,.108,.021,0,-s*.55)
-        if(denim){
-          torso.strip(0x415b73,s*.104,.24,.13,.084,.085,.014)
-          torso.strip(accent,s*.104,.264,.14,.088,.012,.008)
-        }
-      }
-      if(jacket)torso.oval(ink,0,.378,-.113,.162,.126,.082)
+    torso.strip(0xd0c8b3,0,.34,.161,.014,.025,.006)
+    for(const side of [-1,1]){
+      torso.strip(ink,side*.046,.435,.103,.049,.079,.014,0,-side*.61)
     }
+    if(jacket||headphones)torso.oval(ink,0,.378,-.113,.162,.126,.082)
     if(apron){
       torso.strip(white,0,.16,.148,.27,.39,.021)
       torso.strip(0x9d4739,0,.083,.162,.17,.073,.012)
-    }
-    if(shirt===0x345869){
-      for(let j=0;j<6;j++)torso.taper(white,0,.074+j*.049,0,.19+j*.004,.19+j*.004,.019,.725)
     }
     if(identity===1){
       torso.oval(0x492c21,0,.227,-.163,.165,.211,.093)
@@ -138,13 +132,19 @@ export function person(shirt:number,identity?:number){
   }
   skull.computeVertexNormals()
   face.custom(skull,skin)
-  face.oval(skin,0,-.063,.095,.064,.045,.04)
-  face.oval(skin,0,.009,.139,.021,.036,.027,-.27)
-  face.oval(0x8e5142,0,-.038,.14,.036,.005,.006)
+  const lip=older?0x8c4e42:0xa75e50
+  face.oval(skin,0,-.054,.097,.06,.04,.038)
+  face.oval(lip,0,-.041,.136,.03,.006,.004)
+  face.oval(0x57352b,0,-.037,.139,.032,.002,.003)
+  face.oval(skin,0,.013,.131,.017,.041,.021,-.31)
+
   for(const s of [-1,1]){
     face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
-    face.oval(white,s*.046,.039,.119,.022,.01,.008)
-    face.oval(0x37291e,s*.045,.039,.126,.008,.009,.005)
+    face.oval(skin,s*.012,-.011,.14,.011,.008,.01)
+    face.oval(lip,s*.122,.01,.008,.011,.024,.008)
+    face.oval(0xece3d6,s*.046,.037,.119,.02,.008,.008)
+    face.oval(0x684b3e,s*.046,.045,.121,.022,.002,.005,0,s*.035)
+    face.oval(0x37291e,s*.045,.037,.126,.007,.007,.004)
     face.oval(white,s*.044,.043,.131,.002,.002,.002)
     if(glasses){
       face.custom(new THREE.TorusGeometry(.033,.0035,5,16).translate(s*.047,.036,.139),ink)
@@ -156,12 +156,19 @@ export function person(shirt:number,identity?:number){
       face.oval(ink,s*.143,.016,0,.035,.063,.055)
       face.oval(0xe4ac4b,s*.172,.016,0,.009,.04,.034)
     }
-    face.oval(hair,s*.049,.063,.125,.031,.006,.007,0,s*.13)
+    face.oval(hair,s*.047,.057,.12,.028,.004,.006,0,s*.06)
     face.oval(hair,s*.108,.077,-.021,.02,.061,.079)
   }
   face.oval(hair,0,.108,-.023,.133,.107,.147)
   face.oval(hair,0,.049,-.087,.114,.118,.059)
   if(!cap&&!older&&style%3!==2)face.oval(hair,.02,.129,.077,.113,.051,.068,0,.19)
+  if(!cap&&!older){
+    const highlight=new THREE.Color(hair).multiplyScalar(1.38).getHex()
+    for(let i=-4;i<=4;i++){
+      const x=i*.021
+      face.oval(i%3?hair:highlight,x,.143-.024*Math.abs(i)/4,.095-.003*i*i,.022,.047,.045,-.54,-.39)
+    }
+  }
   if(glasses)face.strip(ink,0,.039,.14,.029,.006,.006)
   if(longHair)face.oval(hair,0,-.026,-.118,.128,.162,.064)
   if(headphones)face.custom(new THREE.TorusGeometry(.145,.013,6,20,Math.PI).scale(1,1.35,1).translate(0,.027,0),ink)
@@ -192,11 +199,17 @@ export function person(shirt:number,identity?:number){
       calf.oval(sock,0,-.156,-.023,.064,.125,.063)
       for(const y of [-.069,-.101])calf.taper(shirt,0,y,-.008,.066,.066,.017,1.11)
     }
-    calf.oval(0x191c21,0,-.442,.05,.07,.065,.142,-.11)
+    const sneaker=sport?0x191c21:denim?0x76452c:0x263344
+    calf.oval(sneaker,0,-.439,.042,.071,.061,.14,-.095)
+    calf.oval(sneaker,0,-.423,-.012,.07,.069,.083)
+    calf.oval(sport?ink:0xd9d3be,0,-.46,.136,.065,.03,.063)
+    calf.strip(sneaker,0,-.4,.071,.068,.018,.105,.39)
     if(jacket)calf.strip(accent,s*.071,-.18,0,.012,.35,.019,0,-s*.067)
     calf.oval(sport?0x514f47:white,0,-.49,.05,.073,.023,.146)
-    for(const z of [.058,.083,.108])calf.strip(white,0,-.374-z*.26,z,.072,.006,.009,.24)
-    calf.strip(sport?shirt:accent,s*.065,-.445,.061,.008,.017,.108,.23)
+    for(const z of [.05,.068,.086,.104])calf.strip(white,0,-.358-z*.42,z,.078,.006,.008,.38)
+    calf.strip(accent,0,-.416,-.095,.032,.06,.008)
+    calf.strip(sport?shirt:accent,s*.069,-.444,.043,.007,.012,.084,.31)
+    calf.strip(sport?shirt:accent,s*.068,-.441,-.017,.007,.012,.054,-.52)
     calf.finish()
     const shoulder=joint(upper,s*.226,.384)
     arms.push(shoulder)
@@ -214,7 +227,10 @@ export function person(shirt:number,identity?:number){
     const forearm=tailor(elbow)
     forearm.taper(fabric,0,-.133,0,.054,.034,.269)
     if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
-    forearm.oval(skin,0,-.306,0,.041,.081,.05)
+    forearm.oval(skin,0,-.296,0,.035,.057,.045)
+    for(let digit=0;digit<4;digit++){
+      forearm.oval(skin,-s*.005,-.349+Math.abs(digit-2)*.005,.028-digit*.019,.016,.034,.011,.15,-s*.18)
+    }
     forearm.oval(skin,-s*.033,-.283,.033,.018,.046,.021)
     forearm.finish()
   }

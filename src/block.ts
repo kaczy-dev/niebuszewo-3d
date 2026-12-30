@@ -44,6 +44,28 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     return new THREE.MeshStandardMaterial({map,roughness:type==='paint'?.55:.93})
   }
   const render=finish('render'),stone=finish('stone'),paint=finish('paint')
+  // The concrete relief follows the same pores and streaks as its albedo.
+  function relief(material:THREE.MeshStandardMaterial,amount:number){
+    const sheet=material.map!.image as HTMLCanvasElement
+    const {width:w,height:h}=sheet
+    const pixel=sheet.getContext('2d')!.getImageData(0,0,w,h).data
+    const normals=new Uint8Array(w*h*4)
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=4*(y*w+x)
+      const dx=pixel[4*(y*w+(x+w-1)%w)]-pixel[4*(y*w+(x+1)%w)]
+      const dy=pixel[4*(((y+h-1)%h)*w+x)]-pixel[4*(((y+1)%h)*w+x)]
+      const k=127/Math.hypot(dx,dy,135)
+      normals[i]=128+dx*k;normals[i+1]=128+dy*k;normals[i+2]=128+135*k;normals[i+3]=255
+    }
+    const normal=new THREE.DataTexture(normals,w,h)
+    normal.flipY=true;normal.generateMipmaps=true
+    normal.minFilter=THREE.LinearMipmapLinearFilter;normal.magFilter=THREE.LinearFilter
+    normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.needsUpdate=true
+    material.normalMap=normal
+    material.normalScale.set(amount,amount)
+  }
+  relief(render,.57)
+  relief(stone,.43)
   // Bake contact shading into the surface textures so the WebGL and GPU
   // backends share the same finish without any full-screen post-processing.
   function shaded(base:THREE.MeshStandardMaterial,cols:number,rows:number,strength:number,joints=false){
@@ -70,6 +92,38 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const landing=shaded(stone,4,2,.56,true)
   const tread=shaded(stone,2,1,.26)
   const wall=shaded(paint,2,2,.31)
+  relief(landing,.38);relief(tread,.36)
+  const windows=[0,1,2,3].map(variant=>{
+    const map=canvasMap(256,192,c=>{
+      const sky=c.createLinearGradient(0,0,0,192)
+      sky.addColorStop(0,'#e1f1fc');sky.addColorStop(.52,'#b4c6ce');sky.addColorStop(1,'#506066')
+      c.fillStyle=sky;c.fillRect(0,0,256,192)
+      c.fillStyle='#13222f4a'
+      for(let j=0;j<7;j++){
+        const top=54+Math.sin(j*.72+variant)*17
+        c.fillRect(j*45,top,46,192-top)
+        for(let k=0;k<6;k++){
+          c.fillStyle='#172e3b4d';c.fillRect(45*j+8,top+7+k*21,13,14)
+          c.fillRect(45*j+29,top+7+k*21,9,14)
+        }
+      }
+      if(variant===2){
+        for(let y=0;y<125;y+=6){
+          c.fillStyle='#fff5da99';c.fillRect(0,y,256,4)
+        }
+      }else if(variant!==0){
+        for(let x=0;x<256;x++){
+          if(x>variant*23&&x<220-variant*12)continue
+          c.fillStyle='rgba(255,244,218,'+(.55+.21*Math.sin(.51*x))+')'
+          c.fillRect(x,0,1,188)
+        }
+      }
+      const shade=c.createLinearGradient(0,0,0,28)
+      shade.addColorStop(0,'#131d28b8');shade.addColorStop(1,'#131d2800')
+      c.fillStyle=shade;c.fillRect(0,0,256,28)
+    })
+    return new THREE.MeshStandardMaterial({map,roughness:.27,metalness:.15,emissive:0x101719})
+  })
   const frosted=new THREE.MeshBasicMaterial({map:canvasMap(256,256,c=>{
     const g=c.createLinearGradient(0,0,0,256)
     g.addColorStop(0,'#fff');g.addColorStop(.52,'#eff5ee');g.addColorStop(1,'#858d78')
@@ -135,10 +189,14 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const pane=stair?0x95afb2:pick(panes)
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
-    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:glass)
+    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:windows[Math.abs(Math.round(x*11+y*7))%4])
     box(x+w*.14,y,z+s*.133,.066,h,.063,frame)
     box(x+w*.319,y+h*.22,z+s*.133,w*.36,.048,.045,frame)
     box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
+    if(y<9&&!stair){
+      box(x,y-h/2-.115,z+s*.305,w+.28,.045,.02,0x645f57)
+      for(const side of [-1,1])box(x+side*(w*.5-.024),y,z+s*.121,.028,h,.025,frame)
+    }
     if(!stair&&rand()<.55){
       const a=rand()>.5?1:-1
       box(x+a*w*.406,y,z+s*.121,w*.14,h-.06,.005,0xa59c88)

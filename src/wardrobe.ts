@@ -8,7 +8,7 @@ const outfits=[
  {name:'Kurtka jeansowa',color:0x476988}
 ]
 
-export function wardrobe(scene:T.Scene,restore:()=>void){
+export function wardrobe(scene:T.Scene,resize:()=>void,restore:()=>void){
  const studio=new T.Scene()
  const lens=new T.PerspectiveCamera(36,1,.05,30)
  studio.background=new T.Color(0x172b32)
@@ -64,7 +64,7 @@ export function wardrobe(scene:T.Scene,restore:()=>void){
   closet.hidden=true;menu.hidden=false;restore()
  }
  document.querySelector<HTMLButtonElement>('#dress')!.onclick=()=>{
-  menu.hidden=true;closet.hidden=false
+  menu.hidden=true;closet.hidden=false;resize()
   index=chosen;choose(0)
  }
  document.querySelector<HTMLButtonElement>('#wear')!.onclick=()=>{

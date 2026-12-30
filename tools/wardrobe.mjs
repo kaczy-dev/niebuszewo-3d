@@ -37,7 +37,7 @@ for(const mobile of [true,false]){
  await hit('Escape')
  await press('weather')
  await press('go')
- await warp(-42,4)
+ await warp(-42,12)
  await shot('rain')
  assert.deepEqual(errors,[]);console.log(mobile?'touch OK':'desktop OK')
  }catch(e){await shot('issue');console.log(await p.locator('body').innerText());throw e}

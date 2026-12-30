@@ -109,7 +109,7 @@ async function init(){
   if(!playing||!e.deltaY)return
   e.preventDefault();zoom(-T.MathUtils.clamp(e.deltaY*(e.deltaMode?.04:.0016),-.24,.24))
  },{passive:false})
- const clothes=wardrobe(scene,()=>draw(0))
+ const clothes=wardrobe(scene,resize,()=>{resize();draw(0)})
  const kits=Array.from({length:5},(_,i)=>{
   const model=person(red(i)?0xc03126:0x2864c0);model.visible=false;scene.add(model);return model
  })
@@ -258,7 +258,7 @@ async function init(){
  }
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(low?.72:Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight)
+  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?.72:Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
