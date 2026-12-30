@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
-  shoulderYaw:number,teach:number,lessonTime:number,
+  shoulderYaw:number,teach:number,lessonTime:number,sip:number,can?:THREE.Object3D,
   cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
@@ -277,6 +277,10 @@ function tailor(target:THREE.Group,material=cloth){
         const socket=Math.exp(-((px-.047)**2/.0012+(py-.039)**2/.00033))
         warmth=front*Math.exp(-((px-.063)**2/.0014+(py+.002)**2/.00083))
         shade*=1-.32*front*socket-.18*THREE.MathUtils.smoothstep(py,.055,.105)
+        // Soft contact under the lower lip and along the nasal wings.
+        const groove=Math.exp(-((px-.019)**2/.00013+(py+.012)**2/.00026))
+        const hollow=Math.exp(-(px*px/.00068+(py+.052)**2/.00014))
+        shade*=1-front*(.15*groove+.17*hollow)
         // Bake the cheekbone highlight and the soft hollow below it.
         const cheek=THREE.MathUtils.smoothstep(px,.025,.074)*front
         shade+=cheek*(.09*THREE.MathUtils.smoothstep(py,-.016,.009)-.13)*
@@ -376,11 +380,12 @@ function dress(target:THREE.Group,key:string,build:()=>THREE.Mesh){
 export function person(shirt:number,identity?:number){
   const style=identity??shirt%7
   const older=[0x916944,0x345869,0x696b79,0x346080,0x797c83].includes(shirt)
+  const darek=shirt===0x75452f&&identity===29
   const bald=shirt===0x174d45&&identity===28
   const longHair=[0x863353,0x794ab2,0xa24242,0xb25233,0xa34b89,0xb72d4b].includes(shirt)||identity===2
   const cap=identity===1||shirt===0xf29436||shirt===0x45875a
   const glasses=shirt===0x696b79||shirt===0xa24242||identity===3
-  const moustache=older||shirt===0x857842
+  const moustache=darek||older||shirt===0x857842
   const jacket=identity===0||shirt===0x45875a||shirt===0x346080
   const denim=identity===3||shirt===0x797c83
   const apron=shirt===0xb25233
@@ -395,7 +400,7 @@ export function person(shirt:number,identity?:number){
   const legs:THREE.Group[]=[],knees:THREE.Group[]=[],arms:THREE.Group[]=[],elbows:THREE.Group[]=[]
   const sport=shirt===0x2864c0 || shirt===0xc03126
   const skin=[0xe5a87f,0xf2bc92,0xbf8157,0xd99570][variant%4]
-  const hair=older?[0x685d51,0x938a7e,0x665148][variant%3]:[0x3e281b,0x90542e,0x271e1a,0xb58850,0x563222][variant%5]
+  const hair=darek?0x5c4c41:older?[0x685d51,0x938a7e,0x665148][variant%3]:[0x3e281b,0x90542e,0x271e1a,0xb58850,0x563222][variant%5]
   const iris=[0x523424,0x364c59,0x4e5331,0x684433][style%4]
   const plaid=older&&!jacket&&!denim&&shirt!==0x345869
   const white=0xf5f2e6,ink=0x202534
@@ -498,7 +503,7 @@ export function person(shirt:number,identity?:number){
     vertices.setZ(i,vertices.getZ(i)*d/r*hairline+Math.max(0,.01-y)*.34+front*relief+chin)
   }
   skull.userData.skin=true
-  skull.userData.beard=longHair||sport?0:older?.11:variant%3===1?.18:.04
+  skull.userData.beard=darek?.23:longHair||sport?0:older?.11:variant%3===1?.18:.04
   smoothLathe(skull,contour.length)
   face.custom(skull,skin)
   const shadowTone=new THREE.Color(skin).multiplyScalar(older?.64:.78).getHex()
@@ -697,7 +702,7 @@ export function person(shirt:number,identity?:number){
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
   actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
-    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0})
+    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0,sip:0})
   return root
 }
 
@@ -821,8 +826,16 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const beat=teach?actor.lessonTime%2.6:0
     const stress=teach&&beat<1.6?Math.sin(beat*Math.PI/.8)**2:0
     upper.rotation.y-=teach*(.09+.055*stress)
-    const pitch=(root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod+.09*teach*stress
-    const yaw=-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw
+    // Lift the forearm first. Tip the can and head only near the lips.
+    if(root.userData.sip||actor.sip){
+      const drink=root.userData.sip&&root.userData.beer&&!pose&&!root.userData.hide
+      actor.sip=THREE.MathUtils.damp(actor.sip,drink?1:0,drink?5:6,dt)
+      if(!drink&&actor.sip<.001)actor.sip=0
+    }
+    const sip=actor.sip*(1-air)*(1-danceWeight)
+    const tip=THREE.MathUtils.smoothstep(sip,.64,.98)
+    const pitch=THREE.MathUtils.lerp((root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod+.09*teach*stress,-.16,tip)
+    const yaw=THREE.MathUtils.lerp(-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw,.035,sip)
     // The distant crowd batch has no eye geometry.
     if(hips.visible&&upper.visible){
       const blinkTime=time%actor.blinkPeriod
@@ -889,6 +902,15 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         arms[i].rotation.z=.15-hide*.2
         elbows[i].rotation.x=-1.38-.12*hide
         elbows[i].rotation.z=-hide*.24
+        if(sip||actor.can){
+          actor.can??=elbows[i].getObjectByName('can')
+          if(actor.can)actor.can.rotation.set(1.26+.526*tip,0,-.066*tip)
+          arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-1.092,sip)
+          arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,-.142,sip)
+          elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-2.048,sip)
+          elbows[i].rotation.y=-.326*sip
+          elbows[i].rotation.z=THREE.MathUtils.lerp(elbows[i].rotation.z,-.413,sip)
+        }
       }
       if(i===0&&root.userData.smoker){
         arms[i].rotation.z=-.23

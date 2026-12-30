@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa','Darek Gałązka']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -52,7 +52,7 @@ function stroll(actor:T.Group,points:Point[],pace:number){
  }
 }
 
-export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void){
+export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,galazka?:()=>void){
  const residents=[0x863353,0x916944,0xa65a28,0x344c39].map(c=>person(c))
  const [maz,leon,matan,bruno]=residents
  const kids=[person(0x2887a0),person(0xe4c043)]
@@ -80,7 +80,13 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   'Bruno, podajesz wewnętrzną stroną stopy. Zewnętrzną otwierasz drzwi do klatki!',
   'Najpierw głowa do góry, potem podanie. Latarnia nie gra w naszej drużynie!'
  ]
- residents.push(king,gigi,rudzik,pupil,coach)
+ const darek=person(0x75452f,29)
+ darek.name='Darek Gałązka'
+ darek.position.set(-3.55,.023,1.65)
+ darek.rotation.y=.6
+ darek.userData.beer=true
+ let nextAsk=0,ask=0
+ residents.push(king,gigi,rudzik,pupil,coach,darek)
  const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
  chalk.name='Kreda szkolna'
  chalk.position.set(26,.065,35.65)
@@ -115,12 +121,12 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   const piece=new T.Mesh(cylinder,enamel.get(color))
   piece.scale.set(r,h,r);piece.position.y=y;group.add(piece)
  }
- for(const man of [matan,bruno]){
+ for(const man of [matan,bruno,darek]){
   man.userData.beer=true
   const can=new T.Group()
   man.getObjectByName('hand')!.add(can);can.position.set(-.022,-.34,.056)
   can.rotation.x=1.26
-  prop(can,.042,.168,0,man===matan?0x337042:0x9b3226)
+  prop(can,.042,.168,0,man===darek?0x274884:man===matan?0x337042:0x9b3226)
   for(const s of [-1,1])prop(can,.043,.012,.08*s,0xd1d2c9)
   prop(can,.043,.065,.005,0xf1c87d)
   prop(can,.044,.017,.004,0x603827)
@@ -150,7 +156,8 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!'],
   ['Stoper pożyczony od wuefisty. Od dwóch lat.','Mój rekord? Pięć sekund w cztery i pół!'],
   ['Z matmy mam już plus. Pionową kreskę sam dorysowałem!','Tablica czysta, sumienie prawie.'],
-  ['Przy podaniu patrz na kolegę. Piłka i tak wie, jak wygląda.','Po stracie wracaj za piłką. Od machania rękami jest wiatrak.']
+  ['Przy podaniu patrz na kolegę. Piłka i tak wie, jak wygląda.','Po stracie wracaj za piłką. Od machania rękami jest wiatrak.'],
+  ['Masz złotówkę? Do miliona brakuje mi już tylko miliona!','Postawisz piwo? Ja postawię puszkę. Tu, na murku.']
  ]
  const visits=names.map(()=>0)
  let truce=0
@@ -166,6 +173,9 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   const i=nearest()
   if(i<0)return false
   let line=conversations[i][visits[i]++%2]
+  if(residents[i]===darek&&galazka){
+   nextAsk=clock+35;nextVoice=clock+5;galazka();return true
+  }
   if(residents[i]===coach){
    teachingUntil=clock+4
    if(lesson===0){lesson=1;line='Lekcja pierwsza! Otwórz „Gesty” i wybierz „Pomachaj”.'}
@@ -223,6 +233,19 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
    floor=upstairs
   }
   const near=free?nearest():-1
+  const distance=darek.position.distanceToSquared(feet)
+  if(distance<18**2){
+   const visitor=feet.z>0&&distance<5**2
+   const other=matan.position.distanceToSquared(darek.position)<leon.position.distanceToSquared(darek.position)?matan:leon
+   const listener=visitor?feet:other.position
+   const passing=!visitor&&listener.distanceToSquared(darek.position)<3.6**2
+   const angle=(visitor||passing?Math.atan2(listener.x-darek.position.x,listener.z-darek.position.z):.6)-darek.rotation.y
+   darek.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-5*dt))
+   darek.userData.sip=clock%9<1.7&&near!==9
+   if(free&&canSpeak&&clock>nextVoice&&clock>nextAsk&&!darek.userData.sip&&(visitor||passing&&distance<8**2)){
+    say(darek.name,conversations[9][ask++%2]);nextAsk=clock+32;nextVoice=clock+6
+   }
+  }else darek.userData.sip=false
   const studying=near===8
   if(studying&&((lesson===1&&wave)||(lesson===2&&crouched&&!wave))){
    lesson++;teachingUntil=clock+4;nextVoice=clock+6
@@ -314,6 +337,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  return {goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
+  get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},
   get socialName(){const i=nearest();return i<0||residents[i]===pupil?'':names[i].split(' · ')[0]},
   get action(){
    const i=nearest()

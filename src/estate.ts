@@ -80,7 +80,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const paint=new THREE.MeshStandardMaterial({roughness:.82})
   const stone=new THREE.MeshStandardMaterial({map:concrete})
   const ao=new THREE.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false})
-  const batches=new Map<THREE.Material,{geo:THREE.BufferGeometry,mats:THREE.Matrix4[],colors:THREE.Color[]}[]>()
+  const batches=new Map<THREE.Material,{geo:THREE.BufferGeometry,mats:THREE.Matrix4[],colors:number[]}[]>()
+  const partColor=new THREE.Color()
   const rot=new THREE.Euler(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),scale=new THREE.Vector3()
   function part(geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,rx=0,rz=0){
     if(!batches.has(mat))batches.set(mat,[])
@@ -88,7 +89,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     let batch=list.find(o=>o.geo===geo)
     if(!batch){batch={geo,mats:[],colors:[]};list.push(batch)}
     batch.mats.push(new THREE.Matrix4().compose(pos.set(x,y,z),q.setFromEuler(rot.set(rx,ry,rz,'YXZ')),scale.set(w,h,d)))
-    batch.colors.push(new THREE.Color(color))
+    partColor.set(color)
+    batch.colors.push(partColor.r,partColor.g,partColor.b)
   }
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
@@ -226,11 +228,12 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         // Cooler leaves near the shaded stem, yellow-green at shoot tips.
         const hue=90+rand()*19-l*.3-9*rim+5*(.5-depth),length=rand()*5+5,width=rand()*2.2+2,tilt=rand()-.5
         const px=x+r*Math.cos(a),py=y+r*Math.sin(a),angle=arc+side+tilt*1.6+.47*Math.sin(a)
-        const dx=length*Math.cos(angle),dy=length*Math.sin(angle)
+        const ca=Math.cos(angle),sa=Math.sin(angle)
+        const dx=length*ca,dy=length*sa,wx=2*width*sa,wy=2*width*ca
         c.fillStyle='hsl('+Math.round(hue)+',32%,'+Math.round(l)+'%)'
         c.beginPath();c.moveTo(px-dx,py-dy)
-        c.quadraticCurveTo(px-2*width*Math.sin(angle),py+2*width*Math.cos(angle),px+dx,py+dy)
-        c.quadraticCurveTo(px+2*width*Math.sin(angle),py-2*width*Math.cos(angle),px-dx,py-dy);c.fill()
+        c.quadraticCurveTo(px-wx,py+wy,px+dx,py+dy)
+        c.quadraticCurveTo(px+wx,py-wy,px-dx,py-dy);c.fill()
       }
       seed=(Math.imul(seed,jumpA)+jumpB)>>>0
     }
@@ -244,8 +247,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const foliage=new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.34,alphaToCoverage:true,side:THREE.DoubleSide})
   const coreMap=texture(256,(c,s)=>{
     c.fillStyle='#43572f';c.fillRect(0,0,s,s)
+    const palette=['#93a256a0','#849954ab','#2e412cb8','#475f36ac','#afbe70a4']
     for(let i=0;i<7400;i++){
-      c.fillStyle=pick(['#93a256a0','#849954ab','#2e412cb8','#475f36ac','#afbe70a4'])
+      c.fillStyle=pick(palette)
       c.beginPath();c.ellipse(rand()*s,rand()*s,rand()*5+2,rand()*3+1,rand()*tau,0,tau);c.fill()
     }
     grit(c,s,28)
@@ -302,13 +306,18 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     let state=9423
     const noise=()=> (state=Math.imul(state,1664525)+1013904223>>>0)/4294967296
     const img=c.createImageData(s,s)
+    // The 256 px bark tile wraps at integer harmonics. Reuse its sine
+    // samples for the grooves and tint the exposed lip along each split.
+    const sine=Float32Array.from({length:s},(_,i)=>Math.sin(tau*i/s))
+    const mask=s-1,q=s/4
     for(let y=0;y<s;y++)for(let x=0;x<s;x++){
-      const u=tau*x/s,v=tau*y/s
-      const warp=u+.052*Math.sin(5*u+v)+.018*Math.cos(8*u-3*v)+.009*Math.sin(29*u+6*v)
-      const ridge=Math.cos(warp*19+Math.sin(v+4*u))
-      const split=Math.max(0,Math.sin(43*warp+.9*Math.cos(4*v+u)))**6
-      const fleck=Math.sin(9*u+3*v)*Math.cos(22*u+5*v)
-      const tone=174+ridge*28-split*(53+31*fleck)+24*fleck+40*(noise()-.5)
+      const warp=tau*x/s+.052*sine[(5*x+y)&mask]+.018*sine[(8*x-3*y+q)&mask]+.009*sine[(29*x+6*y)&mask]
+      const ridge=Math.cos(warp*19+sine[(y+4*x)&mask])
+      const fissure=Math.max(0,Math.sin(43*warp+.9*sine[(4*y+x+q)&mask]))
+      const square=fissure*fissure,split=square*square*square
+      const fleck=sine[(9*x+3*y)&mask]*sine[(22*x+5*y+q)&mask]
+      const lip=38*(square-split)
+      const tone=168+ridge*28-split*(53+31*fleck)+lip+24*fleck+40*(noise()-.5)
       const i=(y*s+x)*4
       img.data[i]=tone+4;img.data[i+1]=tone;img.data[i+2]=tone-6;img.data[i+3]=255
     }
@@ -953,7 +962,12 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const triangles=(geo.index?.count??geo.attributes.position.count)/3
     for(const ids of spatialBatches(mats,triangles)){
       const mesh=new THREE.InstancedMesh(geo,mat===blades?grassInWind:mat===foliage?leavesInWind:mat,ids.length)
-      ids.forEach((id,i)=>{mesh.setMatrixAt(i,mats[id]);mesh.setColorAt(i,colors[id])})
+      const rgb=new THREE.InstancedBufferAttribute(new Float32Array(ids.length*3),3)
+      ids.forEach((id,i)=>{
+        mesh.setMatrixAt(i,mats[id])
+        rgb.setXYZ(i,colors[id*3],colors[id*3+1],colors[id*3+2])
+      })
+      mesh.instanceColor=rgb
       mesh.userData.grass=mat===blades
       mesh.userData.crown=mat===coreMat||mat===foliage
       mesh.castShadow=mat!==chalkMat&&mat!==ao&&mat!==blades&&mat!==foliage&&geo!==blossom&&geo!==bloom

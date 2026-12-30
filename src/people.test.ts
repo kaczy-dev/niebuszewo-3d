@@ -75,3 +75,32 @@ it('Łysy gestures with his forearm while teaching and relaxes after the lesson'
   for(let i=0;i<48;i++)update(camera,hero,true,1/60,false,ball)
   expect(hand.rotation.y).toEqual(0)
 })
+
+it('raises the can to the lip and relaxes the grip after a sip',()=>{
+  const context={createRadialGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},arc(){},fill(){},moveTo(){},lineTo(){},setLineDash(){},stroke(){},createLinearGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8Array(0)}),putImageData(){}}
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>context})})
+  const scene=new T.Scene(),hero=new T.Group(),npc=person(0x75452f,29)
+  scene.add(npc)
+  const update=crowdRenderer(scene,()=>0)
+  const camera=new T.PerspectiveCamera(70,1,.1,100),ball=new T.Vector3()
+  camera.position.set(0,1.5,4)
+  const hand=npc.getObjectByName('hand')!,can=new T.Group()
+  can.name='can';can.position.set(-.022,-.34,.056);can.rotation.x=1.26
+  hand.add(can)
+  npc.userData.beer=true
+  npc.userData.lookYaw=.58
+  const chest=npc.getObjectByName('chest')!
+  const rim=()=>chest.worldToLocal(can.localToWorld(new T.Vector3(0,.086,0)))
+  const frame=()=>update(camera,hero,true,1/60,false,ball)
+  frame()
+  const rest=rim()
+  npc.userData.sip=true
+  frame()
+  expect(rim().distanceTo(rest)).toBeLessThan(.08)
+  for(let i=0;i<80;i++)frame()
+  expect(rim().distanceTo(new T.Vector3(.008,.58,.161))).toBeLessThan(.015)
+  npc.userData.sip=false
+  for(let i=0;i<90;i++)frame()
+  expect(rim().distanceTo(rest)).toBeLessThan(.01)
+  expect(can.rotation.x).toBeCloseTo(1.26)
+})

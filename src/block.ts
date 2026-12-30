@@ -110,6 +110,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const age=()=>((ageSeed=Math.imul(ageSeed,1664525)+1013904223>>>0)/4294967296)
   // Bake mineral bloom and dirty runoff at different scales. No per-frame
   // noise sampling, extra material layers or geometry on the façade.
+  const pits=new Float32Array(2200*2)
   function weathering(c:CanvasRenderingContext2D){
     c.save()
     c.scale(c.canvas.width/512,c.canvas.height/512)
@@ -127,11 +128,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       drip.addColorStop(1,'#5d482b00')
       c.fillStyle=drip;c.fillRect(x,0,1+age()*6,length)
     }
-    for(let i=0;i<2200;i++){
-      const x=age()*512,y=age()*512
-      c.fillStyle='#5042304d';c.fillRect(x,y,1.35,1.7)
-      c.fillStyle='#fff9eb62';c.fillRect(x,y+1.6,1.35,1)
+    // Two passes keep the light rim below its pit without switching
+    // canvas paint for each speck of the aggregate.
+    c.fillStyle='#5042304d'
+    for(let i=0;i<pits.length;i+=2){
+      pits[i]=age()*512;pits[i+1]=age()*512
+      c.fillRect(pits[i],pits[i+1],1.35,1.7)
     }
+    c.fillStyle='#fff9eb62'
+    for(let i=0;i<pits.length;i+=2)c.fillRect(pits[i],pits[i+1]+1.6,1.35,1)
     c.restore()
   }
   // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
@@ -182,6 +187,21 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       lip.addColorStop(0,'#2b211b90');lip.addColorStop(.31,'#382e2459')
       lip.addColorStop(1,'#392c1c00')
       c.fillStyle=lip;c.fillRect(sillEdge,369,512-2*sillEdge,33)
+      // Short hairline cracks at the loaded corners of the window opening.
+      // Draw the shallow relief into the existing map, with no extra mesh.
+      for(const side of [-1,1]){
+        let x=side<0?sillEdge:512-sillEdge,y=373
+        const crack=new Path2D();crack.moveTo(x,y)
+        const length=side<0?9:5
+        for(let i=0;i<length;i++){
+          x+=side*(chip()*5-1.6);y+=chip()*5+1
+          crack.lineTo(x,y)
+        }
+        c.lineWidth=1.5;c.strokeStyle='#362c2050';c.stroke(crack)
+        c.save();c.translate(1,1)
+        c.lineWidth=.85;c.strokeStyle='#fff7de50';c.stroke(crack)
+        c.restore()
+      }
       for(const edge of [sillEdge,512-sillEdge])for(let n=0;n<12;n++){
         const x=edge+(chip()-.5)*18
         const runoff=c.createLinearGradient(x,377,x,413+83*chip()**2)

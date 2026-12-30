@@ -28,8 +28,8 @@ W `src/main.ts` wejścia obsługiwane przez `doorGoal` prowadzą do wspólnego p
 
 ## 4. Wspólny świat dla pięciu osób
 
-Gospodarz synchronizuje porę dnia. Każdy gracz przesyła identyfikator klatki. Osoby w innych wnętrzach znikają ze sceny i minimapy. Wersja protokołu v6 wymaga odświeżenia gry przez wszystkich uczestników.
+Gospodarz synchronizuje porę dnia. Każdy gracz przesyła identyfikator klatki. Osoby w innych wnętrzach znikają ze sceny i minimapy. Wersja protokołu v7 wymaga odświeżenia gry przez wszystkich uczestników.
 
-- Sprawdzono przydział samochodu i hulajnogi, konflikt kierowców oraz zwolnienie auta po rozłączeniu. Do rozważenia pozostaje współdzielenie roweru.
+- Sprawdzono przydział samochodu i hulajnogi, konflikt kierowców oraz zwolnienie auta po rozłączeniu. W v7 sprawdzono zajęcie roweru, jazdę, odstawienie i przejęcie przez drugiego gracza.
 - Włączono wspólne trasy i start zimowego slalomu. Wyniki zjazdu są indywidualne.
 - Pięć pełnych klientów na jednym komputerze widziało się wzajemnie. Oddzielny test potwierdził odrzucenie szóstego połączenia. Pozostaje test między dwiema sieciami.

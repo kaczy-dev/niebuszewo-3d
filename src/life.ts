@@ -8,7 +8,7 @@ import {cabinets,station} from './arcade'
 import {locals,spots} from './pub'
 import {resolveDeed,type Relations,type Deed} from './social'
 
-export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[]){
+export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[],sharedBike?:Goal){
  const box=document.createElement('dialog');box.id='quest';document.body.append(box)
  const song=new Audio('/parkiet.wav');song.loop=true;song.volume=0
  let mix:ReturnType<typeof connectMusic>,nextMix=0,roofLevel=0,windowLevel=0
@@ -40,10 +40,10 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[]}
+ const progress={galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[]}
  function refresh(){try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}}
  refresh()
- const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
+ const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
  goals.push(['Oddaj kasetę DJ-owi',-24,18.75],['U Fisza · Irena',-100,45.45],['Neon 96',-104,44.5],['Siódemki',-96,44.5],...vehicles,['Tarczowa',57.1,59.5],['Sosnowa',93.8,194.9],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
  const intro=[
@@ -74,6 +74,26 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const b=document.createElement('button');b.className='close';b.textContent='×';b.setAttribute('aria-label','Zamknij');b.onclick=close;box.append(b)
  }
  box.oncancel=e=>{e.preventDefault();close()}
+ function galazka(){
+  const title='Darek Gałązka'
+  const reply=(text:string)=>page(title,text+'<br><b>Portfel '+progress.cash+' zł</b>',[['Na razie, Darek!',close]])
+  if(progress.galazka){
+   reply('Pamiętam, kto postawił! Masz u mnie miejsce pod daszkiem. Jak pada, to nawet dwa.')
+   return
+  }
+  const offer=(price:number,line:string)=>{
+   if(progress.galazka)return
+   if(progress.cash<price){reply('Ty też bez grosza? Przesuń się, będziemy zbierać na zmianę.');return}
+   progress.cash-=price;progress.rep++;progress.galazka=true;save()
+   reply(line+'<br>Reputacja +1')
+  }
+  page(title,'Sąsiedzie, poratujesz piwem albo złotówką? Zbieram na otwarcie własnego lokalu. Na razie mam próg.<br><b>Portfel '+progress.cash+' zł</b>',[
+   ['Daj złotówkę · 1 zł',()=>offer(1,'Pierwszy inwestor! Masz udział w progu. Lewa połowa twoja.')],
+   ['Postaw piwo · 3 zł',()=>offer(3,'Za zdrowie wspólnoty! Tylko cicho, bo zaraz doliczą do czynszu.')],
+   ['A ty masz złotówkę?',()=>reply('Miałem. Pożyczyłem sobie wczoraj i teraz unikam kontaktu.')],
+   ['Dziś pas',()=>reply('Rozumiem. Wróć po wypłacie, ja tu mam stałe godziny otwarcia.')]
+  ])
+ }
  function social(npc:{name:string,talk:()=>boolean,react:(deed:Deed)=>void}){
   const {name}=npc
   const debt=progress.relations[name]?.owed
@@ -247,15 +267,16 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. '+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
   goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1))
  }
- function action(){
+ function action(closer=Infinity){
   if(ride)return 'Zsiądź'
   if(seat)return 'Wstań'
-  if(dist(goals[4]![1],goals[4]![2])<1.6)return 'Wsiądź na rower'
+  if(!sharedBike&&dist(goals[4]![1],goals[4]![2])<1.6)return 'Wsiądź na rower'
   if(dist(-9,.4)<2.05)return 'Graffiti'
   const machine=station(feet.x,feet.y,feet.z)
   if(machine)return machine
   const n=nearby()
   if(n===1&&progress.tape===1)return 'Oddaj kasetę'
+  if(n>=0&&!(n===2&&hidden>=0)&&closer<dist(locals[n][1],locals[n][2]))return ''
   if(n>=0)return n===2&&hidden>=0?'Złap Darka':'Rozmawiaj · '+locals[n]![0]
   if(bench()||Math.hypot(feet.x+13,feet.z+4.35,feet.y-25.92)<1.17)return 'Usiądź'
   return ''
@@ -263,7 +284,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  function interact(){
   const s=action()
   if(!s)return false
-  if(ride){ride=false;goals[4]![1]=feet.x;goals[4]![2]=feet.z}
+  if(ride){ride=false;if(!sharedBike){goals[4]![1]=feet.x;goals[4]![2]=feet.z}}
   else if(seat)seat=false
   else if(s.startsWith('Wsiądź'))ride=true
   else if(s==='Irena'){
@@ -366,7 +387,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {refresh,social,get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {refresh,social,galazka,get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}
@@ -374,7 +395,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    save()
   },
   reward(){progress.cash+=5;progress.xp[0]=Math.min(5,progress.xp[0]!+1);save()},
-  release(){if(ride){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
+  rideBike(){ride=true},release(){if(ride&&!sharedBike){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},
   get boost(){return progress.xp[0]!* .25},get goal():[string,number,number]{return hidden>=0&&target===7?[dist(spots[hidden]![0],spots[hidden]![1])<7?'Gorąco!':dist(spots[hidden]![0],spots[hidden]![1])<16?'Ciepło…':'Szukaj Darka',Math.round(spots[hidden]![0]/20)*20,Math.round(spots[hidden]![1]/20)*20]:goals[target]!},get bike(){return goals[4]!},
   get musicTime(){return song.paused?undefined:song.currentTime},

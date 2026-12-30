@@ -85,9 +85,9 @@ W menu wybierz **Postać**, a następnie użyj strzałek. Przeciągnij palcem po
 2. Kolorowe punkty na minimapie wskazują graczy. Odwiedźcie wspólnie pub, balkon i szkołę. Każdy z was może zaliczyć dowolny punkt trasy „Razem”.
 3. Na boisku gospodarz naciska E, aby zacząć wspólny mecz. Goście dołączają automatycznie. Boty uzupełniają składy. Po rozłączeniu można ponownie użyć kodu, o ile jest wolne miejsce.
 
-**Ograniczenia wersji testowej.** Gra korzysta z WebRTC i publicznej sygnalizacji PeerJS. Graj z zaufanymi znajomymi, którzy mogą poznać twój adres IP. Niektóre sieci mogą blokować połączenie. Symulacja meczu działa w przeglądarce gospodarza. Pauza u gospodarza wstrzymuje mecz, zamknięcie jego gry kończy pokój. Pozycje, piłka, wynik, pogoda, główne drzwi i wspólna trasa są synchronizowane. Samochód i KuKirin mają po jednym kierowcy. Gospodarz przydziela pojazd, a jego położenie zgłasza kierowca. Wyjście i rozłączenie zwalniają miejsce. Rower, zakupy, mural i osobiste zadania pozostają lokalne.
+**Ograniczenia wersji testowej.** Gra korzysta z WebRTC i publicznej sygnalizacji PeerJS. Graj z zaufanymi znajomymi, którzy mogą poznać twój adres IP. Niektóre sieci mogą blokować połączenie. Symulacja meczu działa w przeglądarce gospodarza. Pauza u gospodarza wstrzymuje mecz, zamknięcie jego gry kończy pokój. Pozycje, piłka, wynik, pogoda, główne drzwi i wspólna trasa są synchronizowane. Samochód, KuKirin i rower mają po jednym kierowcy. Gospodarz przydziela pojazd, a jego położenie zgłasza kierowca. Wyjście i rozłączenie zwalniają miejsce. Zakupy, mural i osobiste zadania pozostają lokalne.
 
-Gospodarz wybiera porę roku i rozpoczyna wydarzenie w menu. Wiosną, latem i jesienią dowolny uczestnik może zebrać kolejny znacznik. Zimą wszyscy startują na górce i każdy sam pokonuje bramki. Wynik slalomu jest indywidualny. Wszyscy gracze powinni odświeżyć grę przed dołączeniem do pokoju w wersji v6.
+Gospodarz wybiera porę roku i rozpoczyna wydarzenie w menu. Wiosną, latem i jesienią dowolny uczestnik może zebrać kolejny znacznik. Zimą wszyscy startują na górce i każdy sam pokonuje bramki. Wynik slalomu jest indywidualny. Wszyscy gracze powinni odświeżyć grę przed dołączeniem do pokoju w wersji v7.
 
 ## Uruchomienie
 
@@ -173,3 +173,7 @@ Na Łuczniczej 43 odbicia w szybach zmieniają się wraz z położeniem kamery. 
 ### Łysy · Szef Niebuszewa
 
 Szukaj go na chodniku przy boisku, między wejściem na plac a połową boiska. Wybierz Łysego w celach lub dotknij jego sylwetki z odległości do 24 m. Poczeka, aż podejdziesz. Porozmawiaj z nim, wybierz „Gesty” i „Pomachaj”, kucnij i ponownie zagadaj. Nagroda to 5 zł raz w trakcie sesji. Na spacerze Łysy udziela też rad Brunowi.
+
+### Darek Gałązka
+
+Fikcyjny sąsiad z puszką stoi przy tablicy ogłoszeń po lewej stronie klatki 43. Możesz dać złotówkę, postawić piwo za 3 zł, odmówić albo odwrócić pytanie. Prezent podnosi reputację raz na zapis gry. Drugi Darek, od chowanego, nadal ma swoje zadanie.

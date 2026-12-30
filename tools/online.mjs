@@ -57,7 +57,7 @@ try{
     testPeers.push(peer)
     const timeout=setTimeout(()=>fail(Error('peer timeout')),15000)
     peer.on('open',()=>{
-     const c=peer.connect('niebo96-v6-'+code,{reliable:true,serialization:'json'})
+     const c=peer.connect('niebo96-v7-'+code,{reliable:true,serialization:'json'})
      c.on('data',d=>{if(d.type==='welcome'||d.type==='full'){clearTimeout(timeout);ok(d.slot??d.type)}})
     })
    })
@@ -143,6 +143,29 @@ try{
  await guest.keyboard.press('KeyE')
  await host.waitForFunction(()=>qa.state().vehicles[1][0]===-1)
  console.log('Scooter reservation and release OK')
+ for(const player of [guest,host]){
+  await player.evaluate(()=>qa.warp(2.4,0,1.8,Math.PI))
+  await player.waitForFunction(()=>qa.state().ground)
+ }
+ await guest.keyboard.press('KeyE')
+ await guest.waitForFunction(()=>qa.state().riding)
+ await host.waitForFunction(()=>qa.state().vehicles[2][0]===1)
+ await host.keyboard.press('KeyE')
+ assert.equal(await host.evaluate(()=>qa.state().riding),false)
+ await guest.keyboard.down('w')
+ try{await host.waitForFunction(()=>qa.state().vehicles[2][3]>4)}
+ finally{await guest.keyboard.up('w')}
+ await guest.keyboard.press('KeyE')
+ await host.waitForFunction(()=>qa.state().vehicles[2][0]===-1)
+ const parked=await host.evaluate(()=>qa.state().vehicles[2])
+ assert.ok(parked[3]>4)
+ await host.evaluate(([,x,y,z])=>qa.warp(x,y,z),parked)
+ await host.waitForFunction(()=>qa.state().ground)
+ await host.keyboard.press('KeyE')
+ await guest.waitForFunction(()=>qa.state().vehicles[2][0]===0)
+ await host.keyboard.press('KeyE')
+ await guest.waitForFunction(()=>qa.state().vehicles[2][0]===-1)
+ console.log('Shared bicycle, lock, ride, park and handover OK')
  await host.keyboard.press('Escape')
  for(let n=0;n<2;n++)await host.locator('#season').click()
  await host.locator('#event').click()

@@ -101,3 +101,7 @@ Polecenie node tools/boot.mjs 3 otwiera trzy nowe konteksty w tym samym procesie
 Uruchom trzykrotnie node tools/boot.mjs jako oddzielne procesy po kompilacji. Dla emulowanego ekranu 390 × 844 na lokalnym serwerze przed optymalizacją uzyskano 8240, 7892 i 7820 ms do game-ready. Po zmianie odczytu tekstur i współdzieleniu wzoru tkaniny uzyskano 5585, 5158 i 5430 ms. Wydanie z wydarzeniami sieciowymi osiągnęło 5129 ms w osobnym teście mobileRender. Podczas zmiany sektorów p95 wyniosło 19 ms, maksimum 23 ms. Pomiary nie obejmują pobrania gry przez sieć komórkową. PROFILE_BOOT=1 włącza dodatkowe próbkowanie CPU.
 
 Test node tools/online.mjs łączy dwa pełne klienty i dodatkowe połączenia testowe. Sprawdza limit, odrzucenie szóstej osoby, przydział samochodu, ruch kierowcy, odzyskanie auta, hulajnogę, wspólne zbieranie sześciu znaczników, anulowanie, zimowy slalom, mecz i rozłączenia. FULL_ROOM=1 uruchamia wariant z pięcioma pełnymi klientami.
+
+### Wersja v7
+
+Trzy zimne starty w oddzielnych procesach Chrome na lokalnym serwerze wyniosły 4924, 5032 i 4875 ms. Test mobilny w emulacji wykazał maksimum 25 ms dla drzew, 20 ms w marszu i 24 ms przy zmianie sektorów. W teście dwóch klientów sprawdzono blokadę zajętego roweru, ruch, odstawienie i przejęcie przez drugiego gracza. Test coach.mjs obejmuje również żart Darka bez opłaty i jednorazową złotówkę z reputacją.
