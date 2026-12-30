@@ -353,8 +353,13 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     for(let i=0;i<22;i++){
       const x=sign*(3+rand()*27),z=5.6+rand()*.53
-      if(Math.abs(x+27)>1.75&&Math.abs(x-22)>6)crown(x,.29,z+1.6,1.61,.62,pick([0xa9a782,0x78966a,0x9ca771]))
-      shadow(x,z+1.6,2.4,1.4)
+      if(Math.abs(x+27)<=1.75||Math.abs(x-22)<=6)continue
+      // Vary the hedge along its length, keeping the walkway clear and
+      // contact shading aligned with the actual base of each shrub.
+      const growth=Math.sin(x*.84+z*2.7),height=.61+.116*growth+.056*Math.cos(x*3)
+      const width=1.48+.12*growth
+      crown(x,height*.397,z+1.6,width,height,pick([0xa9a782,0x78966a,0x9ca771]))
+      shadow(x,z+1.6,width*1.41,width*.91)
     }
   }
   for(const s of [-1,1]){
@@ -365,8 +370,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const x=s*(2+n*1.05),z=58.6+rand()*.72
       if(Math.abs(Math.abs(x)-18)<2||n%11===5)continue
       const h=.68+rand()*1.14
-      crown(x,h*.47,z,2.12,h,pick([0x93a86f,0xacc584,0xd9c589]))
-      shadow(x,z,3.8,2.7)
+      const width=2.01+.095*Math.sin(x*2+z)
+      crown(x,h*.396,z,width,h,pick([0x93a86f,0xacc584,0xd9c589]))
+      shadow(x,z,width*1.55,width*1.18)
     }
 
   }
@@ -385,18 +391,28 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       if(rand()<.09){c.fillStyle='#efe4a4';c.fillRect(x+dx,y,2,9)}
     }
   }),alphaTest:.33})
+  const benchRows=[14,27,37,48]
   for(let i=0;i<2200;i++){
     const x=(rand()>.5?1:-1)*(2+rand()*32),z=4.4+rand()*50
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
-    const h=.055+rand()*.16
+    const height=.055+rand()*.16
     if(x< -20&&x> -34&&z>11&&z<23)continue
     if(Math.abs(x+27)<1.36&&z<12){rand();continue}
     if(x>16.9&&x<27.1&&z<8.6)continue
     if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
     const angle=rand()*tau
-    const tint=Math.sin(x*.75+z*.21)>.55?0xc6bb88:h>.15?0x97ad81:0xb3bf97
+    // Foot traffic trims the grass along the paving and under the benches.
+    // Keep consuming the same random samples so parked cars do not move.
+    const path=Math.abs(Math.abs(x)-18)-1.15
+    const seat=Math.abs(Math.abs(x)-20)<.68&&benchRows.some(b=>Math.abs(z-b)<1.32)
+    if(seat||path<.32)continue
+    const patch=Math.sin(x*.75+z*.21)*Math.cos(z*.81-x*.17)
+    const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)
+    const tint=patch>.36?0xc6bb88:h>.15?0x97ad81:0xb3bf97
     for(let j=0;j<3;j++){
-      part(grassCard,blades,x+.09*Math.sin(angle+j*2.1),h*.31,z+.09*Math.cos(angle+j*2.1),h*2.38,h*.75,1,tint,angle+j*2.094,-.31)
+      const turn=angle+j*(2.094+.23*patch),dx=Math.sin(turn),dz=Math.cos(turn)
+      const tip=h*(.89+.11*dx)
+      part(grassCard,blades,x+.09*dx,tip*.31,z+.09*dz,tip*2.38,tip*.75,1,tint,turn,-.27+.11*dz)
     }
     // Smaller companion tufts soften the regular spacing beside the paths.
     for(let j=1;j<=2;j++){
@@ -441,7 +457,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     for(let i=0;i<3;i++)part(plank,slat,x+sign*.218,.65+i*.135,z,.055,.116,2.09,wood)
   }
   for(const sign of [-1,1]){
-    for(const z of [14,27,37,48])bench(20*sign,z)
+    for(const z of benchRows)bench(20*sign,z)
     for(const z of [8,30,51]){
       const x=sign*16
       solid(x,2.8,z,.25,5.6,.25)
@@ -706,7 +722,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       box(x,.008,4.24,.975,.064,.087,pick([0x99978c,0x897f74,0xa59c90]),0,stone)
       if(i%3===0)part(grassCard,blades,x,.044,4.33,.37,.14,1,0xc3b579,rand()*.45)
     }
-    for(const z of [14,27,37,48]){
+    for(const z of benchRows){
       const x=side*20
       for(const end of [-1,1]){
         for(let i=0;i<3;i++)box(x+side*.183,.65+i*.135,z+end*.8,.012,.026,.026,0x423e32)

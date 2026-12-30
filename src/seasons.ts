@@ -86,13 +86,13 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    material.color.set(wet?0xbdc7cf:0xffffff)
    if(material===terrain)material.color.multiply(hillTint)
   }
-  fog.color.set(rain?0x9caeb9:0xc2d0d5)
+  fog.color.set(rain?0x9caeb9:0xb9cbd8)
   sun.intensity=rain?.82:[2.62,1.75,1.28,2.1][season]!
-  fog.density=rain?(season===2?.035:.021):[.0056,.009,.014,.0068][season]!
+  fog.density=rain?(season===2?.035:.021):[.0051,.008,.013,.0062][season]!
   sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][season]!)
   if(period){
    const night=period===2
-   sun.color.set(night?0x9dbfff:0xff9a53)
+   sun.color.set(night?0x9dbfff:0xffb378)
    sun.intensity=night?(rain?.17:.41):(rain?.64:2.08)
    fog.color.set(night?0x192844:rain?0x786577:0xc78772)
   }

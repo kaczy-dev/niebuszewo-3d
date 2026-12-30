@@ -110,10 +110,17 @@ function sleeve(side:number){
     [-.052,.074,0],[-.015,.072,-.006],[.014,.064,-.015],[.037,.048,-.034],[.053,0,-.067]]
   const g=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),12)
   const p=g.getAttribute('position')
+  const dye=new Float32Array(p.count)
+  const bands=[.74,.81,1,.96,1.04,.94,.87,1,.98]
   for(let i=0;i<p.count;i++){
-    p.setX(i,p.getX(i)+side*rows[i%rows.length][2])
+    const ring=i%rows.length
+    // Occlusion on the inward side fades across the shoulder seam.
+    const inner=THREE.MathUtils.smoothstep(-side*p.getX(i),-.01,.064)
+    dye[i]=bands[ring]*(1-.32*inner*(1-THREE.MathUtils.smoothstep(p.getY(i),-.08,.035)))
+    p.setX(i,p.getX(i)+side*rows[ring][2])
     p.setZ(i,p.getZ(i)*1.17)
   }
+  g.userData.dye=dye
   smoothLathe(g,rows.length)
   return g
 }
@@ -138,9 +145,19 @@ function tailor(target:THREE.Group,material=cloth){
     const colors=new Float32Array(n*3)
     const normal=geometry.getAttribute('normal')
     const position=geometry.getAttribute('position')
+    const jacket=material!==cloth&&geometry.type==='LatheGeometry'
     for(let i=0;i<n;i++){
       const light=.9+.1*normal.getY(i)
       let shade=light*(geometry.userData.dye?.[i]??1),warmth=0
+      if(jacket){
+        // Bake contact shading into the existing patterned torso vertices.
+        const x=Math.abs(position.getX(i)),y=position.getY(i)
+        const side=THREE.MathUtils.smoothstep(x,.131,.209)
+        const shoulder=THREE.MathUtils.smoothstep(y,.31,.445)
+        const collar=shoulder*(1-THREE.MathUtils.smoothstep(x,.065,.143))
+        const hem=1-THREE.MathUtils.smoothstep(y,.013,.055)
+        shade*=1-.28*side*(1-shoulder)-.24*collar-.12*hem
+      }
       if(geometry.userData.skin){
         const px=Math.abs(position.getX(i)),py=position.getY(i)
         const front=THREE.MathUtils.smoothstep(position.getZ(i),.03,.115)

@@ -144,15 +144,35 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           c.fillRect(x,grain()*512,direction*(2+grain()*8),2+grain()*9)
         }
       }
+      // Worn compound at the horizontal seams. Isolate the pattern from
+      // the seeds driving window contents, balcony furniture and plants.
+      let seamSeed=recessed?613:431
+      const chip=()=>((seamSeed=Math.imul(seamSeed,1664525)+1013904223>>>0)/4294967296)
+      for(const y of [0,512]){
+        const inward=y?-1:1
+        c.fillStyle='#50463464';c.fillRect(0,y,512,inward*2)
+        c.fillStyle='#fff9e579';c.fillRect(0,y+inward*2,512,inward)
+        for(let i=0;i<32;i++){
+          const x=chip()*512,span=4+chip()*17
+          for(let offset=0;offset<span;offset+=2){
+            const depth=inward*(2+chip()*4*Math.sin(Math.PI*offset/span))
+            c.fillStyle='#5e554823';c.fillRect(x+offset,y,2,depth)
+            c.fillStyle='#fffae650';c.fillRect(x+offset,y+depth,2,inward)
+          }
+        }
+      }
       const left=recessed?35:88
       c.shadowColor='#23170ddd';c.shadowBlur=22;c.shadowOffsetY=9
       c.fillStyle='#645e54';c.fillRect(left,82,512-left*2,286)
       c.shadowColor='transparent'
-      for(const edge of [left,512-left])for(let n=0;n<12;n++){
-        const x=edge+Math.sin(n*6.7)*11
-        const runoff=c.createLinearGradient(x,346,x,398+61*Math.cos(n*4.3)**2)
-        runoff.addColorStop(0,'#49352127');runoff.addColorStop(1,'#49352100')
-        c.fillStyle=runoff;c.fillRect(x,346,2+n%4,157)
+      // The sill overhangs the opening by 14 cm per side. Put the weather
+      // marks directly beneath its drip edges in the 3.17 m panel.
+      const sillEdge=256*(1-((recessed?2.54:1.88)+.28)/3.17)
+      for(const edge of [sillEdge,512-sillEdge])for(let n=0;n<12;n++){
+        const x=edge+(chip()-.5)*18
+        const runoff=c.createLinearGradient(x,377,x,413+83*chip()**2)
+        runoff.addColorStop(0,'#49352121');runoff.addColorStop(1,'#49352100')
+        c.fillStyle=runoff;c.fillRect(x,377,1+chip()*4,135)
       }
       const shade=c.createLinearGradient(0,0,0,512)
       shade.addColorStop(0,recessed?'#241813bc':'#271d1959')

@@ -28,8 +28,10 @@ export async function environment(scene:T.Scene,mobile:boolean){
  const light=dir.dot(sunVector).max(0)
  const halo=color(0xffe7af).mul(light.pow(32).mul(.42).add(light.pow(640).mul(1.7)))
  const clouds=mix(color(0x687988),color(0xc0c9cd),cloud)
- const sunset=mix(color(0xffac68),color(0x394575),height.pow(.43))
- const rim=mix(color(0xeb8d67),color(0x584864),noise.smoothstep(.15,.64))
+ // A cooler eastern horizon opposite the evening sun.
+ const west=light.smoothstep(0,.92)
+ const sunset=mix(mix(color(0xc3989b),color(0xffac68),west),color(0x394575),height.pow(.49))
+ const rim=mix(mix(color(0xa37e90),color(0xff9f68),west),color(0x584864),noise.smoothstep(.15,.64))
  const twilight=mix(sunset,rim,cloud.mul(.85)).add(halo).add(color(0xffdaa4).mul(light.smoothstep(.9997,.99992).mul(5)))
  const midnight=mix(color(0x263957),color(0x080f28),height.pow(.57))
    .add(color(0x2d3e61).mul(cloud.mul(.37))).add(color(0xc9e1ff).mul(light.pow(340).mul(.4).add(light.smoothstep(.9996,.99988).mul(3))))
@@ -74,15 +76,16 @@ export async function environment(scene:T.Scene,mobile:boolean){
   const changed=period!==previous
   if(changed){
    previous=period;dusk.value=Number(period===1);night.value=Number(period===2)
-   if(period===1)sunOffset.set(48,12,-16)
+   // West faces local +Z. Low evening sunlight reaches the courtyard facade.
+   if(period===1)sunOffset.set(32,14,44)
    else if(period===2)sunOffset.set(-29,27,-38)
    else sunOffset.set(34,43,22)
    sunVector.value.copy(sunOffset).normalize()
    ambient.color.set([0xd3e7ff,0xaab8ef,0x96aee0][period]!)
-   ambient.groundColor.set([0xc3ac98,0xba856e,0x6a647a][period]!)
+   ambient.groundColor.set([0xbda891,0xc28e76,0x8b7880][period]!)
    evening(period)
   }
-  ambient.intensity=(rain?.81:1)*[1.43,1.08,.78][period]!
+  ambient.intensity=(rain?.81:1)*(period===0?1.43:period===1?1.08:.88)
   sky.position.copy(camera.position)
   const target=sun.target.position
   // Keep the light transform and cached depth map in sync between refreshes.
