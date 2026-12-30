@@ -2,7 +2,7 @@ import {rigidParts} from './rigidParts'
 import * as T from 'three'
 import type {Goal} from './street'
 
-export function vehicles(scene:T.Scene){
+export function vehicles(scene:T.Scene,parkingAngle=0){
  const car=new T.Group(),scooter=new T.Group()
  scene.add(car,scooter)
  const cube=new T.BoxGeometry()
@@ -46,8 +46,8 @@ export function vehicles(scene:T.Scene){
   part(0,.18,s*.47,.11,.06,.22,orange)
  }
  chassis.finish(scooter);rims.finish(scooter)
- car.position.set(-42,.03,4);scooter.position.set(4,.03,2)
- const goals:Goal[]=[['Samochód',-42,4],['KuKirin',4,2]]
+ car.position.set(-51,.035,11.4);car.rotation.y=parkingAngle;scooter.position.set(4,.03,2)
+ const goals:Goal[]=[['Samochód',-51,11.4],['KuKirin',4,2]]
  const models=[car,scooter]
  let index=-1,speed=0,heading=0,steer=0
  function near(p:T.Vector3){return models.findIndex((m,i)=>p.distanceTo(m.position)<(i?1.52:2.45))}

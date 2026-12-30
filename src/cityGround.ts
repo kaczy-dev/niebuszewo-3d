@@ -9,24 +9,103 @@ const mats=['','', 'asphalt_02','concrete_pavement_02','leafy_grass',''].map((na
  return new T.MeshLambertMaterial({map,side:T.DoubleSide,color:k===5?0x447880:k===4?0xb7c596:0xffffff})
 })
 export const lawn=mats[4]
-// Alpha cutouts break up the silhouettes without per-tree textures.
-function foliage(){
+// Shared, seeded textures. Leaf sprites have lobed margins and open gaps
+// between branchlets; the opaque canopy remains when the cards drop out.
+function canopyTexture(cutout:boolean){
  const c=document.createElement('canvas');c.width=c.height=256
  const pen=c.getContext('2d')!
  let seed=43
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- for(let i=0;i<3200;i++){
-  const t=random()*6.283,r=Math.sqrt(random())*117
-  const x=128+Math.cos(t)*r,y=128+Math.sin(t)*r
-  const l=95+random()*100+(256-y)*.23
-  pen.fillStyle='rgb('+l+','+l+','+l+')'
-  pen.beginPath();pen.ellipse(x,y,3+random()*6,2+random()*3,t+random()*3,0,Math.PI*2);pen.fill()
+ if(!cutout){pen.fillStyle='#686d63';pen.fillRect(0,0,256,256)}
+ for(let i=0;i<96;i++){
+  const angle=i*2.39996,r=Math.sqrt(random())*(88+15*Math.cos(angle*5))
+  const u=cutout?128+Math.cos(angle)*r:random()*256
+  const v=cutout?128+Math.sin(angle)*r:random()*256
+  if(cutout){
+   pen.strokeStyle='#594d2b';pen.lineWidth=1.1;pen.beginPath()
+   pen.moveTo(128+Math.cos(angle)*r*.55,128+Math.sin(angle)*r*.55);pen.lineTo(u,v);pen.stroke()
+  }
+  for(let j=0;j<52;j++){
+   const t=random()*6.283,d=Math.sqrt(random())*19,x=u+Math.cos(t)*d,y=v+Math.sin(t)*d
+   const l=Math.round(101+random()*76+i*.5-d*.75+(cutout?(256-v)*.16:0))
+   pen.fillStyle='rgb('+l+','+(l+5)+','+(l-13)+')'
+   pen.beginPath();pen.ellipse(x,y,3+random()*3,1+random()*1.7,t+random(),0,Math.PI*2);pen.fill()
+  }
  }
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
- return new T.MeshLambertMaterial({map,alphaTest:.43,side:T.DoubleSide})
+ if(!cutout){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,2)}
+ return map
 }
-const fronds=foliage()
-const wood=new T.MeshLambertMaterial({color:0x624f38}),leaves=new T.MeshLambertMaterial()
+const fronds=new T.MeshLambertMaterial({map:canopyTexture(true),alphaTest:.31,alphaToCoverage:true,side:T.DoubleSide})
+const wood=new T.MeshLambertMaterial({color:0x5c4c3d})
+const leaves=new T.MeshLambertMaterial({map:canopyTexture(false),vertexColors:true})
+function crownShape(detail:number){
+ const g=new T.IcosahedronGeometry(1,detail)
+ const {position,normal}=g.attributes
+ const shades=new T.Float32BufferAttribute(new Float32Array(position.count*3),3)
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+  // Evaluate in object space so shared triangle corners stay watertight.
+  const lobe=Math.sin(x*6+z*2)*Math.cos(y*7-z*5)
+  const r=1+.14*lobe
+  position.setXYZ(i,x*r,y*r,z*r)
+  normal.setXYZ(i,x,y,z)
+  const value=.83+.36*y+.11*lobe
+  shades.setXYZ(i,value*.96,value,value+.09-y*.08)
+ }
+ g.setAttribute('color',shades)
+ return g
+}
+function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number){
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const close:Row[]=[],far:Row[]=[]
+ for(const row of rows)if(row[0]===6){
+  const [x,z]=row[1][0]
+  ;(Math.hypot(x-cx,z-cz)<(mobile?105:145)?close:far).push(row)
+ }
+ const transform=new T.Object3D(),tint=new T.Color()
+ const set=(mesh:T.InstancedMesh,i:number)=>{
+  transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix)
+ }
+ for(const trees of [close,far]){
+  if(!trees.length)continue
+  const near=trees===close,cardCount=mobile?9:14
+  const trunks=new T.InstancedMesh(new T.CylinderGeometry(.085,.218,1,near?7:5,1,true),wood,trees.length*(near?4:1))
+  const crowns=new T.InstancedMesh(crownShape(near?1:0),leaves,trees.length*3)
+  const sprays=near?new T.InstancedMesh(new T.PlaneGeometry(),fronds,trees.length*cardCount):null
+  group.add(trunks,crowns)
+  if(sprays)group.add(sprays)
+  trees.forEach(([,[[x,z]]],i)=>{
+   const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
+   const shape=Math.sin(x*8.01-z*3.23),w=h*(1+.17*shape),hue=.224+.039*Math.cos(x*7+z)
+   transform.position.set(x,h*.27,z);transform.rotation.set(0,0,0)
+   transform.scale.set(h*.132,h*.54,h*.132);set(trunks,i)
+   for(let j=0;j<3;j++){
+    const a=j*2.094+seed*8,r=w*(.147-.026*j),y=h*(.575+j*.086)
+    if(near){
+     const root=h*(.27+.042*j),rise=y-root
+     transform.position.set(x+Math.sin(a)*r*.5,(y+root)*.5,z+Math.cos(a)*r*.5)
+     transform.rotation.set(Math.atan2(r,rise),a,0,'YXZ')
+     transform.scale.set(.4,Math.hypot(r,rise),.4);set(trunks,trees.length+i*3+j)
+    }
+    transform.position.set(x+Math.sin(a)*r,y,z+Math.cos(a)*r)
+    transform.scale.set(w*.21,h*(.243+.025*Math.cos(a)),w*.194)
+    transform.rotation.set(shape*.26,a,.26*Math.cos(a),'YXZ')
+    set(crowns,i*3+j)
+    crowns.setColorAt(i*3+j,tint.setHSL(hue,.35,.29+j*.038+.024*seed))
+   }
+   if(!sprays)return
+   for(let j=0;j<cardCount;j++){
+    const a=2.4*j+seed*6,dy=(j+.5)/cardCount-.5
+    const radius=w*(.277+.024*Math.sin(a*3))*Math.sqrt(1-4*dy*dy)
+    transform.position.set(x+Math.sin(a)*radius,h*(.665+.55*dy),z+Math.cos(a)*radius)
+    transform.rotation.set(-dy*1.63,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
+    transform.scale.set(w*(.385+.069*Math.sin(a*4)),h*.362,1);set(sprays,i*cardCount+j)
+    sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
+   }
+  })
+ }
+}
 export function terrain(rows:Row[],centerX:number,centerZ:number){
  const group=cityBuildings(rows.filter(r=>r[0]===1))
  for(const k of [2,3,4,5]){
@@ -56,39 +135,8 @@ export function terrain(rows:Row[],centerX:number,centerZ:number){
   g.setAttribute('normal',new T.Float32BufferAttribute(points.map((_,i)=>+(i%3===1)),3))
   group.add(new T.Mesh(g,mats[k]))
  }
- const trees=rows.filter(r=>r[0]===6)
- if(trees.length){
-  const trunks=new T.InstancedMesh(new T.CylinderGeometry(.11,.21,1,6),wood,trees.length)
-  const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),leaves,trees.length*3)
-  const near=trees.filter(([,[[x,z]]])=>Math.hypot(x-centerX,z-centerZ)<160)
-  const clusters=new T.InstancedMesh(new T.PlaneGeometry(1,1),fronds,near.length*14)
-  const m=new T.Object3D()
-  near.forEach(([,[[x,z]]],i)=>{
-   const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
-   for(let j=0;j<14;j++){
-    const a=2.4*j+seed*6,s=h*(.4+.12*Math.sin(a*4))
-    m.position.set(x+Math.sin(a)*h*.235,h*(.48+j*.028),z+Math.cos(a)*h*.235)
-    m.rotation.set(Math.sin(a)*.58,a,Math.cos(a)*.65,'YXZ')
-    m.scale.set(s,s,1);m.updateMatrix();clusters.setMatrixAt(i*14+j,m.matrix)
-    clusters.setColorAt(i*14+j,new T.Color().setHSL(.21+seed*.05,.44,.32+j*.01))
-   }
-  })
-  if(near.length)group.add(clusters)
-  m.rotation.set(0,0,0)
-  trees.forEach(([,[[x,z]]],i)=>{
-   const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
-   m.position.set(x,h*.27,z);m.scale.set(1,h*.54,1);m.updateMatrix();trunks.setMatrixAt(i,m.matrix)
-   for(let j=0;j<3;j++){
-    const a=j*2.094+seed*8
-    m.position.set(x+Math.sin(a)*h*.13,h*(.58+j*.085),z+Math.cos(a)*h*.13)
-    m.scale.set(h*.21,h*.28,h*.2);m.rotation.y=a;m.updateMatrix()
-    crowns.setMatrixAt(i*3+j,m.matrix)
-    crowns.setColorAt(i*3+j,new T.Color().setHSL(.21+seed*.05,.38,.22+j*.045+seed*.045))
-   }
-  })
-  group.add(trunks,crowns)
- }
- group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=o.material!==lawn&&o.material!==mats[2]&&o.material!==mats[3]&&o.material!==mats[5];o.receiveShadow=true}})
+ plantTrees(group,rows,centerX,centerZ)
+ group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=o.material!==fronds&&o.material!==lawn&&o.material!==mats[2]&&o.material!==mats[3]&&o.material!==mats[5];o.receiveShadow=true}})
  return group
 }
 

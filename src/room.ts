@@ -3,9 +3,9 @@ export type Pose=[number,number,number,number,number,number,number,number,number
 export type Snapshot={ball:number[],bots:number[][],match:boolean,score:number[],season:number,rain:boolean,door:boolean,visited:number}
 export const botSlots=[-1,3,1,4,0]
 export const red=(slot:number)=>slot===1||slot===3
-const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===size&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<10000)
+const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===size&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<20000)
 function pose(a:unknown):a is Pose{
- return valid(a,9)&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=151&&Math.abs(a[2])<=151&&a[1]>=-5&&a[1]<40
+ return valid(a,9)&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
 }
 type Packet={type:string,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,

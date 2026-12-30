@@ -6,7 +6,17 @@ import type {Goal} from './street'
 // The playable entrance faces local +Z, west on the georeferenced map.
 export const fromOSM=(x:number,z:number)=>[z-.2,-6.1-x] as const
 export const toOSM=(x:number,z:number)=>[-6.1-z,x+.2] as const
-const reserves=[[-35,35,-14,59],[-109,-90,39,55],[-134,-110,24,44],[44,69,-12,55],[56,105,63,97]]
+const reserves=[[-35,35,-14,59],[-109,-90,39,55],[-134,-110,24,44],[44,69,-12,55]]
+// Preserve the two northern wings beyond the hand-built courtyard.
+function northWing(path:number[][],limit:number){
+ const result:number[][]=[]
+ for(let i=0;i<path.length;i++){
+  const [x,z]=path[i],[u,v]=path[(i+1)%path.length]
+  if(x<limit)result.push([x,z])
+  if((x<limit)!==(u<limit))result.push([limit,z+(limit-x)*(v-z)/(u-x)])
+ }
+ return result
+}
 function overlaps(path:number[][]){
  const xx=path.map(p=>p[0]),zz=path.map(p=>p[1])
  const l=Math.min(...xx),r=Math.max(...xx),t=Math.min(...zz),b=Math.max(...zz)
@@ -24,6 +34,20 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
  const entryAngles=new Map<Goal,number>()
  const known=new Map<string,Goal>()
  const mat=new T.MeshStandardMaterial({color:0x29544e})
+ const signs=new Map<string,T.MeshBasicMaterial>()
+ function numberPlate(name:string){
+  const cached=signs.get(name)
+  if(cached)return cached
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128
+  const c=canvas.getContext('2d')!
+  c.fillStyle='#153969';c.fillRect(0,0,256,128)
+  c.strokeStyle=c.fillStyle='#fff4dc';c.lineWidth=4;c.strokeRect(5,5,246,118)
+  c.textAlign='center';c.font='bold 27px Arial';c.fillText('ŁUCZNICZA',128,36)
+  c.font='bold 82px Arial';c.fillText(name.slice(10),128,109,225)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const material=new T.MeshBasicMaterial({map})
+  signs.set(name,material);return material
+ }
  const concrete=new T.MeshStandardMaterial({color:0xabaaa0})
  async function load(x:number,z:number){
   const token=++version
@@ -50,12 +74,20 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    const next=Array.from(unique.values()),draw:Row[]=[]
    const walls:number[]=[],indices:number[]=[]
    const buildings:Row[]=[]
-   for(const r of next){
-    const [kind,p,height]=r
+   for(let r of next){
+    let [kind,p,height]=r
     if(kind===7)continue
-    const path=p.map(([u,v])=>Array.from(fromOSM(u,v)))
+    let path=p.map(([u,v])=>Array.from(fromOSM(u,v)))
     if(kind===1){
-     if(overlaps(path))continue
+     if(overlaps(path)){
+      const west=path.some(([a,b])=>Math.abs(a+58.5)<.2&&Math.abs(b-59.8)<.2)
+      const home=inside(p,0,0)
+      if(!home&&!west)continue
+      path=northWing(path,home?-32:-36)
+      if(path.length<3)continue
+      p=path.map(([a,b])=>Array.from(toOSM(a,b)))
+      r=[kind,p,height,r[3]]
+     }
      buildings.push(r)
      for(let i=0;i<p.length;i++){
       const [a,b]=path[i],[c,d]=path[(i+1)%p.length]
@@ -64,11 +96,16 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
       walls.push(a,-.2,b,c,-.2,d,c,height,d,a,height,b)
       indices.push(n,n+1,n+2,n,n+2,n+3)
      }
-    }else if(kind===6&&path.some(([a,b])=>Math.abs(a)<145&&Math.abs(b)<145))continue
+    }else if(kind===6&&(overlaps(path)||path.some(([a,b])=>Math.hypot(a-319.6,b-419.65)<21)))continue
     else if(kind===4&&path.every(([a,b])=>Math.abs(a)<175&&Math.abs(b)<175))continue
     else if(kind===2||kind===3){
      // Cut only segments that cross bespoke game geometry.
-     for(let i=1;i<p.length;i++)if(!overlaps([path[i-1],path[i]]))draw.push([kind,[p[i-1],p[i]],height,r[3]])
+     for(let i=1;i<p.length;i++){
+      const segment=[path[i-1],path[i]]
+      // Preserve the residential access road and perpendicular walks in front of 37–43.
+      const frontage=segment.every(([a,b])=>a>=-90&&a<=15.2&&b>=1.2&&b<=13.6)
+      if(frontage||!overlaps(segment))draw.push([kind,[p[i-1],p[i]],height,r[3]])
+     }
      continue
     }
     draw.push(r)
@@ -77,6 +114,11 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
    nextGroup.rotation.y=Math.PI/2;nextGroup.position.set(-.2,.001,-6.1)
    const paths=next.filter(r=>r[0]===3)
    const entrances=new T.Group()
+   const trim:T.Matrix4[]=[],colors:number[]=[]
+   function part(root:T.Mesh,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
+    trim.push(root.matrix.clone().multiply(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)))
+    colors.push(color)
+   }
    for(const [k,[[u,v]],,name] of next){
     if(k!==7||!name.startsWith('Łucznicza ')||name==='Łucznicza 43')continue
     const road=nearest(paths,u,v)
@@ -89,21 +131,47 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
      if(len<2)continue
      const t=T.MathUtils.clamp(((u-a)*(c-a)+(v-b)*(d-b))/(len*len),.9/len,1-.9/len)
      const ex=a+t*(c-a),ez=b+t*(d-b)
-     const score=Math.hypot(ex-u,ez-v)+Math.hypot(ex-road.px,ez-road.pz)
+     const score=Math.hypot(ex-u,ez-v)+1.4*Math.hypot(ex-road.px,ez-road.pz)
      if(score>=best)continue
      let dx=(b-d)/len,dz=(c-a)/len
      if(inside(ring,ex+dx*.2,ez+dz*.2)){dx=-dx;dz=-dz}
      best=score;px=ex;pz=ez;nx=dx;nz=dz
     }
     if(!isFinite(best))continue
+    // OSM 56447482 and 56446846 have mapped stair bays and paths.
+    const bay:Record<string,number[]>={'37':[-68.95,.25,0,1],'39':[-42.55,2.75,0,1],
+     '31':[-56.4,63.5,-.97,.24],'33':[-60,53.9,-.97,.24],'35':[-63,42.5,-.97,.24]}
+    const anchor=bay[name.slice('Łucznicza '.length)]
+    if(anchor){
+     const [a,b,i,j]=anchor
+     ;[px,pz]=toOSM(a,b);nx=-j;nz=i
+    }
     const [gx,gz]=fromOSM(px+nx*1.5,pz+nz*1.5)
     let goal=known.get(name)
     if(!goal){goal=[name,gx,gz];known.set(name,goal);doors.push(goal)}
     entryAngles.set(goal,Math.atan2(-nz,nx))
     const door=new T.Mesh(new T.BoxGeometry(1.75,2.4,.22),mat)
     door.position.set(px,1.2,pz);door.rotation.y=Math.atan2(nx,nz)
+    door.updateMatrix()
+    for(const side of [-1,1]){
+     part(door,side*.415,.34,.12,.72,1.32,.04,0x516875)
+     part(door,side*.415,.01,.15,.73,.05,.04,0xd4d3c4)
+     part(door,side*.415,-.76,.12,.71,.64,.04,0x233d3a)
+     part(door,side*.94,0,.03,.13,2.4,.33,0xafa596)
+    }
+    part(door,.13,-.17,.19,.04,.45,.07,0xddb785)
+    part(door,1.14,.11,.08,.2,.34,.14,0x3e4141)
+    part(door,1.14,.18,.16,.13,.06,.02,0xd7d1b3)
+    part(door,0,-1.15,.42,2.16,.11,1.03,0x918e85)
+    const plate=new T.Mesh(new T.PlaneGeometry(1.05,.525),numberPlate(name))
+    plate.position.set(-1.61,.64,.225);door.add(plate)
     const hood=new T.Mesh(new T.BoxGeometry(2.5,.16,1.65),concrete)
     hood.position.set(0,1.3,.7);door.add(hood);entrances.add(door)
+   }
+   if(trim.length){
+    const details=new T.InstancedMesh(new T.BoxGeometry(),concrete,trim.length)
+    trim.forEach((m,i)=>{details.setMatrixAt(i,m);details.setColorAt(i,new T.Color(colors[i]))})
+    entrances.add(details)
    }
    nextGroup.add(entrances)
    if(group){
@@ -124,8 +192,16 @@ export function metropolis(scene:T.Scene,world:R.World,doors:Goal[]){
     cx=x;cz=z;void load(x,z).catch(console.warn)
    }
   },
+  arrivalYaw(x:number,z:number){
+   const door=doors.find(d=>Math.hypot(d[1]-x,d[2]-z)<.2)
+   return door?(entryAngles.get(door)??Math.PI)+Math.PI:0
+  },
   arrival(x:number,z:number){
    const [a,b]=fromOSM(x,z)
+   if(Math.hypot(a-319.6,b-419.65)<30||Math.hypot(a-187.7,b+332.3)<3)return [a,b] as const
+   const address=rows.find(([k,[[u,v]],,name])=>k===7&&name.startsWith('Łucznicza ')&&Math.hypot(x-u,z-v)<.4)
+   const door=address&&doors.find(d=>d[0]===address[3])
+   if(door)return [door[1],door[2]] as const
    if(Math.hypot(a,b)<12)return [0,6] as const
    const path=nearest(rows,x,z)
    if(path.dist<95&&!blocks.some(r=>inside(r[1],path.px,path.pz)))return fromOSM(path.px,path.pz)

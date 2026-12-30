@@ -136,7 +136,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     mesh.position.set(x,y,z);mesh.rotation.x=-Math.PI/2;groundLayer(mesh,y);scene.add(mesh)
   }
   surface(0,0,360,360,0,grass,3.8)
-  surface(0,3,68,2.4,.012,paving,2.4)
+  surface(24,3,18,2.4,.012,paving,2.4)
   surface(0,56,70,2.4,.012,paving,2.4)
   for(const x of [-18,18])surface(x,29,2.3,55,.015,paving,2.4)
   surface(-100,52.7,14.4,5.4,.019,paving,2.4)
@@ -348,19 +348,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     for(let i=0;i<22;i++){
       const x=sign*(3+rand()*27),z=5.6+rand()*.53
-      if(Math.abs(x+27)>1.75)crown(x,.29,z+1.6,1.61,.62,pick([0xa9a782,0x78966a,0x9ca771]))
+      if(Math.abs(x+27)>1.75&&Math.abs(x-22)>6)crown(x,.29,z+1.6,1.61,.62,pick([0xa9a782,0x78966a,0x9ca771]))
       shadow(x,z+1.6,2.4,1.4)
     }
-  }
-  for(let i=0;i<120;i++){
-    const x=rand()*290-145,z=rand()*290-145
-    if(Math.abs(x)<70&&z>-29&&z<74) continue
-    if([42,119,108,67,18].some(v=>Math.abs(Math.abs(x)-v)<4))continue
-    if([-115,-23,64,132,3,56,-17,71,-107].some(v=>Math.abs(z-v)<4))continue
-    if(streetName(x,z)||Math.abs(x+100)<11&&Math.abs(z-46)<10)continue
-    if([-93,-43,84,115].some(v=>Math.abs(z-v)<8))continue
-    if((Math.abs(Math.abs(x)-80)<8||Math.abs(Math.abs(x)-135)<8)&&z>-14&&z<56)continue
-    tree(x,z,7+rand()*9)
   }
   for(const s of [-1,1]){
     for(const [x,z,h] of [[5,73,9],[17,74,14],[25,59,7],[32,72,13],[52,74,11],[61,60,8],[66,72,16],[57,46,16],[63,31,9],[56,13,12],[61,-4,9],[49,-14,8]]){

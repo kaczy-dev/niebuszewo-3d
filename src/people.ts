@@ -30,6 +30,45 @@ function joint(parent:THREE.Group,x:number,y:number,z=0) {
   return part
 }
 
+// Shallow asymmetric creases on sleeves and trouser legs. Keep one surface per limb.
+function foldedFabric(top:number,bottom:number,height:number,depth:number,side:number){
+  const rings=[[0,1,.76],[.055,1.04,1],[.12,.97,.79],[.23,1.035,1.04],[.61,1,.97],[1,1,.8]]
+  const mesh=new THREE.LatheGeometry(rings.map(([t,scale])=>
+    new THREE.Vector2((bottom+(top-bottom)*t)*scale,(t-.5)*height)),10)
+  const pos=mesh.getAttribute('position')
+  const dye=new Float32Array(pos.count)
+  for(let i=0;i<pos.count;i++){
+    const ring=i%rings.length
+    const x=pos.getX(i)*side,z=pos.getZ(i)
+    if(ring>0&&ring<4)pos.setY(i,pos.getY(i)+(.12*x-.1*z)*ring*.4)
+    pos.setZ(i,z*depth)
+    dye[i]=rings[ring][2]*(1+.12*x/top+.08*Math.max(z,0)/top)
+  }
+  mesh.userData.dye=dye
+  smoothLathe(mesh,rings.length)
+  // Close the cuffs using existing rim vertices, preserving the side normals.
+  const index=Array.from(mesh.index!.array),step=rings.length,topRing=step-1
+  for(let i=step;i<pos.count-2*step;i+=step){
+    index.push(0,i+step,i,topRing,i+topRing,i+step+topRing)
+  }
+  mesh.setIndex(index)
+  return mesh
+}
+
+// LatheGeometry duplicates the front meridian for UVs. Rejoin its normals
+// after shaping so it doesn't cast a hard line down the middle of the face.
+function smoothLathe(mesh:THREE.LatheGeometry,rings:number){
+  mesh.computeVertexNormals()
+  const n=mesh.getAttribute('normal')
+  const a=new THREE.Vector3(),b=new THREE.Vector3()
+  for(let i=0;i<rings;i++){
+    const j=n.count-rings+i
+    a.fromBufferAttribute(n,i).add(b.fromBufferAttribute(n,j)).normalize()
+    n.setXYZ(i,a.x,a.y,a.z)
+    n.setXYZ(j,a.x,a.y,a.z)
+  }
+}
+
 // Bake every rigid piece into a single draw call, including trims and facial features.
 function tailor(target:THREE.Group,material=cloth){
   const pieces:THREE.BufferGeometry[]=[]
@@ -51,13 +90,16 @@ function tailor(target:THREE.Group,material=cloth){
     const position=geometry.getAttribute('position')
     for(let i=0;i<n;i++){
       const light=.9+.1*normal.getY(i)
-      let shade=light,warmth=0
+      let shade=light*(geometry.userData.dye?.[i]??1),warmth=0
       if(geometry.userData.skin){
         const px=Math.abs(position.getX(i)),py=position.getY(i)
         const front=THREE.MathUtils.smoothstep(position.getZ(i),.03,.115)
         const socket=Math.exp(-((px-.047)**2/.0012+(py-.039)**2/.00033))
         warmth=front*Math.exp(-((px-.063)**2/.0014+(py+.002)**2/.00083))
         shade*=1-.32*front*socket-.18*THREE.MathUtils.smoothstep(py,.055,.105)
+        const jaw=1-THREE.MathUtils.smoothstep(py,-.085,-.008)
+        shade*=1-jaw*(.21+geometry.userData.beard*front)
+        warmth+=.42*front*Math.exp(-(px*px/.00045+(py+.012)**2/.0006))
       }
       colors[i*3]=rgb.r*shade*(1+.085*warmth)
       colors[i*3+1]=rgb.g*shade*(1-.12*warmth)
@@ -73,6 +115,8 @@ function tailor(target:THREE.Group,material=cloth){
       lids.push([start,count])
     },
     custom:(geometry:THREE.BufferGeometry,color:number)=>part(geometry,color,0,0,0),
+    folded:(color:number,y:number,z:number,top:number,bottom:number,h:number,depth:number,side:number)=>
+      part(foldedFabric(top,bottom,h,depth,side),color,0,y,z),
     oval:(color:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,rz=0)=>
       part(ovalShape(w,h,d),color,x,y,z,rx,rz),
     taper:(color:number,x:number,y:number,z:number,top:number,bottom:number,h:number,depth=1,rx=0,rz=0)=>
@@ -187,7 +231,7 @@ export function person(shirt:number,identity?:number){
   head.scale.set(older?1.055:longHair?.952:1,1+(style%3-1)*.042,1)
   const jaw=older?1.06:longHair?.89:1+(variant%3-1)*.05
   // Rings form the jaw, cheekbones, temples and crown as one continuous surface.
-  const contour=[[-.12,.025,.048],[-.098,.077,.087],[-.056,.099,.108],[.009,.115,.126],[.048,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
+  const contour=[[-.12,.025,.048],[-.098,.077,.087],[-.056,.099,.108],[-.016,.111,.12],[.009,.115,.126],[.036,.117,.127],[.055,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
   const skull=new THREE.LatheGeometry(contour.map(([y,r])=>new THREE.Vector2(r,y)),20)
   const vertices=skull.getAttribute('position')
   for(let i=0;i<vertices.count;i++){
@@ -195,10 +239,15 @@ export function person(shirt:number,identity?:number){
     const cheek=Math.exp(-((y-.009)**2)/.0012)
     const temple=1+.026*Math.sin(variant*5.7)*cheek
     vertices.setX(i,vertices.getX(i)*(y<0?jaw:temple))
-    vertices.setZ(i,vertices.getZ(i)*d/r+Math.max(0,.01-y)*.34)
+    const x=Math.abs(vertices.getX(i)),front=Math.max(0,vertices.getZ(i)/r)
+    const relief=.006*cheek*Math.exp(-((x-.066)**2)/.0008)
+      -.005*Math.exp(-((x-.045)**2/.00055+(y-.036)**2/.00018))
+      +.003*Math.exp(-(x*x/.0004+(y-.034)**2/.001))
+    vertices.setZ(i,vertices.getZ(i)*d/r+Math.max(0,.01-y)*.34+front*relief)
   }
   skull.userData.skin=true
-  skull.computeVertexNormals()
+  skull.userData.beard=longHair||sport?0:older?.11:variant%3===1?.18:.04
+  smoothLathe(skull,contour.length)
   face.custom(skull,skin)
   const shadowTone=new THREE.Color(skin).multiplyScalar(older?.64:.78).getHex()
   const browTone=new THREE.Color(hair).multiplyScalar(.78).getHex()
@@ -208,7 +257,8 @@ export function person(shirt:number,identity?:number){
     if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
   }
   const lip=older?0x8c4e42:0xa75e50
-  face.oval(skin,0,-.054,.097,.06,.04,.038)
+  const chin=new THREE.Color(skin).multiplyScalar(1-.8*skull.userData.beard).getHex()
+  face.oval(chin,0,-.054,.097,.06,.04,.038)
   face.oval(lip,0,-.041,.136,.03,.006,.004)
   face.oval(0x57352b,0,-.037,.139,.032,.002,.003)
   face.oval(skin,0,.013,.131,.017,.041,.021,-.31)
@@ -273,7 +323,7 @@ export function person(shirt:number,identity?:number){
     const leg=tailor(thigh)
     leg.taper(sport?skin:shorts,0,-.289,0,sport?.079:.095,sport?.059:.074,.25,1.15)
     leg.oval(sport?skin:shorts,0,-.404,.003,.074,.077,.077)
-    leg.taper(shorts,0,-.108,0,.101,.091,.315,1.21)
+    leg.folded(shorts,-.108,0,.101,.091,.315,1.21,s)
     if(sport) leg.strip(white,s*.095,-.109,0,.009,.303,.021,0,-s*.029)
     if(jacket)leg.strip(accent,s*.095,-.125,0,.011,.274,.021,0,-s*.027)
     if(denim)leg.strip(0x485565,s*.088,-.131,0,.012,.144,.105)
@@ -282,7 +332,8 @@ export function person(shirt:number,identity?:number){
     knees.push(shin)
     const calf=tailor(shin)
     const sock=sport?white:shorts
-    calf.taper(sock,0,-.212,-.008,sport?.065:.075,sport?.041:.062,.39,1.1)
+    if(sport)calf.taper(sock,0,-.212,-.008,.065,.041,.39,1.1)
+    else calf.folded(sock,-.212,-.008,.075,.062,.39,1.1,s)
     if(sport){
       calf.oval(sock,0,-.156,-.023,.064,.125,.063)
       for(const y of [-.069,-.101])calf.taper(shirt,0,y,-.008,.066,.066,.017,1.11)
@@ -314,7 +365,8 @@ export function person(shirt:number,identity?:number){
     elbow.name=s===1?'hand':'leftHand'
     elbows.push(elbow)
     const forearm=tailor(elbow)
-    forearm.taper(fabric,0,-.133,0,.054,.034,.269)
+    if(sport)forearm.taper(fabric,0,-.133,0,.054,.034,.269)
+    else forearm.folded(fabric,-.133,0,.054,.034,.269,1,s)
     if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
     forearm.oval(skin,0,-.296,0,.035,.057,.045)
     for(let digit=0;digit<4;digit++){
@@ -493,7 +545,7 @@ export function crowdRenderer(scene:THREE.Scene){
    view.setFromProjectionMatrix(projection,camera.coordinateSystem)
   }
   shadows.count=batch.count=0
-  if(Math.abs(ball.x)<12&&Math.abs(ball.z-30)<18&&ball.y<2){
+  if(ball.distanceToSquared(camera.position)<80**2&&ball.y<2){
    const height=Math.max(0,ball.y-.135)
    contact(ball.x,ball.z,.52+height*.18)
   }

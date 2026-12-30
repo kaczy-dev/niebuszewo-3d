@@ -34,26 +34,29 @@ export function street(scene:T.Scene,solid:Solid){
   put(.13,1.08,.16,.05,.41,.06,0xffbc5b)
   sign(name,x+(side?.19:0),2.13,z+(side?0:.19),1.52,.34,side?Math.PI/2:0)
  }
- for(const [name,x] of [['Łucznicza 41',-22],['Łucznicza 39',-30]] as const)entrance(name,x,.29)
+ entrance('Łucznicza 41',-21.75,.29)
  // Corner shop with a recessed open doorway and a counter.
  const cream=0xf0dbaf,red=0x962c27
- box(27,1.7,50,10,3.4,.22,cream,true)
- box(27,3.45,46,10.6,.25,8.7,red,true)
- box(27,.024,46,10,.05,8,0xa08c75)
+ // OSM 1744079284. Turn the storefront toward the open courtyard.
+ const shop=(x:number,y:number,z:number,w:number,h:number,d:number,tint:number,stop=false)=>
+  box(49-x,y,50.4-z,w,h,d,tint,stop)
+ shop(27,1.7,50,10,3.4,.22,cream,true)
+ shop(27,3.45,46,10.6,.25,8.7,red,true)
+ shop(27,.024,46,10,.05,8,0xa08c75)
  for(const s of [-1,1]){
-  box(27+s*5,1.7,46,.2,3.4,8,cream,true)
-  box(27+s*3,1.7,42,4,3.4,.21,cream,true)
-  box(27+s*3,1.65,41.86,3.55,1.84,.12,0x445861)
+  shop(27+s*5,1.7,46,.2,3.4,8,cream,true)
+  shop(27+s*3,1.7,42,4,3.4,.21,cream,true)
+  shop(27+s*3,1.65,41.86,3.55,1.84,.12,0x445861)
   for(let i=0;i<5;i++){
-   box(27+s*4.43,.44+i*.43,46,.85,.065,6,0x855536)
-   for(let j=0;j<20;j++)box(27+s*4.36,.63+i*.43,43.2+.29*j,.26,.29,.2,[red,0x478056,0xe49e42,0x4277ae][(j+i)%4]!)
+   shop(27+s*4.43,.44+i*.43,46,.85,.065,6,0x855536)
+   for(let j=0;j<20;j++)shop(27+s*4.36,.63+i*.43,43.2+.29*j,.26,.29,.2,[red,0x478056,0xe49e42,0x4277ae][(j+i)%4]!)
   }
  }
- box(27,.51,47,5,1,.65,0x4e8884,true)
- box(27,1.05,47,5.2,.09,.8,cream)
- box(28.6,1.27,47,.57,.37,.45,0x353639)
- sign('SPOŻYWCZY',27,3.06,41.68,5.8,.85,Math.PI)
- sign('6 – 22',25.7,1.65,41.72,.54,.33,Math.PI)
+ shop(27,.51,47,5,1,.65,0x4e8884,true)
+ shop(27,1.05,47,5.2,.09,.8,cream)
+ shop(28.6,1.27,47,.57,.37,.45,0x353639)
+ sign('SPOŻYWCZY',22,3.06,8.72,5.8,.85,0)
+ sign('6 – 22',23.3,1.65,8.68,.54,.33,0)
  // A weathered painted panel in place of a UI-style sign.
  const mural=sign('',-9,1.47,.38,4,1.5)
  const wall=mural.p

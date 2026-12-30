@@ -128,47 +128,9 @@ export function places(scene:T.Scene,solid:Solid){
  box(-123.32,1,27,.08,2,.08,iron)
  box(-124,.023,24,2.5,.04,56,0x999788)
  for(let i=0;i<7;i++)box(-122+i,.022,30,.54,.015,2.6,0xebe2cb)
- // Classroom wings with repeated window bays, separate porch and fenced schoolyard.
- const wing=(x:number,z:number,w:number,d:number,floors:number)=>{
-  const h=floors*3.35
-  box(x,h/2,z,w,h,d,cream,true);box(x,h+.16,z,w+.6,.32,d+.6,iron)
-  box(x,.43,z,w+.16,.86,d+.16,rust)
-  for(const s of [-1,1])for(let f=0;f<floors;f++){
-   const y=2+f*3.35,front=z+s*(d/2+.1)
-   box(x,y-1.07,front,w,.21,.23,0xa59981)
-   for(let i=0;i<Math.floor(w/3.2);i++){
-    const u=x-w/2+1.85+3.2*i
-    box(u,y,front,2.95,1.99,.16,0xfff1cc)
-    for(let j=-1;j<2;j++)box(u+j*.93,y,front+s*.1,.85,1.81,.1,(i+j+f)%3?0x496371:0x78949a)
-    box(u,y+.51,front+s*.18,2.86,.062,.07,0xf3edda)
-   }
-   for(let i=0;i<Math.floor(d/3.4);i++){
-    box(x+s*(w/2+.04),y,z-d/2+2+i*3.4,.15,1.91,2.5,teal)
-   }
-  }
- }
- wing(82,88,51,13,3);wing(104,95,11,20,2);wing(60,95,11,20,2)
- box(82,1.8,79.8,11,3.6,3.4,rust,true)
- box(82,3.63,78,12,.23,4,0xe6d6ad)
- for(const x of [77,87])box(x,1.76,76.45,.21,3.54,.21,iron,true)
- for(let i=0;i<6;i++){
-  const x=78.75+i*1.3
-  box(x,1.4,78,1.27,2.8,.2,teal)
-  box(x,1.72,77.86,1.06,1.78,.09,0x4c6a79)
-  box(x+.41,1.26,77.75,.05,.38,.075,cream)
- }
- sign('SZKOŁA PODSTAWOWA NR 35',82,3.44,75.92,10,.88,Math.PI,'#922722')
- sign('Świętoborzyców 40',89,2.62,81.05,2.6,.52)
- box(82,.026,74,16,.05,12,0xb7b19d)
- for(const s of [-1,1]){
-  const x=82+16*s
-  for(let i=0;i<90;i++)box(x-12.5+i*.28,.84,72,.038,1.68,.04,teal)
-  for(const y of [.23,1.42])box(x,y,72,25,.07,.07,teal)
-  box(x,.47,72,25,.94,.1,teal,true)
-  for(let i=0;i<6;i++)box(x-12.5+5*i,.93,72,.15,1.86,.15,iron)
- }
- for(let i=0;i<7;i++)box(82,.023,61+i,3,.01,.58,0xffebc6)
- box(87,2.9,76,.08,5.8,.08,iron);box(87.84,5.48,76,1.68,.55,.04,0xffffff);box(87.84,4.93,76,1.68,.55,.04,0xb51d33)
+ // SP 35 gate, OSM node on the school's southwest boundary.
+ sign('SZKOŁA PODSTAWOWA NR 35',187.7,2.95,-333.4,6,.64,0,'#922722')
+ for(const x of [184.85,190.55])box(x,1.55,-333.4,.09,3.1,.09,iron,true)
  const cube=new T.BoxGeometry()
  for(const [color,arr] of boxes){
   const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)

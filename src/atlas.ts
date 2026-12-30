@@ -1,3 +1,5 @@
+import {field,sylwek} from './pitchFrame'
+import {toOSM} from './metropolis'
 import {cityMap} from './cityMap'
 import {cityRadio} from './cityRadio'
 import type {Row} from './cityGround'
@@ -31,7 +33,7 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  },true)
  panel.addEventListener('keydown',e=>{if(e.target instanceof HTMLCanvasElement&&(e.key==='Enter'||e.key===' '))pause()},true)
  search.querySelector('button')!.onclick=()=>search.close()
- const suggestions=['Łucznicza 43','Tarczowa','Sosnowa','Wały Chrobrego','Jasne Błonia','Aleja Papieża Jana Pawła II']
+ const suggestions=['Łucznicza 43','Boisko 3×3','SP 35 · brama','Sylwek · Nowy Rok','Łucznicza 31','Łucznicza 33','Łucznicza 35','Łucznicza 37','Łucznicza 39','Łucznicza 41','Tarczowa','Sosnowa','Wały Chrobrego','Jasne Błonia','Aleja Papieża Jana Pawła II']
  function results(){
   if(!names.length)return
   const q=fold(input.value)
@@ -53,6 +55,9 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
  list.textContent='Wczytywanie adresów…'
  fetch('/szczecin/index.json').then(r=>r.json()).then(data=>{
   overview=data.overview;places=data.places
+  places['Boisko 3×3']=[...toOSM(field.x,field.z)]
+  places['SP 35 · brama']=[...toOSM(187.7,-331)]
+  places['Sylwek · Nowy Rok']=[...toOSM(sylwek.x+1,sylwek.z)]
   names=Object.keys(places).sort((a,b)=>a.length-b.length)
   keys=names.map(fold);results()
   if(map.open)window.dispatchEvent(new Event('resize'))

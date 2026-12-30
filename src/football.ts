@@ -7,8 +7,11 @@ import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 
 const radius = 0.135
+const turfHeight = .014
 const clamp = THREE.MathUtils.clamp
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number)=>void
+const identity=(v:RAPIER.Vector)=>new THREE.Vector3(v.x,v.y,v.z)
+const localFrame={rotation:0,toWorld:identity,toLocal:identity,worldDir:identity,localDir:identity}
 
 // The bare patches follow the centre line and the two goal mouths.
 function dirt(lawn?:THREE.Texture|null) {
@@ -103,11 +106,12 @@ function dirt(lawn?:THREE.Texture|null) {
   return material
 }
 
-function pitch(scene:THREE.Scene,solid:Solid,lawn?:THREE.Texture|null) {
+function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null) {
   const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt(lawn))
   surface.rotation.x = -Math.PI/2
-  surface.position.set(0,.014,30)
-  groundLayer(surface,.014)
+  surface.position.set(0,turfHeight,30)
+  groundLayer(surface,turfHeight)
+  solid(0,turfHeight-.05,30,24,.1,36)
   scene.add(surface)
   const paint=0xece9d3,rust=0x985032
   const posts=rigidParts(new THREE.CylinderGeometry(1,1,1,10),new THREE.MeshStandardMaterial())
@@ -182,17 +186,34 @@ function leather() {
   return new THREE.Mesh(panels,new THREE.MeshStandardMaterial({vertexColors:true}))
 }
 
-export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void,lawn?:THREE.Texture|null) {
-  pitch(scene,solid,lawn)
+export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void,lawn?:THREE.Texture|null,frame=localFrame) {
+  // Match rules and AI use pitch coordinates. The ball and its visual stay in
+  // world space, including rotation and interpolation between physics ticks.
+  const field=new THREE.Group()
+  field.position.copy(frame.toWorld({x:0,y:0,z:0}))
+  field.rotation.y=frame.rotation
+  scene.add(field)
+  pitch(field,(x,y,z,w,h,d)=>{
+    const p=frame.toWorld({x,y,z})
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2)
+      .setTranslation(p.x,p.y,p.z).setRotation(field.quaternion))
+  },lawn)
   const mesh=leather()
   mesh.castShadow=true
   scene.add(mesh)
-  const ball=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-    .setTranslation(0,radius+.02,16).setLinearDamping(.47).setAngularDamping(.86).setCcdEnabled(true))
-  world.createCollider(RAPIER.ColliderDesc.ball(radius).setMass(.43).setFriction(.5).setRestitution(.59),ball)
+  const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+    .setLinearDamping(.47).setAngularDamping(.86).setCcdEnabled(true))
+  world.createCollider(RAPIER.ColliderDesc.ball(radius).setMass(.43).setFriction(.5).setRestitution(.59),body)
+  const ball={
+    translation:()=>frame.toLocal(body.translation()),
+    linvel:()=>frame.localDir(body.linvel()),
+    setTranslation:(p:RAPIER.Vector,wake:boolean)=>body.setTranslation(frame.toWorld(p),wake),
+    setLinvel:(v:RAPIER.Vector,wake:boolean)=>body.setLinvel(frame.worldDir(v),wake),
+    setAngvel:(v:RAPIER.Vector,wake:boolean)=>body.setAngvel(frame.worldDir(v),wake)
+  }
   const bots=[1,1,-1,-1,-1].map((side,i)=>{
     const group=person(side===1?0x2864c0:0xc03126)
-    scene.add(group)
+    field.add(group)
     return {group,side,velocity:new THREE.Vector3(),index:i<2?i:i-2,p:group.position}
   })
   const occupied=new Set<number>()
@@ -211,8 +232,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   const previous=new THREE.Vector3(),rotation=new THREE.Quaternion()
   const current=new THREE.Vector3(),spin=new THREE.Quaternion()
   function remember(){
-    previous.copy(ball.translation())
-    const q=ball.rotation()
+    previous.copy(body.translation())
+    const q=body.rotation()
     rotation.set(q.x,q.y,q.z,q.w)
   }
   function sync(alpha=1){
@@ -222,8 +243,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
       ball.setLinvel({x:0,y:0,z:0},true)
       ball.setAngvel({x:0,y:0,z:0},true)
     }
-    current.copy(ball.translation())
-    const q=ball.rotation()
+    current.copy(body.translation())
+    const q=body.rotation()
     spin.set(q.x,q.y,q.z,q.w)
     // Render between simulation steps. Never interpolate a restart or warp.
     const blend=taker||current.distanceToSquared(previous)>1?1:alpha
@@ -279,6 +300,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   }
   function kick(power:number,pass:boolean,yaw?:number){
     if(cool>0 || protectedBall()) return
+    if(yaw!==undefined)yaw-=frame.rotation
     const p=ball.translation()
     if(Math.hypot(p.x-hero.x,p.z-hero.z)>1.95 || Math.abs(p.y-hero.y)>1.55){
       notify('Podejdź bliżej piłki.')
@@ -359,17 +381,18 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
     }
     return true
   }
-  function step(pos:THREE.Vector3,dir:THREE.Vector3,moving:boolean){
+  function step(worldPos:THREE.Vector3,worldAim:THREE.Vector3,moving:boolean){
+    const pos=frame.toLocal(worldPos),dir=frame.localDir(worldAim)
     remember()
     // Rolling resistance on the hard-packed pitch. Preserve free flight and
     // bounce impulses, and stop the final slow roll without reversing it.
-    if(!taker&&!ball.isSleeping()&&previous.y<=radius+.009){
-      const v=ball.linvel(),speed=Math.hypot(v.x,v.z)
+    if(!taker&&!body.isSleeping()&&previous.y<=radius+turfHeight+.009){
+      const v=body.linvel(),speed=Math.hypot(v.x,v.z)
       if(Math.abs(v.y)<.12&&speed>.001){
         const scale=Math.max(0,1-.48/(60*speed))
-        ball.setLinvel({x:v.x*scale,y:v.y,z:v.z*scale},true)
-        const w=ball.angvel()
-        ball.setAngvel({x:w.x*scale,y:w.y,z:w.z*scale},true)
+        body.setLinvel({x:v.x*scale,y:v.y,z:v.z*scale},true)
+        const w=body.angvel()
+        body.setAngvel({x:w.x*scale,y:w.y,z:w.z*scale},true)
       }
     }
     pace=moving?clamp(hero.distanceTo(pos)*60,3,7.2):0
@@ -475,29 +498,30 @@ export function football(scene:THREE.Scene,world:RAPIER.World,solid:Solid,person
   reset()
   function remoteDribble(p:number[],side:number){
     if(!playing||taker||cool>0||p[4]<.25||(lock>0&&lastTouch!==side))return
-    const q=ball.translation(),x=-Math.sin(p[3]),z=-Math.cos(p[3])
-    const dx=q.x-p[0],dz=q.z-p[2]
-    if(Math.hypot(dx,dz)>=1.12||Math.abs(q.y-p[1])>=.8||dx*x+dz*z<=-.2)return
+    const q=ball.translation(),yaw=p[3]-frame.rotation,x=-Math.sin(yaw),z=-Math.cos(yaw)
+    const pos=frame.toLocal({x:p[0],y:p[1],z:p[2]})
+    const dx=q.x-pos.x,dz=q.z-pos.z
+    if(Math.hypot(dx,dz)>=1.12||Math.abs(q.y-pos.y)>=.8||dx*x+dz*z<=-.2)return
     const v=ball.linvel()
     if(Math.hypot(v.x,v.z)>=8)return
     hit(x*1.5-dx,z*1.5-dz,clamp(p[4],3,7.2)+1.25,.25,9,side)
     cool=6
   }
   function remote(p:number[],side:number,kind:string,power:number){
-    const q=ball.translation()
+    const q=body.translation(),yaw=p[3]-frame.rotation
     if(taker||cool>0||Math.hypot(p[0]-q.x,p[2]-q.z)>2.35||Math.abs(p[1]-q.y)>1.55)return
     const shot=kind==='shot'
-    hit(-Math.sin(p[3]),-Math.cos(p[3]),shot?10+16*power:kind==='pass'?12:7,shot?1+3.1*power:.62,12,side)
+    hit(-Math.sin(yaw),-Math.cos(yaw),shot?10+16*power:kind==='pass'?12:7,shot?1+3.1*power:.62,12,side)
     cool=13;kickSound()
   }
   function mirror(match:boolean,score:number[],pos:number[],others:number[][]){
     taker=undefined;playing=match;blue=score[0];red=score[1]
-    ball.setTranslation({x:pos[0],y:pos[1],z:pos[2]},true)
-    ball.setLinvel({x:0,y:0,z:0},true)
+    body.setTranslation({x:pos[0],y:pos[1],z:pos[2]},true)
+    body.setLinvel({x:0,y:0,z:0},true)
     bots.forEach(({group,p,velocity},i)=>{
       velocity.setScalar(0)
       const [x,z,a,v]=others[i];p.set(x,0,z);group.rotation.y=a;group.userData.speed=v
     })
   }
-  return {step,sync,start,stop,kick,tackle,reset,ball,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
+  return {step,sync,start,stop,kick,tackle,reset,ball:body,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
 }

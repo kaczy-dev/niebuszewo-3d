@@ -1,4 +1,5 @@
 import type {Group,Vector3} from 'three'
+import {toLocal,rotation} from './pitchFrame'
 import {botSlots,red} from './room'
 
 /** Top of the diagram is the opponent's goal (+Z). Looking upfield, right is -X. */
@@ -27,6 +28,9 @@ export function pitchRadar(players:Group[]){
  return (active:boolean,hero:Vector3,yaw:number,ball:{x:number,z:number},slot:number,host?:number[])=>{
   canvas.hidden=!active
   if(!active)return
+  hero=toLocal(hero);yaw-=rotation
+  ball=toLocal({x:ball.x,y:0,z:ball.z})
+  if(host){const p=toLocal({x:host[0],y:0,z:host[2]});host=[p.x,p.y,p.z]}
   c.clearRect(0,0,320,440);c.save()
   if(red(slot)){c.translate(320,440);c.rotate(Math.PI)}
   c.drawImage(field,0,0)

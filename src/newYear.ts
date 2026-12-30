@@ -1,9 +1,10 @@
 import * as T from 'three'
+import {sylwek,toWorld} from './pitchFrame'
 import {person} from './people'
 import {sound} from './sound'
 import type {Goal} from './street'
 
-export const partyGoal:Goal=['NOWY ROK · Sylwek',15.8,22]
+export const partyGoal:Goal=['NOWY ROK · Sylwek',sylwek.x,sylwek.z]
 const colors=[0xffbd4c,0x68ccff,0xff4968,0x6affbb,0xba8eff,0xffec94]
 const duration=36
 export function newYear(scene:T.Scene,feet:T.Vector3){
@@ -28,7 +29,7 @@ export function newYear(scene:T.Scene,feet:T.Vector3){
  sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);sparks.frustumCulled=false
  sparks.visible=false;scene.add(sparks)
  const lamp=new T.PointLight(0xffcc88,0,23)
- lamp.position.set(13,5,22);scene.add(lamp)
+ lamp.position.copy(toWorld({x:13,y:5,z:22}));scene.add(lamp)
  const matrix=new T.Matrix4(),point=new T.Vector3(),size=new T.Vector3(),tint=new T.Color()
  const shells=Array.from({length:14},()=>({start:-99,z:0,x:0,dx:0,dz:0,h:0,color:new T.Color(),ring:false,boom:false}))
  let elapsed=-1,next=0,cursor=0,turn=0,cooldown=0,shots=0
@@ -37,7 +38,7 @@ export function newYear(scene:T.Scene,feet:T.Vector3){
   if(guests.length===1){
    for(const [i,color] of [0x45875a,0xa34b89,0x346080,0xf29436,0x863353,0x916944].entries()){
     const guest=person(color)
-    guest.position.set(15.6+(i%2)*.82,0,22+[1,-1,2,-2,3,-3][i]*1.18)
+    guest.position.copy(toWorld({x:15.6+(i%2)*.82,y:0,z:22+[1,-1,2,-2,3,-3][i]*1.18}))
     scene.add(guest);guests.push(guest)
    }
   }
@@ -54,10 +55,10 @@ export function newYear(scene:T.Scene,feet:T.Vector3){
  }
  function launch(x:number,z:number,player=false){
   const n=cursor++,s=shells[n%shells.length]
-  s.x=x;s.z=z;s.dx=-Math.min(14,Math.max(3,x-1+Math.random()*5));s.dz=(22-z)*.8+Math.sin(n*2.4)*(innerWidth<innerHeight?2.1:4)
+  s.x=x;s.z=z;s.dx=-Math.min(14,Math.max(3,x-sylwek.x+9+Math.random()*5));s.dz=(sylwek.z-z)*.8+Math.sin(n*2.4)*(innerWidth<innerHeight?2.1:4)
   s.start=elapsed;s.h=10+Math.random()*6;s.ring=n%4===2;s.boom=false
   s.color.setHex(player?0xffdb73:colors[n%colors.length])
-  sound('rocket',false,(22-z)/6)
+  sound('rocket',false,(sylwek.z-z)/6)
  }
  function fire(){
   if(!active()||elapsed<5||elapsed>duration-3||elapsed<cooldown)return false
@@ -110,7 +111,7 @@ export function newYear(scene:T.Scene,feet:T.Vector3){
    }
    if(!s.boom){
     s.boom=true;lamp.color.copy(s.color);lamp.intensity=128
-    sound('burst',false,(22-s.z-s.dz)/9)
+    sound('burst',false,(sylwek.z-s.z-s.dz)/9)
    }
    const t=age-1.18,life=1-t/1.77
    const count=low?54:92

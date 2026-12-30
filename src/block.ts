@@ -351,8 +351,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const panes=[0x627780,0x40525b,0x37484e,0x7d8988,0x4a585b,0x586365]
   const pick=(a:number[])=>a[Math.floor(rand()*a.length)]
   // OSM 56447482: four stair bays ~5.2 m wide, projecting ~2.5 m.
-  // Align with the existing compressed street and keep the ground portals clear.
-  const bays=[-25.6,-12.8,0,12.8]
+  // The northern stair bays are generated on the adjoining OSM wing.
+  const bays=[-21.75,0]
   const depth=2.48
   const channel=shaded(render,2,2,.34)
   const bandContext=(channel.map!.image as HTMLCanvasElement).getContext('2d')!

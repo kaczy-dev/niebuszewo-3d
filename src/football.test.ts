@@ -1,3 +1,4 @@
+import * as frame from './pitchFrame'
 import {beforeAll,afterEach,expect,it} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
@@ -150,4 +151,22 @@ it('loses speed on the pitch without rolling backwards',()=>{
   expect(game.ball.linvel().x).toBeGreaterThan(-.003)
  }
  expect(Math.abs(game.ball.linvel().x)).toBeLessThan(.01)
+})
+
+it('keeps the OSM sideline orientation, rolling physics and scoring in sync',()=>{
+  world=new RAPIER.World({x:0,y:-9.81,z:0})
+  const game=football(new THREE.Scene(),world,()=>{},()=>new THREE.Group(),()=>{},()=>{},null,frame)
+  const player=frame.toWorld({x:0,y:0,z:28.5})
+  const dir=frame.worldDir({x:0,y:0,z:1})
+  game.start()
+  const tick=()=>{game.step(player,dir,false);world.step();game.sync()}
+  for(let i=0;i<6;i++)tick()
+  const center=game.ball.translation()
+  expect(center.x).toBeCloseTo(319.6,2)
+  expect(center.z).toBeCloseTo(419.65,2)
+  game.kick(.65,false,Math.PI+frame.rotation)
+  expect(frame.localDir(game.ball.linvel()).z).toBeGreaterThan(5)
+  game.ball.setTranslation(frame.toWorld({x:0,y:.3,z:47.5}),true)
+  tick()
+  expect(game.score).toBe('1 : 0')
 })

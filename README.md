@@ -30,7 +30,7 @@ Wynikiem są indeks `public/szczecin/index.json` i kafle o boku 640 m. Kolejne w
 
 
 
-Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra solo lub online dla maksymalnie pięciu osób na komputerze i telefonie.
+Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo wybierz „Szukaj” i „Boisko 3×3”. Gra solo lub online dla maksymalnie pięciu osób na komputerze i telefonie.
 
 ## Nowe miejsca i zadania
 
@@ -40,7 +40,7 @@ Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palce
 
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 
-- **Pub Pod Sumem** jest na zachód od boiska. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
+- **Pub Pod Sumem** znajdziesz w pobliżu klatki 43. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
 - **Podwórko**. Darek organizuje chowanego, Krysia zaprasza do gry w klasy, Mirek gra w papier, kamień i nożyce, Ola mierzy refleks, a Romek zadaje zagadkę.
 - **Umiejętności**. Sprint przyspiesza bieg, celność i rytm zwiększają pole trafienia w wyzwaniach w pubie. Poziomy i ukończone zadania zapisują się w tej przeglądarce.
 - **Interakcje**. Użyj E albo żółtego przycisku przy rowerze, ławce, drzwiach lub sąsiedzie. Aby zsiąść lub wstać, użyj go ponownie.
@@ -50,7 +50,8 @@ Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po s
 
 W menu wybierz porę roku, pogodę i wydarzenie. Zimą A i D lub drążek sterują sankami. Wystarczą trzy bramki z pięciu. Latem biegnij za znacznikami, jesienią zbieraj kasztany, a wiosną pisanki. Zwycięstwo daje 5 zł i punkt sprintu do limitu pięciu punktów. Przez Esc lub przycisk pauzy można przerwać zawody.
 
-- **Klatki**. Numer 43 ma otwierane drzwi. Pozostałe 63 wejścia w grze prowadzą do wspólnego modelu klatki przez E. Na parterze użyj E przy drzwiach, by wrócić pod wybrany adres. Dotyczy to również niższych bloków, które korzystają z takiej samej liczby pięter wewnątrz. Numeracja i rozmieszczenie są umowne. Z [obrysu 56447482](https://www.openstreetmap.org/way/56447482) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL) pochodzą liczba kondygnacji oraz przybliżona szerokość i głębokość czterech ryzalitów. Blok w grze ma 64 m zamiast ok. 91 m. Wejścia pozostają w pozycjach rozgrywki. Kolory, anteny i wykończenie są interpretacją lat 90.
+- **Klatki**. Numer 43 ma otwierane drzwi. Pozostałe wejścia prowadzą do wspólnego modelu klatki przez E. Na parterze użyj E przy drzwiach, by wrócić pod wybrany adres. Położenie klatek 31–43 opiera się na [obrysie 56447482](https://www.openstreetmap.org/way/56447482), [obrysie 56446846](https://www.openstreetmap.org/way/56446846), dojściach i punktach adresowych. Pozycje są oszacowane. Po stronie 43 pozostaje ręcznie wykonany fragment budynku i mieszkanie 37.
+- **Boisko**. Środek i kierunek gry odpowiadają [boisku 298629935](https://www.openstreetmap.org/way/298629935). W jego obrębie wyznaczono mniejsze pole do 3 na 3. Wyszukiwarka kieruje też do Sylwka i bramy SP 35. Pan Henio czeka przy bramie. Sklep spożywczy z Basią leży przy [punkcie 1744079284](https://www.openstreetmap.org/node/1744079284). Nazwy i postacie zadań są fikcyjne. Dane © OpenStreetMap contributors (ODbL).
 - **Pojazdy**. Wybierz na minimapie samochód, rower lub KuKirin. Naciśnij E obok pojazdu. Samochód i hulajnoga mają gaz, hamowanie i cofanie pod W/S. Skręcaj A/D, zwolnij i wysiądź przez E. Na telefonie użyj drążka i przycisku „Hamuj” (na klawiaturze spacja). Deszcz i śnieg wydłużają hamowanie poza boiskiem. Przy szybkiej jeździe zmniejsza się maksymalny skręt. Hulajnoga jest współczesnym dodatkiem do realiów lat 90. Model jazdy jest zręcznościowy.
 - **Graffiti**. Na ścianie na lewo od klatki 43 naciśnij E. Rysuj, wpisz tekst lub zmień kolor, potem zapisz obraz. Wpisy pozostają w tej przeglądarce.
 - **Spożywczy**. U Basi można kupić lub ukraść batonik. Po kradzieży spada reputacja, a kolejne zakupy wymagają oddania towaru lub uregulowania długu.
