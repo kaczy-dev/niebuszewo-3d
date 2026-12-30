@@ -670,6 +670,32 @@ async function init(){
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
+ if(params.has('zone')&&parent!==window){
+  const leave=()=>{menu(true);parent.postMessage('outside',location.origin)}
+  const link=document.querySelector<HTMLAnchorElement>('#menu a[href="/"]')!
+  link.onclick=e=>{e.preventDefault();leave()}
+  const back=document.createElement('button')
+  back.textContent='↩ Miasto'
+  back.style.cssText='position:fixed;left:12px;top:68px;z-index:6;padding:10px;pointer-events:auto'
+  el('#hud').append(back);back.onclick=leave
+  window.addEventListener('message',e=>{
+   if(e.source!==parent||e.origin!==location.origin||typeof e.data!=='string')return
+   city.refresh()
+   if(e.data==='menu'){menu(true);return}
+   if(!sport.playing&&!party.active&&!climate.active&&!lobby.active){
+    city.release();dismount();entry=undefined
+    const points:Record<string,number[]>={boisko:[0,16],pub:[-27,14],sklep:[-100,47],plac:[25,19],rower:[2,2],sanki:[56,-8],start:[0,6]}
+    if(e.data.startsWith('Łucznicza ')){
+     if(e.data!=='Łucznicza 43')entry=[e.data,0,2]
+     warp(0,0,-1.7,Math.PI)
+    }else if(Object.hasOwn(points,e.data)){
+     const [x,z]=points[e.data];warp(x,0,z)
+    }
+   }
+   menu(false)
+  })
+  parent.postMessage('prepared',location.origin)
+ }
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  if(params.has('qa'))Object.assign(window,{qa:{metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)

@@ -9,8 +9,25 @@ const mats=['','', 'asphalt_02','concrete_pavement_02','leafy_grass',''].map((na
  return new T.MeshLambertMaterial({map,side:T.DoubleSide,color:k===5?0x447880:k===4?0xb7c596:0xffffff})
 })
 export const lawn=mats[4]
+// Alpha cutouts break up the silhouettes without per-tree textures.
+function foliage(){
+ const c=document.createElement('canvas');c.width=c.height=256
+ const pen=c.getContext('2d')!
+ let seed=43
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ for(let i=0;i<3200;i++){
+  const t=random()*6.283,r=Math.sqrt(random())*117
+  const x=128+Math.cos(t)*r,y=128+Math.sin(t)*r
+  const l=95+random()*100+(256-y)*.23
+  pen.fillStyle='rgb('+l+','+l+','+l+')'
+  pen.beginPath();pen.ellipse(x,y,3+random()*6,2+random()*3,t+random()*3,0,Math.PI*2);pen.fill()
+ }
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ return new T.MeshLambertMaterial({map,alphaTest:.43,side:T.DoubleSide})
+}
+const fronds=foliage()
 const wood=new T.MeshLambertMaterial({color:0x624f38}),leaves=new T.MeshLambertMaterial()
-export function terrain(rows:Row[]){
+export function terrain(rows:Row[],centerX:number,centerZ:number){
  const group=cityBuildings(rows.filter(r=>r[0]===1))
  for(const k of [2,3,4,5]){
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
@@ -43,7 +60,21 @@ export function terrain(rows:Row[]){
  if(trees.length){
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.11,.21,1,6),wood,trees.length)
   const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),leaves,trees.length*3)
+  const near=trees.filter(([,[[x,z]]])=>Math.hypot(x-centerX,z-centerZ)<160)
+  const clusters=new T.InstancedMesh(new T.PlaneGeometry(1,1),fronds,near.length*14)
   const m=new T.Object3D()
+  near.forEach(([,[[x,z]]],i)=>{
+   const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
+   for(let j=0;j<14;j++){
+    const a=2.4*j+seed*6,s=h*(.4+.12*Math.sin(a*4))
+    m.position.set(x+Math.sin(a)*h*.235,h*(.48+j*.028),z+Math.cos(a)*h*.235)
+    m.rotation.set(Math.sin(a)*.58,a,Math.cos(a)*.65,'YXZ')
+    m.scale.set(s,s,1);m.updateMatrix();clusters.setMatrixAt(i*14+j,m.matrix)
+    clusters.setColorAt(i*14+j,new T.Color().setHSL(.21+seed*.05,.44,.32+j*.01))
+   }
+  })
+  if(near.length)group.add(clusters)
+  m.rotation.set(0,0,0)
   trees.forEach(([,[[x,z]]],i)=>{
    const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
    m.position.set(x,h*.27,z);m.scale.set(1,h*.54,1);m.updateMatrix();trunks.setMatrixAt(i,m.matrix)

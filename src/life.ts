@@ -11,7 +11,8 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let target=0
  const titles=['Sprint','Celność','Rytm']
  const progress={antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,xp:[0,0,0],done:[] as number[]}
- try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}
+ function refresh(){try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}}
+ refresh()
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',0,16],['Plac zabaw',25,20],['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
  goals.push(['Oddaj kasetę DJ-owi',-24,18.75],['U Fisza · Irena',-100,45.45],['Neon 96',-104,44.5],['Siódemki',-96,44.5],...vehicles,['Tarczowa',-82,64],['Sosnowa',-119,45],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
@@ -239,7 +240,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {refresh,invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

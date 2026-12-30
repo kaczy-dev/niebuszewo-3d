@@ -5,6 +5,7 @@ import {cityRadio} from './cityRadio'
 import {vehicles} from './vehicles'
 import {person,animatePeople} from './people'
 import './city.css'
+import {community} from './community'
 
 document.title='Szczecin • Niebuszewo'
 document.body.innerHTML=`
@@ -12,10 +13,10 @@ document.body.innerHTML=`
 <section id="town">
 <button id="find"><small>SZCZECIN　⌕</small><strong id="street">Wczytuję mapę…</strong></button>
 <div id="mini"></div>
-<div id="side"><button id="tune">Radio</button><button id="light">Dzień</button><a href="/?classic=1">Zadania ’96</a></div>
+<div id="side"><button id="tune">Radio</button><button id="light">Dzień</button><button id="tasks">Osiedle</button></div>
 <div id="joy"><i></i></div>
 <div id="actions"><button id="cam">Widok</button><button id="car">Auto</button></div>
-<a id="door" hidden href="/?classic=1&entrance=43">Klatka 43 · Wejdź</a>
+<button id="door" hidden></button><div id="hud"></div>
 <a id="credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
 </section>
 <dialog id="search"><form method="dialog"><button aria-label="Zamknij">×</button></form>
@@ -23,7 +24,7 @@ document.body.innerHTML=`
 <input type="search" placeholder="Wpisz ulicę i numer" aria-label="Adres">
 <div id="places"></div><a id="today" target="_blank" rel="noopener">Zobacz to miejsce w Google Maps ↗</a>
 <p>WASD · Shift — bieg · przeciągnij, by się rozejrzeć · M — mapa · F — auto · T — radio · V — kamera</p>
-<p>Współczesny układ OSM. Wysokości części budynków są przybliżone. Zadania i wnętrza otwierają osobną wersję osiedla z lat 90.</p></dialog>`
+<p>Współczesny układ OSM. Wysokości części budynków są przybliżone. Wnętrza i boisko działają w strefie osiedlowej. Wybierz ↩ Miasto, aby wrócić.</p></dialog>`
 const el=<E extends HTMLElement=HTMLButtonElement>(id:string)=>document.getElementById(id) as E
 const view=el<HTMLCanvasElement>('view'),street=el('street'),search=el<HTMLDialogElement>('search')
 const renderer=new T.WebGLRenderer({canvas:view,antialias:true})
@@ -80,6 +81,7 @@ let district:T.Group|undefined,revision=0,loading=false,focus='',fx=0,fz=0,cx=0,
 const keys=new Set<string>(),tiles=new Set<string>(),cache=new Map<string,Row[]>()
 const map=cityMap(el('mini'),()=>atlas,(x,z)=>{void load(x,z,true)})
 cityRadio(el('tune'),()=>street.textContent+' · '+(night?'Noc':'Dzień'))
+const districtLife=community(scene,pos,()=>rows,()=>fleet.moving)
 function toggleCar(){
  if(fleet.moving){garage.visible=false;fleet.mount(-1)}
  else{garage.visible=true;garage.children[0].rotation.y=yaw;fleet.mount(0)}
@@ -123,7 +125,7 @@ async function load(x:number,z:number,jump=false,name=''){
    unique.set(JSON.stringify(r),r)
   }
   if(!unique.size)throw Error('empty')
-  const next=Array.from(unique.values()),group=terrain(next)
+  const next=Array.from(unique.values()),group=terrain(next,x,z)
   if(district){
    scene.remove(district)
    district.traverse(m=>{if(m instanceof T.Mesh)m.geometry.dispose();if(m instanceof T.InstancedMesh)m.dispose()})
@@ -162,7 +164,7 @@ function updateLocation(){
  shortlist()
  street.dataset.pos=pos.x.toFixed(2)+','+pos.z.toFixed(2)
  street.textContent=focus&&Math.hypot(pos.x-fx,pos.z-fz)<45?focus:nearest(roads,pos.x,pos.z,true).label||'Szczecin'
- el('door').hidden=fleet.moving||Math.hypot(pos.x+6.1,pos.z-.2)>5.5
+ districtLife.locate()
 }
 const input=search.querySelector('input')!
 let places:Record<string,[number,number]>={}
@@ -207,7 +209,7 @@ view.onpointermove=e=>{
 }
 view.onlostpointercapture=()=>{look=-1}
 addEventListener('keydown',e=>{
- if(e.repeat||document.querySelector('dialog[open]'))return
+ if(districtLife.away||e.repeat||document.querySelector('dialog[open]'))return
  keys.add(e.code)
  if(e.code==='KeyM')map.toggle()
  if(e.code==='KeyF')toggleCar()
@@ -222,7 +224,7 @@ let last=0,check=0
 function frame(t:number){
  requestAnimationFrame(frame)
  const dt=Math.min(.075,(t-last)/1000);last=t
- if(!district)return
+ if(!district||districtLife.away)return
  if(document.querySelector('dialog[open]')){keys.clear();if(map.open)map.update(pos.x,pos.z,yaw);return}
  const forward=dz+key('KeyW')-key('KeyS'),right=dx+key('KeyD')-key('KeyA')
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*2
@@ -258,6 +260,7 @@ function frame(t:number){
   hero.position.copy(pos);hero.rotation.y=speed>.05?Math.atan2(move.x,move.z):yaw+Math.PI
   hero.userData.speed=speed;animatePeople(dt,hero,false)
  }
+ districtLife.update(dt)
  map.update(pos.x,pos.z,yaw)
  renderer.render(scene,camera)
 }
