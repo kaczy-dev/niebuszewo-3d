@@ -98,8 +98,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
       for(let i=0;i<uv.count;i++){
         const a=g.attributes.position.getX(i),b=g.attributes.position.getY(i)
-        const patch=.5+.3*Math.sin(a*.65+b*.31)+.2*Math.cos(b*.84-a*.16)
-        tint.setXYZ(i,.42+.36*patch,.72+.22*patch,.39+.35*patch)
+        const meadow=Math.sin(a*.18+Math.cos(b*.31))*Math.cos(b*.24+a*.12)
+        const patch=.5+.19*meadow+.18*Math.sin(a*.65+b*.31)+.13*Math.cos(b*.84-a*.16)
+        const dry=Math.max(0,meadow)*.19
+        tint.setXYZ(i,.42+.36*patch+dry,.72+.22*patch,.39+.35*patch-dry)
       }
       g.setAttribute('color',tint)
       material.vertexColors=true
@@ -379,21 +381,52 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const n=new THREE.Vector3(p.getX(i),.82+p.getY(i),.62).normalize()
     spray.attributes.normal.setXYZ(i,n.x,n.y,n.z)
   }
-  // Isolate the furrow pattern from the estate RNG so trees and cars stay put.
+  // Wrapped fissures and raised bark scales use their own seed. Height
+  // repeats cleanly so forked limbs and trunks can share one material.
   const barkMap=texture(256,(c,s)=>{
-    const tone=c.createLinearGradient(0,0,0,s)
-    tone.addColorStop(0,'#a9a49a');tone.addColorStop(.63,'#c2bbb3');tone.addColorStop(1,'#968e83')
-    c.fillStyle=tone;c.fillRect(0,0,s,s)
-    for(let i=0;i<590;i++){
-      const x=(i*89)%s,y=(i*37)%s
-      c.beginPath();c.moveTo(x,y)
-      c.quadraticCurveTo(x+4*Math.sin(i),y+9,x+2*Math.cos(i),y+13+i%32)
-      c.strokeStyle=i%3?'#44372c66':'#ffeed999'
-      c.lineWidth=.5+(i%6)*.31;c.stroke()
+    let state=9423
+    const noise=()=> (state=Math.imul(state,1664525)+1013904223>>>0)/4294967296
+    const img=c.createImageData(s,s)
+    for(let y=0;y<s;y++)for(let x=0;x<s;x++){
+      const u=tau*x/s,v=tau*y/s
+      const warp=u+.052*Math.sin(5*u+v)+.018*Math.cos(8*u-3*v)+.009*Math.sin(29*u+6*v)
+      const ridge=Math.cos(warp*19+Math.sin(v+4*u))
+      const split=Math.max(0,Math.sin(43*warp+.9*Math.cos(4*v+u)))**6
+      const fleck=Math.sin(9*u+3*v)*Math.cos(22*u+5*v)
+      const tone=174+ridge*28-split*(53+31*fleck)+24*fleck+40*(noise()-.5)
+      const i=(y*s+x)*4
+      img.data[i]=tone+4;img.data[i+1]=tone;img.data[i+2]=tone-6;img.data[i+3]=255
+    }
+    c.putImageData(img,0,0)
+    for(let i=0;i<1900;i++){
+      const x=noise()*s,y=noise()*s,length=2+noise()**2*20
+      c.fillStyle=noise()<.65?'#251f1a37':'#ffefd541'
+      c.beginPath();c.ellipse(x,y,.4+noise(),length,.23*(noise()-.5),0,tau);c.fill()
     }
   })
   barkMap.repeat.set(1,3)
   const bark=new THREE.MeshStandardMaterial({map:barkMap,roughness:.96})
+  // Nonuniform ring spacing confines the root flare to the lowest 40 cm.
+  const bole=new THREE.CylinderGeometry(.24,.54,1,9,4,true)
+  {
+    const p=bole.attributes.position
+    for(let i=0;i<p.count;i++){
+      const level=Math.floor(i/10),a=(i%10)*tau/9
+      const y=[1,.72,.35,.059,0][level]
+      const r=[.23,.355,.454,.504,.81][level]*(1+Math.cos(4*a+y)*[.06,.08,.08,.15,.31][level])
+      p.setXYZ(i,r*Math.sin(a)+y*y*.68,y-.5,r*Math.cos(a)+.11*Math.sin(y*5))
+      bole.attributes.uv.setY(i,y)
+    }
+    bole.computeVertexNormals()
+  }
+  // Three five-sided tapered sections per fork have fewer triangles than
+  // the old single capped cylinder, with no end discs inside the joints.
+  const twig=new THREE.CylinderGeometry(.235,.5,1,5,1,true)
+  function limb(x:number,y:number,z:number,u:number,v:number,t:number,diameter:number,color:number){
+    const dx=u-x,dy=v-y,dz=t-z
+    part(twig,bark,(u+x)*.5,(v+y)*.5,(t+z)*.5,diameter,Math.hypot(dx,dy,dz)+diameter*.4,diameter,
+      color,Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy))
+  }
   function crown(x:number,y:number,z:number,w:number,h:number,tint:Tint){
     const a=rand()*tau
     const near=Math.hypot(x,z-25)<65&&w>1
@@ -403,7 +436,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       for(let j=0;j<(near?5:3);j++){
         const angle=a+2.4*j,spread=(.29+.065*Math.sin(angle*3))*w
         part(spray,foliage,x+spread*Math.sin(angle),y+h*(j-3)*.06,z+spread*Math.cos(angle),
-          w*.59,h*(.54+.1*Math.sin(angle)),1,tint,angle+.42,-.8,angle*.38)
+          w*.42,h*(.43+.094*Math.sin(angle)),w*.52,tint,angle+.42,-.8,angle*.38)
       }
     }
     const count=near?(w<2?20:18):streetTree?11:5
@@ -411,7 +444,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=(.326+.035*Math.sin(3*phi))*Math.sqrt(1-4*dy*dy)
       const spread=1+.14*Math.sin(phi*7)
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.75,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.58)*spread,h*(w<2?.83:.55),1,tint,phi+.34*Math.cos(phi*3),-dy*1.85,.81*Math.cos(phi*3))
+        w*(w<2?.39:.49)*spread,h*(w<2?.83:.49),w*.46,tint,phi+.34*Math.cos(phi*3),-dy*1.85,.81*Math.cos(phi*3))
     }
   }
   function tree(x:number,z:number,h:number){
@@ -420,21 +453,34 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const tint=pick([0xc2cb93,0x97ae89,0xb4be94,0xadc2a6,0xe3d894])
     const lean=Math.sin(x*.71+z*.44)
     solid(x,h*.24,z,trunk,h*.48,trunk)
-    part(pole,bark,x,h*.31,z,trunk,h*.62,trunk,0x807367)
-    shadow(x,z,w*1.35,w*1.22);shadow(x,z,2.4,2.4)
-    shadow(x-w*.27,z-w*.17,w*1.48,w*1.3)
-    if(Math.hypot(x,z-20)>62){
-      crown(x,h*.61,z,w,h*.71,tint)
-      crown(x+lean*.17*w,h*.78,z+.09*w,w*.74,h*.54,tint)
+    const family=Math.cos(.72*x+2.31*z)
+    const upright=family>.43
+    const breadth=w*(upright?.7:1.04-.07*family)
+    const barkTint=family<-.45?0xb7ac98:family>.43?0x8c8274:0x95816c
+    const distant=Math.hypot(x,z-20)>62
+    const spin=lean*3.1
+    part(distant?pole:bole,bark,x,h*.31,z,trunk,h*.62,trunk,barkTint,spin)
+    shadow(x,z,breadth*1.35,breadth*1.22);shadow(x,z,2.4,2.4)
+    shadow(x-breadth*.27,z-breadth*.17,breadth*1.48,breadth*1.3)
+    if(distant){
+      crown(x,h*.61,z,breadth,h*(upright?.84:.68),tint)
+      crown(x+lean*.17*breadth,h*.78,z+.09*breadth,breadth*.74,h*.54,tint)
       return
     }
     for(let i=0;i<5;i++){
-      const a=tau*i/5+lean,r=(.25+.058*Math.cos(a*3))*w,y=(.49+rand()*.28)*h
-      const len=Math.hypot(y-h*.29,r)
-      part(pole,bark,x+Math.sin(a)*r/2,(y+h*.29)/2,z+Math.cos(a)*r/2,trunk*.47,len,trunk*.47,0x56493a,a,Math.asin(r/len))
-      crown(x+Math.sin(a)*r,y,z+Math.cos(a)*r,w*(.6+.1*Math.cos(a)),h*.42,tint)
+      const a=i*2.39996+lean,r=(.26+.072*Math.cos(a*3+family))*breadth
+      const y=(.5+rand()*.235+.04*Math.sin(i+spin))*h
+      const joint=(.25+.036*i+.018*Math.sin(i+spin))*h
+      const u=x+Math.sin(a)*r,v=z+Math.cos(a)*r
+      const bx=x+Math.sin(a+.26*lean)*r*.58,bz=z+Math.cos(a+.26*lean)*r*.58
+      const by=joint+(y-joint)*.41
+      const thick=trunk*(.53-.04*i)
+      limb(x+trunk*.16*Math.cos(spin),joint,z-trunk*.16*Math.sin(spin),bx,by,bz,thick,barkTint)
+      limb(bx,by,bz,u,y,v,thick*.63,barkTint)
+      limb(bx,by,bz,bx+Math.sin(a+1.12)*r*.4,y-.035*h,bz+Math.cos(a+1.12)*r*.4,thick*.42,barkTint)
+      crown(u,y,v,breadth*(.54+.1*Math.cos(a)),h*(.36+.07*Math.sin(a+lean)+(upright?.11:0)),tint)
     }
-    crown(x+lean*.095*w,h*.82,z,w*.79,h*.49,tint)
+    crown(x+lean*.12*breadth,h*(upright?.84:.79),z+family*.1*breadth,breadth*.73,h*(upright?.58:.42),tint)
   }
   for(const sign of [-1,1]){
     for(const [x,z,h] of [[10,7,9],[26,8,11],[22,20,7],[30,27,10],[24,40,9],[31,51,13],[9,52,9],[34,-8,12]])
@@ -494,8 +540,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     if(Math.abs(x+27)<1.36&&z<12){rand();continue}
     if(x>22.65&&x<28.9&&z>13&&z<27){rand();continue}
     const angle=rand()*tau
+    const tint=Math.sin(x*.75+z*.21)>.55?0xc6bb88:h>.15?0x97ad81:0xb3bf97
     for(let j=0;j<3;j++){
-      part(grassCard,blades,x+.09*Math.sin(angle+j*2.1),h*.31,z+.09*Math.cos(angle+j*2.1),h*2.62,h*.75,1,0xafbba1,angle+j*2.094,-.31)
+      part(grassCard,blades,x+.09*Math.sin(angle+j*2.1),h*.31,z+.09*Math.cos(angle+j*2.1),h*2.38,h*.75,1,tint,angle+j*2.094,-.31)
     }
     // Smaller companion tufts soften the regular spacing beside the paths.
     for(let j=1;j<=2;j++){

@@ -37,6 +37,17 @@ it('does not resize after isolated slow frames or bounce between levels',()=>{
  expect(b.scale).toBe(1)
 })
 
+it('limits sustained mobile pressure and restores one step at a time',()=>{
+ const b=frameBudget()
+ for(let i=0;i<12;i++)b.sample(23)
+ expect(b.scale).toBe(.66)
+ for(const scale of [.76,.88,1]){
+  for(let i=0;i<5;i++)expect(b.sample(55)).toBe(false)
+  expect(b.sample(55)).toBe(true)
+  expect(b.scale).toBe(scale)
+ }
+})
+
 it('aligns the ambient shade across transformed street and pavement sections',()=>{
  const tile=new Mesh(new PlaneGeometry(4,4))
  tile.rotation.x=-Math.PI/2;tile.position.set(12,.012,-17)

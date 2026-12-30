@@ -35,7 +35,7 @@ const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent
 const params=new URLSearchParams(location.search)
 async function init(){
  await R.init()
- const renderer=new WebGPURenderer({antialias:true,forceWebGL:params.has('gl')})
+ const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
  await renderer.init()
  const backend='isWebGPUBackend' in renderer.backend?'WebGPU':'WebGL 2'
  const canvas=renderer.domElement as HTMLCanvasElement
@@ -57,7 +57,7 @@ async function init(){
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
  const {lawn,wind}=estate(scene,solid)
- const {door,floorHeight}=block(scene,solid)
+ const {door,floorHeight,upperFloors}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
  const env=await environment(scene)
@@ -119,12 +119,14 @@ async function init(){
  let oldPeriod=0,oldView=0
  function beginParty(){
   oldPeriod=climate.period;oldView=rig.mode
-  party.begin();climate.timeOfDay(2)
+  party.begin();el('#keyKeyX').hidden=false;climate.timeOfDay(2)
   rig.select(0);warp(19.65,0,22,Math.PI/2);pitch=.38
   seasonUI()
  }
  function endParty(){
-  party.stop();climate.timeOfDay(oldPeriod);rig.select(oldView);rig.snap()
+  if(!party.active)return
+  charge=-1;gesture=0;gestureUntil=0
+  party.stop();el('#keyKeyX').hidden=true;climate.timeOfDay(oldPeriod);rig.select(oldView);rig.snap()
   pitch=-.11;seasonUI();notify('Do zobaczenia za rok!')
  }
  const map=mapView(el('#hud'),routes)
@@ -383,7 +385,7 @@ async function init(){
  const budget=frameBudget()
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.15,Math.sqrt(1050000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
+  renderer.setPixelRatio(clothes.open?Math.min(1.6,Math.max(1.2,devicePixelRatio)):low?budget.scale*Math.min(1.05,Math.sqrt(740000/(innerWidth*innerHeight))):Math.min(Math.max(1.25,devicePixelRatio),1.85,Math.sqrt(3200000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)
  }
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
@@ -422,6 +424,7 @@ async function init(){
   switch(e.code){
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
    case 'KeyE':interact();break
+   case 'KeyX':endParty();break
    case 'KeyZ':gestureMenu();break
    case 'KeyF':torch=!torch;break
    case 'KeyM':city.toggle();const muted=mute();yard.mute(muted);notify(muted?'Dźwięk wyłączony':'Dźwięk włączony');break
@@ -432,7 +435,7 @@ async function init(){
    case 'Digit0':case 'Numpad0':rig.reset();pitch=-.11;notify('Kamera wycentrowana');break
    case 'Equal':case 'NumpadAdd':zoom(.18);break
    case 'Minus':case 'NumpadSubtract':zoom(-.18);break
-   case 'KeyR':if(!lobby.guest&&!sport.playing&&atPitch()){
+   case 'KeyR':if(!party.active&&!lobby.guest&&!sport.playing&&atPitch()){
      sport.reset();sport.ball.setTranslation({x:feet.x+forward.x*1.35,y:.34,z:feet.z+forward.z*1.35},true)
    }break
    case 'KeyP':stats=!stats;break
@@ -579,10 +582,11 @@ async function init(){
   renderCrowd(camera,avatar,low)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
+  upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
   if(notice<=0)msg('#notice','')
   el('#score').hidden=!sport.playing&&!party.active
-  msg('#score',party.active?party.status:lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
+  msg('#score',party.active?party.status+(touch?'':'  ·  X Wyjdź'):lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
   const inClub=feet.z>12&&feet.z<22&&feet.x< -21&&feet.x> -33
   const shop=feet.x>22&&feet.x<32&&feet.z>42&&feet.z<50
   const roomName=venue(feet.x,feet.y,feet.z)
@@ -611,7 +615,7 @@ async function init(){
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
     :clock<9&&!yard.speaking&&!inside()&&!atPitch()?'Klatka 43 przed tobą   ·   Boisko za plecami':''
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt:'')
-  msg('#guide',party.active?'E  Odpal rakietę   ·   Esc  Menu pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
+  msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
   if(params.has('qa'))renderer.info.reset()
   renderer.render(scene,camera)
@@ -632,7 +636,7 @@ async function init(){
   if(!playing)return
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
   if(diff>500){count=sec=0}
-  sec+=diff;count++
+  else{sec+=diff;count++}
   if(sec>=1000){
    fps=Math.round(count*1000/sec);count=sec=0
    if(low&&budget.sample(fps))resize()

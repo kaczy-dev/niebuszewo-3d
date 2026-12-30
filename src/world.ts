@@ -50,10 +50,18 @@ export async function environment(scene:T.Scene){
  const anchor=shadowAnchor()
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
- let previous=-1
+ let previous=-1,shadowAge=0
  return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean)=>{
-  const resolution=low?1536:2048
-  if(sun.shadow.mapSize.x!==resolution)sun.shadow.mapSize.set(resolution,resolution)
+  const resolution=low?1024:2048
+  const bounds=sun.shadow.camera
+  const resized=sun.shadow.mapSize.x!==resolution
+  if(resized){
+   const radius=low?32:44
+   Object.assign(bounds,{left:-radius,right:radius,top:radius,bottom:-radius})
+   bounds.updateProjectionMatrix()
+   sun.shadow.mapSize.set(resolution,resolution)
+   sun.shadow.radius=low?1.55:2.2
+  }
   drift.value+=dt*(rain?.042:.012)
   overcast.value=rain?.94:0
   const changed=period!==previous
@@ -67,12 +75,17 @@ export async function environment(scene:T.Scene){
    ambient.groundColor.set([0xc3ac98,0xba856e,0x6a647a][period]!)
    evening(period)
   }
-  ambient.intensity=(rain?.81:1)*[1.56,1.08,.78][period]!
+  ambient.intensity=(rain?.81:1)*[1.43,1.08,.78][period]!
   sky.position.copy(camera.position)
   const target=sun.target.position
-  const bounds=sun.shadow.camera
-  anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/sun.shadow.mapSize.x)
-  sun.position.copy(target).add(sunOffset)
+  // Keep the light transform and cached depth map in sync between refreshes.
+  sun.shadow.autoUpdate=!low
+  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=2){
+   anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/resolution)
+   sun.position.copy(target).add(sunOffset)
+   sun.shadow.needsUpdate=true
+   shadowAge=0
+  }
   bulb.position.set(0,level*2.88+2.42,-2.4)
   torch.position.copy(camera.position);torch.intensity=light?45:0
   camera.getWorldDirection(torch.target.position).add(camera.position)

@@ -117,11 +117,13 @@ Testy po zbudowaniu gry uruchom poleceniami `node tools/shop.mjs`, `node tools/n
 
 ## Sylwester przy boisku
 
-W Celach wybierz „NOWY ROK · Sylwek”. Podejdź do Sylwka od strony placu zabaw, użyj E lub dotknij jego imienia i wybierz „NOWY ROK”. Po pięciu sekundach odliczania możesz odpalać własne rakiety klawiszem E lub przyciskiem „Odpal”. Pokaz trwa 36 sekund razem z odliczaniem. Kończy się też po odejściu od boiska lub wybraniu „Zakończ pokaz” w menu pauzy. Pokaz i jego nocne oświetlenie działają lokalnie.
+W Celach wybierz „NOWY ROK · Sylwek”. Podejdź do Sylwka od strony placu zabaw, użyj E lub dotknij jego imienia i wybierz „NOWY ROK”. Po pięciu sekundach odliczania możesz odpalać własne rakiety klawiszem E lub przyciskiem „Odpal”. Pokaz trwa 36 sekund razem z odliczaniem. Przycisk „Wyjdź z pokazu” na telefonie lub klawisz X na komputerze przerywa odliczanie i kończy tryb strzelania w dowolnym momencie. Pokaz kończy się też po odejściu od boiska lub wybraniu „Zakończ pokaz” w menu pauzy. Pokaz i jego nocne oświetlenie działają lokalnie.
 
 ## Grafika podwórka
 
-Odległe sylwetki korzystają ze wspólnej geometrii instancjonowanej i animowanych stawów. Próg zmiany szczegółowości uwzględnia pole widzenia i ma histerezę. Duże partie geometrii statycznej są dzielone przestrzennie na potrzeby kamery gracza i cieni. Profil płynności używa mapy cieni 1536 × 1536, a wysoki 2048 × 2048.
+Odległe sylwetki korzystają ze wspólnej geometrii instancjonowanej i animowanych stawów. Próg zmiany szczegółowości uwzględnia pole widzenia i ma histerezę. Duże partie geometrii statycznej są dzielone przestrzennie na potrzeby kamery gracza i cieni. Profil płynności używa mapy cieni 1024 × 1024 odświeżanej co drugą klatkę oraz po skoku kamery lub zmianie pory dnia. Wysoki profil używa 2048 × 2048 co klatkę. Na urządzeniach dotykowych obydwa profile działają bez MSAA.
+
+W trybie płynności po dwóch kolejnych sekundach poniżej 32 FPS skala obrazu spada o jeden stopień (100%, 88%, 76%, 66%). Po sześciu sekundach powyżej 51 FPS rośnie o jeden stopień. Interfejs dotykowy zachowuje swoją rozdzielczość. Test `node tools/mobileRender.mjs` po `npm run build` mierzy średnią liczbę wywołań rysowania i trójkątów na 18 klatkach w trzech ujęciach w Edge. Wynik w emulacji nie mierzy szybkości fizycznego telefonu.
 
 Po kompilacji polecenie `node tools/estate.mjs` zapisuje kadry i raportuje liczbę wywołań rysowania oraz trójkątów. Polecenie `node tools/newYear.mjs` sprawdza zaproszenie, odliczanie, odpalenie rakiety i powrót z pokazu. Testy używają Edge w widoku telefonu i komputera.
 

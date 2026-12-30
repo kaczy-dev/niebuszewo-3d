@@ -4,7 +4,7 @@ import * as THREE from 'three'
 
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
 
-export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number}{
+export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group}{
   const floorHeight=2.88, H=floorHeight*12
   let seed=4317
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -98,11 +98,40 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // Texture work uses its own seed: repainting the block must never shuffle balconies.
   let grainSeed=43096
   const grain=()=>((grainSeed=Math.imul(grainSeed,1664525)+1013904223>>>0)/4294967296)
+  let ageSeed=8754
+  const age=()=>((ageSeed=Math.imul(ageSeed,1664525)+1013904223>>>0)/4294967296)
+  // Bake mineral bloom and dirty runoff at different scales. No per-frame
+  // noise sampling, extra material layers or geometry on the façade.
+  function weathering(c:CanvasRenderingContext2D){
+    c.save()
+    c.scale(c.canvas.width/512,c.canvas.height/512)
+    for(let i=0;i<220;i++){
+      const x=age()*512,y=age()*512,r=3+age()**3*77
+      const patch=c.createRadialGradient(x,y,0,x,y,r)
+      patch.addColorStop(0,i%3?'#3e32251b':'#fff4d531')
+      patch.addColorStop(1,'#99836d00')
+      c.fillStyle=patch;c.fillRect(x-r,y-r,2*r,2*r)
+    }
+    for(let i=0;i<44;i++){
+      const x=age()*512,length=28+age()**3*290
+      const drip=c.createLinearGradient(0,0,0,length)
+      drip.addColorStop(0,i%4?'#463a3059':'#7a3a1a55')
+      drip.addColorStop(1,'#5d482b00')
+      c.fillStyle=drip;c.fillRect(x,0,1+age()*6,length)
+    }
+    for(let i=0;i<2200;i++){
+      const x=age()*512,y=age()*512
+      c.fillStyle='#5042304d';c.fillRect(x,y,1.35,1.7)
+      c.fillStyle='#fff9eb62';c.fillRect(x,y+1.6,1.35,1)
+    }
+    c.restore()
+  }
   // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
   const panels=[false,true].map(recessed=>{
     const surface=render.clone()
     surface.map=canvasMap(512,512,c=>{
       c.drawImage(render.map!.image as HTMLCanvasElement,0,0)
+      weathering(c)
       // A broken seal, then a bevel catching light along each slab edge.
       for(const x of [0,512]){
         const direction=x? -1:1
@@ -136,6 +165,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const parapet=render.clone()
   parapet.map=canvasMap(512,128,c=>{
     c.drawImage(render.map!.image as HTMLCanvasElement,0,0,512,128)
+    weathering(c)
     for(let i=0;i<512;i+=8){
       c.fillStyle='#443f352e';c.fillRect(i,0,2,128)
       c.fillStyle='#fff9e93b';c.fillRect(i+2,0,1,128)
@@ -152,6 +182,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       }
     }
   })
+  relief(parapet,.3)
   // One shared panorama, projected onto a virtual plane across the courtyard.
   // Shifting the eye moves the reflection independently of curtains and blinds.
   const skyline=canvasMap(1024,512,c=>{
@@ -239,18 +270,49 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     c.fillStyle='#ffffff2a'
     for(let i=0;i<256;i+=4)c.fillRect(i,0,1,256)
   })})
+  // The exterior stairwell panes have ribbed safety glass. Silhouettes
+  // behind it stay fixed while sky reflections move with the viewer.
+  const safetyGlass=canvasMap(256,256,c=>{
+    const fill=c.createLinearGradient(0,0,0,256)
+    fill.addColorStop(0,'#556261');fill.addColorStop(.31,'#afc1be')
+    fill.addColorStop(.65,'#8e9c92');fill.addColorStop(1,'#475353')
+    c.fillStyle=fill;c.fillRect(0,0,256,256)
+    c.save();c.filter='blur(6px)'
+    c.fillStyle='#2e3c4399'
+    c.beginPath();c.moveTo(-20,110);c.lineTo(276,224)
+    c.lineTo(276,255);c.lineTo(-20,138);c.fill()
+    c.fillRect(-8,150,272,8)
+    for(let x=6;x<256;x+=27)c.fillRect(x,151,7,112)
+    c.fillStyle='#ede9c1bb';c.fillRect(79,24,84,10);c.restore()
+    for(let x=0;x<256;x+=4){
+      c.fillStyle='#12211b43';c.fillRect(x,0,1,256)
+      c.fillStyle='#ecfff63b';c.fillRect(x+1,0,1,256)
+    }
+    for(let i=0;i<2500;i++){
+      c.fillStyle=i%2?'#20312b28':'#fcfff429'
+      c.fillRect(age()*256,age()*256,1,age()*3)
+    }
+    c.strokeStyle='#28292161';c.lineWidth=7;c.strokeRect(0,0,256,256)
+  })
+  const stairFront=new MeshStandardNodeMaterial({map:safetyGlass,roughness:.48,
+    emissiveMap:safetyGlass,emissive:0x171f20})
+  stairFront.colorNode=mix(materialColor,reflected,sheen.mul(.63))
+  stairFront.userData.day=0x171f20
+  stairFront.userData.evening=0xffdfb1
   const metal=new THREE.MeshStandardMaterial({roughness:.48,metalness:.22})
   const glass=new THREE.MeshStandardMaterial({roughness:.19,metalness:.28,emissive:0x101619})
   const glow=new THREE.MeshBasicMaterial()
   const cube=new THREE.BoxGeometry(),matrix=new THREE.Matrix4()
   const batches=new Map<THREE.Material,{matrix:THREE.Matrix4,color:THREE.Color}[]>()
+  const upperFloors=new THREE.Group()
+  let parent:THREE.Object3D=scene
   function batch(){
     for(const [mat,items] of batches){
       const mesh=new THREE.InstancedMesh(cube,mat,items.length)
       items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,v.color)})
       mesh.receiveShadow=true
       mesh.castShadow=mat===parapet||panels.some(p=>p===mat)||mat===render||mat===stone||mat===landing||mat===tread
-      scene.add(mesh)
+      parent.add(mesh)
     }
     batches.clear()
   }
@@ -273,7 +335,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       })
     })
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map}))
-    plane.rotation.y=angle;plane.position.set(x,y,z);scene.add(plane)
+    plane.rotation.y=angle;plane.position.set(x,y,z);parent.add(plane)
   }
   const blooms:THREE.Matrix4[]=[]
   const hues:THREE.Color[]=[]
@@ -290,8 +352,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const bays=[-25.6,-12.8,0,12.8]
   const depth=2.48
   const channel=shaded(render,2,2,.34)
-  channel.normalMap=render.normalMap
-  channel.normalScale.copy(render.normalScale)
+  const bandContext=(channel.map!.image as HTMLCanvasElement).getContext('2d')!
+  weathering(bandContext)
+  const recess=bandContext.createLinearGradient(0,0,0,512)
+  recess.addColorStop(0,'#26190771');recess.addColorStop(.15,'#2d240800')
+  recess.addColorStop(.88,'#2f261600');recess.addColorStop(1,'#352f235d')
+  bandContext.fillStyle=recess;bandContext.fillRect(0,0,512,512)
+  relief(channel,.52)
   for(const [index,x] of bays.entries()){
     const band=[0x935846,0x966448,0x985e49,0x935846][index]
     const base=2.61
@@ -308,7 +375,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const y=f*floorHeight
       box(x,y+1.43,depth+.03,4.78,2.84,.08,0x565c59,channel)
       for(const a of [-1,1]){
-        box(x+a*1.73,y+1.43,depth+.12,1.13,2.85,.19,band,channel)
+        const tint=new THREE.Color(band).multiplyScalar(.79+.23*age())
+        box(x+a*1.73,y+1.43,depth+.12,1.13,2.85,.19,tint.getHex(),channel)
         box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,0xb4ac9a,render)
       }
       windowUnit(x,y+1.54,depth+.1,1,1.94,1.92,true)
@@ -350,10 +418,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render)
   function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false){
     const frame=rand()<.18?0x857056:ivory
-    const pane=stair?0x95afb2:new THREE.Color(pick(panes)).lerp(new THREE.Color(0xd5e1e4),.66).getHex()
+    const pane=stair?(s>0?new THREE.Color(0xe4ebe2).multiplyScalar(.67+.33*age()).getHex():0x95afb2):new THREE.Color(pick(panes)).lerp(new THREE.Color(0xd5e1e4),.66).getHex()
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
-    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,stair?frosted:windows[Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))%4])
+    const glazing=stair?(s>0?stairFront:frosted):windows[Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))%4]
+    box(x,y,z+s*.106,w-.04,h-.04,.022,pane,glazing)
     box(x+w*.14,y,z+s*.133,.066,h,.063,frame)
     box(x+w*.319,y+h*.22,z+s*.133,w*.36,.048,.045,frame)
     box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
@@ -448,6 +517,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     plaque(x-.102*a,y+1.73,z,.188,.104,[String(n)],'#2e312d','#f3d9a1',-a*Math.PI/2)
   }
   for(let f=0;f<12;f++){
+    if(f===3)parent=upperFloors
     const y=f*floorHeight
     box(0,y-.09,-1.7,6.8,.18,3.4,0xbfb8a7,landing,true)
     lamp(y+2.7,-1.9)
@@ -549,6 +619,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     plaque(-.99,mid+1.58,-8.652,.53,.27,['POMIESZCZ.','TECHNICZNE'],'#f1e8c9','#272e2f')
     if(f%3===2)batch()
   }
+  batch()
+  scene.add(upperFloors)
+  parent=scene
   // The terrain extends beneath the whole building at y=0.
   box(0,.01,-1.7,6.79,.02,3.4,0xbfb8a7,landing)
   box(0,-.015,-6.1,6.79,.08,5.4,0x6a645c,landing)
@@ -570,7 +643,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   box(0,2.855,1.03,4.45,.085,2.33,0x535754)
   lamp(2.62,.89)
   for(const a of [-1,1]){
-    box(a*1.65,1.31,.154,1.49,2.62,.142,0x978c77,render)
+    box(a*1.65,1.31,.154,1.49,2.62,.142,0xb6ab95,channel)
     box(a*.947,1.2,.09,.093,2.4,.34,green)
     box(a*1.89,2.36,.636,.089,.092,1.39,green,metal,false,-.52)
     box(a*1.65,.175,.237,1.49,.35,.05,0x554f48,stone)
@@ -619,5 +692,5 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     leaf(1.6,1.12,a*.139,.041,.5,.044,handle)
     for(const y of [.892,1.347])leaf(1.6,y,a*.078,.04,.041,.132,handle)
   }
-  return {door,floorHeight}
+  return {door,floorHeight,upperFloors}
 }

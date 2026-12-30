@@ -87,7 +87,7 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    if(material===terrain)material.color.multiply(hillTint)
   }
   fog.color.set(rain?0x9caeb9:0xc2d0d5)
-  sun.intensity=rain?.82:[2.4,1.75,1.28,2.1][season]!
+  sun.intensity=rain?.82:[2.62,1.75,1.28,2.1][season]!
   fog.density=rain?(season===2?.035:.021):[.0056,.009,.014,.0068][season]!
   sun.color.set([0xffe6bf,0xffc28a,0xd4eaff,0xffefd7][season]!)
   if(period){

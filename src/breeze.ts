@@ -1,5 +1,5 @@
 import {MeshLambertNodeMaterial} from 'three/webgpu'
-import {positionLocal,uniform,uv,vec3} from 'three/tsl'
+import {cameraPosition,normalViewGeometry,positionLocal,uniform,uv,vec3} from 'three/tsl'
 import type {MeshLambertMaterial} from 'three'
 
 // Instanced transforms have already been applied to positionLocal. Sample
@@ -14,7 +14,14 @@ export function breeze(){
   const mat=new MeshLambertNodeMaterial()
   mat.map=base.map;mat.alphaTest=base.alphaTest;mat.side=base.side;mat.alphaToCoverage=base.alphaToCoverage
   const flex=leaves?p.y.clamp(0,11).mul(.0065):uv().y.pow(2).mul(.026)
-  mat.positionNode=p.add(vec3(1,.07,.33).mul(gust.mul(flex)))
+  const bent=p.add(vec3(1,.07,.33).mul(gust.mul(flex)))
+  if(leaves)mat.positionNode=bent
+  else{
+   // Both sides of a grass card share the upward-facing meadow normal.
+   mat.normalNode=normalViewGeometry
+   const fade=cameraPosition.distance(p).smoothstep(8,21)
+   mat.positionNode=bent.sub(vec3(0,fade.mul(.2),0))
+  }
   return mat
  }
  return {waving,update(dt:number,rain:boolean){

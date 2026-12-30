@@ -40,8 +40,8 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e)}
  stick.onlostpointercapture=()=>{owner=-1;input.x=input.z=0;nub.style.transform=''}
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
- for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
-  const b=document.createElement('button');b.textContent=label;b.id='key'+code
+ for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
+  const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'
   pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
   const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
   if(names[code])b.setAttribute('aria-label',names[code])

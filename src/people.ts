@@ -423,9 +423,16 @@ export function crowdRenderer(scene:THREE.Scene){
   batch.setMatrixAt(batch.count,temp)
   batch.setColorAt(batch.count++,color.setHex(tint))
  }
+ const view=new THREE.Frustum(),projection=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),2)
  return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean)=>{
+  batch.castShadow=!low
+  if(low){
+   camera.updateMatrixWorld()
+   projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+   view.setFromProjectionMatrix(projection,camera.coordinateSystem)
+  }
   shadows.count=batch.count=0
-  const limit=(low?17:25)/Math.tan(camera.fov*Math.PI/360)
+  const limit=(low?11:25)/Math.tan(camera.fov*Math.PI/360)
   for(const a of actors){
    const {root,hips,upper,head,shirt,skin,hair,shorts,sport}=a
    if(!root.visible||root.parent!==scene)continue
@@ -434,6 +441,11 @@ export function crowdRenderer(scene:THREE.Scene){
    // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
    // raised interiors, riders and airborne players.
    const pos=root.position
+   hips.visible=!far
+   if(low&&far){
+    body.center.copy(pos);body.center.y+=1
+    if(!view.intersectsSphere(body))continue
+   }
    if(shadows.count<=381&&distance<38**2&&pos.y>=-.025&&pos.y<.09&&!root.userData.pose&&!root.userData.window){
     contact(pos.x,pos.z,1.08)
     if(distance<12**2)for(const knee of a.knees){
@@ -441,7 +453,6 @@ export function crowdRenderer(scene:THREE.Scene){
      if(foot.y<.15)contact(foot.x,foot.z,.35)
     }
    }
-   hips.visible=!far
    if(!far)continue
    root.updateWorldMatrix(true,true)
    segment(hips,0,0,.4,.27,.29,shorts)
