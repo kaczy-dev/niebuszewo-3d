@@ -597,7 +597,7 @@ async function init(){
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
-  updateDetail(camera.position,low)
+  updateDetail(camera.position,low,camera.fov)
   updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
@@ -670,6 +670,7 @@ async function init(){
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
+ if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  if(params.has('qa'))Object.assign(window,{qa:{metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }

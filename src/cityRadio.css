@@ -1,0 +1,34 @@
+#cityRadio{--dial:#ffd17b;box-sizing:border-box;width:min(400px,94vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:20px;border:1px solid #708b85;border-top:4px solid var(--dial);border-radius:15px;background:linear-gradient(155deg,#204747,#0e252a 60%);color:#fff7e6;box-shadow:0 12px 70px #0009;font:15px/1.35 Arial,sans-serif}
+#cityRadio::backdrop{background:#031115a6}
+#cityRadio .radio-head,#cityRadio .radio-scale,#cityRadio .radio-level{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#cityRadio small,#cityRadio .radio-screen b{color:var(--dial);font:bold 11px/1.3 Arial,sans-serif;letter-spacing:1.55px;text-transform:uppercase}
+#cityRadio h2{margin:0;font:italic 700 31px/1.1 Georgia,serif;color:#fff4d8}
+#cityRadio strong{color:var(--dial)}
+#cityRadio button{box-sizing:border-box;min-height:44px;padding:8px 4px;color:#fffbef;background:#233e41;border:1px solid #557171;border-radius:8px;font:bold 14px Arial,sans-serif;cursor:pointer}
+#cityRadio button:focus-visible,#cityRadio input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#cityRadio button:hover:enabled{background:#395958}
+#cityRadio button:disabled{opacity:.55;cursor:default}
+#cityRadio .radio-close{width:44px;font-size:23px}
+#cityRadio .radio-scale{position:relative;margin:15px 0 8px;padding:0 4px 10px;color:#e3ddbd;font:12px monospace;background:repeating-linear-gradient(90deg,#94a89c 0 1px,transparent 1px 3.125%) bottom/100% 7px no-repeat}
+#cityRadio .radio-scale:after{content:'';position:absolute;inset:auto auto -2px calc(50% - 1px);width:3px;height:12px;background:#fd9e50;box-shadow:0 0 8px #faab61}
+#cityRadio .radio-screen{padding:14px;background:#081e21;border-radius:9px;box-shadow:inset 0 1px 8px #0008;border:1px solid #435956}
+#cityRadio .radio-screen b:before{display:inline-block;content:'';width:7px;height:7px;border-radius:50%;background:#697770;margin-right:8px}
+#cityRadio.on-air .radio-screen b:before{background:#ffb653;box-shadow:0 0 7px #ffc14d}
+#cityRadio .radio-song{overflow-wrap:anywhere;font-weight:bold;margin:5px 0}
+#cityRadio .radio-report{font-size:14px;color:#c7e3dc}
+#cityRadio .radio-controls,#cityRadio .radio-source{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#cityRadio .radio-play,#cityRadio .radio-play:hover:enabled{background:var(--dial);color:#092025}
+#cityRadio .radio-level{font-size:13px;font-weight:bold;min-height:44px}
+#cityRadio .radio-level output{width:36px;text-align:right;color:var(--dial)}
+#cityRadio input[type=range]{accent-color:var(--dial);min-width:0;flex:1;touch-action:none;height:38px;margin:0}
+#cityRadio .radio-source{grid-template-columns:1fr 1fr;margin-top:0}
+#cityRadio .radio-help{margin-top:12px;color:#bdd1ce;font-size:12px}
+@media(max-height:500px) and (min-width:550px){
+ #cityRadio{width:min(690px,95vw);padding:13px}
+ #cityRadio[open]{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;align-items:center}
+ #cityRadio .radio-head{grid-column:1/-1}
+ #cityRadio .radio-screen{grid-row:2/5;align-self:stretch}
+ #cityRadio .radio-scale{display:none}
+ #cityRadio .radio-controls,#cityRadio .radio-help{margin-top:0}
+ #cityRadio .radio-help{grid-column:1/-1}
+}

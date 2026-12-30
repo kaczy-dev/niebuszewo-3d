@@ -57,6 +57,31 @@ try{
   return {calls:Math.round(calls/72),triangles:Math.round(triangles/72),peak}
  })
  console.log('360°',sweep)
+ // Walk along the pavement in fixed-step simulation. Discard warmup frames.
+ await warp(-18,11,Math.PI)
+ await p.keyboard.down('w')
+ try{
+  await p.waitForFunction(()=>qa.state().speed>3.5)
+  const walk=await p.evaluate(async()=>{
+   const start=qa.state().z
+   let calls=0,total=0,peak=0
+   const frameTimes=[]
+   let previous=performance.now()
+   for(let i=0;i<120;i++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const now=performance.now()
+    frameTimes.push(now-previous);previous=now
+    const sample=qa.metrics()
+    calls+=sample.calls;total+=sample.triangles
+    peak=Math.max(peak,sample.triangles)
+   }
+   frameTimes.sort((a,b)=>a-b)
+   return {metres:+(qa.state().z-start).toFixed(2),p95:Math.round(frameTimes[113]),calls:Math.round(calls/120),triangles:Math.round(total/120),peak}
+  })
+  console.log('walk',walk)
+  assert.ok(walk.metres>1,'Player blocked on pavement')
+  await shot('profile-walk')
+ }finally{await p.keyboard.up('w')}
  await warp(-33,11,Math.PI/2)
  await p.evaluate(()=>qa.look(-.24))
  await p.waitForTimeout(350)

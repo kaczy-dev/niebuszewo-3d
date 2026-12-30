@@ -1,0 +1,21 @@
+Dane przestrzenne trybu miejskiego Szczecina
+
+© OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+
+Baza pochodna obejmuje plik index.json oraz kafle JSON w tym katalogu.
+Udostępniamy ją na licencji Open Data Commons Open Database License
+(ODbL) 1.0, której pełny tekst znajduje się pod adresem
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Źródłem jest wyciąg danych OpenStreetMap dla Szczecina z serwisu BBBike.
+https://download.bbbike.org/osm/bbbike/Szczecin/Szczecin.osm.geojson.xz
+
+Skrypt tools/city.py wybiera obiekty przecinające obszar gry, przelicza
+współrzędne na lokalny układ metryczny, upraszcza atrybuty, szacuje
+brakujące wysokości i szerokości, a następnie zapisuje indeks i kafle
+o boku 640 m. Dane opisują współczesny układ miasta. Pokrycie zależy
+od dostępności obiektów w wyciągu i filtrów zastosowanych w skrypcie.
+
+Ta informacja dotyczy bazy danych geograficznych. Pozostałe materiały
+gry mają odrębne warunki użytkowania.

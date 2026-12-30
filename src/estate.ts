@@ -94,7 +94,31 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
     const divisions=material===grass?64:1
-    const g=new THREE.PlaneGeometry(w,d,divisions,divisions),uv=g.attributes.uv
+    const walkway=material===paving
+    const vertical=d>w
+    const along=Math.min(48,Math.ceil(Math.max(w,d)/3))
+    const g=new THREE.PlaneGeometry(w,d,walkway?(vertical?4:along):divisions,walkway?(vertical?along:4):divisions),uv=g.attributes.uv
+    if(walkway){
+      // A narrow weathered strip along both edges, with varying width and
+      // staining. Preserve the world-space texture scale after moving vertices.
+      const tone=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
+      const p=g.attributes.position
+      for(let i=0;i<uv.count;i++){
+        const side=vertical?uv.getX(i):uv.getY(i)
+        const t=vertical?p.getY(i)-z:p.getX(i)+x
+        const damp=.5+.3*Math.sin(t*.92+x)+.2*Math.sin(t*2.7+z)
+        const band=(.08+.22*damp)/Math.min(w,d)
+        if(side===.25||side===.75){
+          const u=side<.5?band:1-band
+          if(vertical){uv.setX(i,u);p.setX(i,w*(u-.5))}
+          else{uv.setY(i,u);p.setY(i,d*(u-.5))}
+        }
+        const edge=side===0||side===1
+        const shade=edge?.72-.26*damp:1-.06*damp
+        tone.setXYZ(i,shade,shade+(edge?.055:0),shade*(edge?.78:.97))
+      }
+      g.setAttribute('color',tone);material.vertexColors=true
+    }
     if(material===grass){
       const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
       for(let i=0;i<uv.count;i++){
@@ -580,6 +604,31 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       part(grassCard,blades,x+dx,h*.17,z+dz,h*2.3,h*.45,1,0xc3c6a9,angle+j,-.21)
     }
   }
+  const slat=new THREE.MeshStandardMaterial({roughness:.83,map:texture(512,(c,s)=>{
+    c.fillStyle='#e3e3da';c.fillRect(0,0,s,s)
+    // Keep wear independent of the random seed used for layout.
+    let state=405
+    const next=()=> (state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296
+    for(let i=0;i<850;i++){
+      const y=next()*s
+      c.fillStyle=next()<.55?'#76634542':'#ffffeb4a'
+      c.fillRect(next()*s-36,y,6+next()*145,1+next()*3)
+    }
+    for(const y of [0,s-4])for(let i=0;i<80;i++){
+      c.fillStyle='#977a5980';c.fillRect(next()*s,y-next()*9,3+next()*33,3+next()*14)
+    }
+    for(const x of [61,451]){
+      c.fillStyle='#413d34';c.fillRect(x-2,226,5,60)
+      c.fillStyle='#c8c0ab';c.fillRect(x-1,232,3,44)
+    }
+  })})
+  const plank=cube.clone()
+  const grainUV=plank.attributes.uv
+  // The long axis is local Z on both the seat and the upright boards.
+  for(let i=0;i<grainUV.count;i++){
+    const p=plank.attributes.position,n=plank.attributes.normal
+    if(!n.getZ(i))grainUV.setXY(i,p.getZ(i)+.5,(n.getY(i)?p.getX(i):p.getY(i))+.5)
+  }
   function bench(x:number,z:number){
     const sign=Math.sign(x),wood=pick([0x48705a,0x9f4f2f,0x467368])
     solid(x,.46,z,.64,.92,2.08)
@@ -588,8 +637,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       box(x,.2,z+s*.8,.52,.4,.14,0xb5b0a7,0,stone)
       box(x+sign*.25,.62,z+s*.8,.05,.69,.07,0x404039)
     }
-    for(let i=0;i<4;i++)box(x+(i-1.5)*.136,.433,z,.119,.067,2.09,wood,0,stone)
-    for(let i=0;i<3;i++)box(x+sign*.218,.65+i*.135,z,.055,.116,2.09,wood,0,stone)
+    for(let i=0;i<4;i++)part(plank,slat,x+(i-1.5)*.136,.433,z,.119,.067,2.09,wood)
+    for(let i=0;i<3;i++)part(plank,slat,x+sign*.218,.65+i*.135,z,.055,.116,2.09,wood)
   }
   for(const sign of [-1,1]){
     for(const z of [14,27,37,48])bench(20*sign,z)
@@ -974,6 +1023,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   shadow(27,34,1.43,3.35)
   const wind=breeze()
   const patches:THREE.InstancedMesh[]=[]
+  const crowns:THREE.InstancedMesh[]=[],sprigs:THREE.InstancedMesh[]=[]
   const detailShadows:THREE.InstancedMesh[]=[]
   const leavesInWind=wind.waving(foliage,true),grassInWind=wind.waving(blades,false)
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
@@ -988,13 +1038,26 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.matrixAutoUpdate=false
       mesh.computeBoundingSphere()
       if(mat===blades)patches.push(mesh)
+      if(geo===volume)crowns.push(mesh)
+      if(geo===spray||geo===twig)sprigs.push(mesh)
       if(mesh.castShadow&&(geo===twig||geo===wheels||geo===tyre||geo===cube&&mat===paint&&ids.every(id=>mats[id].getMaxScaleOnAxis()<4.5)))
         detailShadows.push(mesh)
       scene.add(mesh)
     }
   }
   let previousLow=false
-  function updateDetail(eye:THREE.Vector3,low:boolean){
+  function updateDetail(eye:THREE.Vector3,low:boolean,fov:number){
+    // Use the nearest edge of each cluster so close trees retain their
+    // silhouette. A zoomed lens restores detail before the player approaches.
+    const magnification=Math.max(1,.74/Math.tan(fov*Math.PI/360))
+    for(const mesh of crowns){
+      const limit=(mesh.geometry===volume?36:31)*magnification
+      mesh.geometry=low&&mesh.boundingSphere!.distanceToPoint(eye)>limit?distantVolume:volume
+    }
+    for(const mesh of sprigs){
+      const range=(mesh.visible?52:46)*magnification
+      mesh.visible=!low||mesh.boundingSphere!.distanceToPoint(eye)<range
+    }
     if(previousLow!==low){
       for(const mesh of detailShadows)mesh.castShadow=!low
       previousLow=low

@@ -1,6 +1,32 @@
 # Niebuszewo 3D
 
-[Zagraj w przeglądarce](https://niebuszewo-3d.vercel.app/)
+[Zwiedzaj Szczecin](https://niebuszewo-3d.vercel.app/) · [Zagraj w klasyczne Niebuszewo](https://niebuszewo-3d.vercel.app/?classic=1)
+
+## Szczecin w trybie miejskim
+
+Pod adresem `/` możesz zwiedzać miasto pieszo lub samochodem. **WASD** steruje ruchem, **Shift** pozwala biec, a **F** przełącza między spacerem a jazdą. Naciśnij **M** lub dotknij minimapy, aby otworzyć plan miasta. Przeciągnij mapę i wskaż punkt, do którego chcesz się przenieść.
+
+Klawisz **T** otwiera fikcyjne radio Szczecin 96. Serwis podaje miejsce i czas. Jeśli na urządzeniu jest zainstalowany polski głos, odczyta też komunikaty. Przycisk **Moje pliki** pozwala odtwarzać własne nagrania z urządzenia.
+
+### Zasięg i dokładność
+
+Gra korzysta ze współczesnych danych © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) na licencji [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Klimat lat 90. jest interpretacją artystyczną. Skrypt wybiera obiekty z prostokąta około 26,5 × 26 km wokół Szczecina. Zasięg zależy od wyciągu BBBike i dostępności danych. Prostokąt wykracza miejscami poza granice administracyjne i może pomijać części miasta.
+
+Teren jest płaski. Przy brakujących wymiarach skrypt szacuje wysokości budynków na podstawie liczby kondygnacji lub typu zabudowy, a szerokości ulic według klasy drogi. Obrysy pomijają wewnętrzne dziedzińce. Część tuneli i dużych zbiorników wodnych może być niewidoczna.
+
+### Ponowne tworzenie danych
+
+Pobierz [wyciąg Szczecina z BBBike](https://download.bbbike.org/osm/bbbike/Szczecin/Szczecin.osm.geojson.xz) i umieść skompresowany plik w katalogu projektu. W tym katalogu uruchom skrypt w Pythonie 3. Wystarczy biblioteka standardowa z modułem `lzma`.
+
+```sh
+python tools/city.py Szczecin.osm.geojson.xz
+```
+
+Wynikiem są indeks `public/szczecin/index.json` i kafle o boku 640 m. Kolejne wydania wyciągu mogą zawierać inne dane. Przy udostępnianiu bazy zachowaj [informację o źródle i licencji](public/szczecin/LICENCE.txt).
+
+## Klasyczne Niebuszewo
+
+Otwórz `/?classic=1`, aby wrócić do osiedla z zadaniami i interakcjami opisanymi poniżej.
 
 Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra solo lub online dla maksymalnie pięciu osób na komputerze i telefonie.
 
