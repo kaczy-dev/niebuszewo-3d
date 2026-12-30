@@ -1,4 +1,5 @@
 import './style.css'
+import {wardrobe} from './wardrobe'
 import {motion} from './motion'
 import {room,botSlots,red} from './room'
 import {cameraRig} from './camera'
@@ -108,13 +109,15 @@ async function init(){
   if(!playing||!e.deltaY)return
   e.preventDefault();zoom(-T.MathUtils.clamp(e.deltaY*(e.deltaMode?.04:.0016),-.24,.24))
  },{passive:false})
- const peers=Array.from({length:5},(_,i)=>{
+ const clothes=wardrobe(scene,()=>draw(0))
+ const kits=Array.from({length:5},(_,i)=>{
   const model=person(red(i)?0xc03126:0x2864c0);model.visible=false;scene.add(model);return model
  })
+ const peers=kits.slice()
  const tour:Goal[]=[['Pub',-27,14],['Balkon',-124,33],['Szkoła',82,74]]
  let visited=0,previousVisit=0
  let networkBall:number[]|undefined
- const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0],()=>{
+ const lobby=room(()=>[feet.x,feet.y,feet.z,atPitch()?yaw:avatar.rotation.y-Math.PI,avatar.userData.speed||0,avatar.userData.air||0,avatar.userData.squat||0,clothes.selected],()=>{
   const b=sport.ball.translation()
   return {ball:[b.x,b.y,b.z],bots:team.map(m=>[m.position.x,m.position.z,m.rotation.y,m.userData.speed||0]),
    match:sport.playing,score:sport.score.split(':').map(Number),season:climate.season,rain:climate.rain,door:open,visited}
@@ -162,6 +165,11 @@ async function init(){
     if(sport.playing)team[seat].position.set(p[0],p[1],p[2])
    }
    if(visible&&p){
+    const outfit=sport.playing?kits[i]:clothes.model(i,p[7])
+    if(outfit!==m){
+     m.visible=false
+     peers[i]=m=outfit
+    }
     const t=m.visible?1-Math.exp(-delta*17):1
     m.position.x+=(p[0]-m.position.x)*t;m.position.y+=(p[1]-m.position.y)*t;m.position.z+=(p[2]-m.position.z)*t
     const angle=p[3]+Math.PI-m.rotation.y
@@ -391,7 +399,7 @@ async function init(){
  let fps=0,prev=performance.now(),sec=0,count=0
  function draw(delta:number){
   const level=Math.max(0,Math.round(feet.y/floorHeight))
-  const hero=red(lobby.slot)?redHero:blueHero
+  const hero=sport.playing?(red(lobby.slot)?redHero:blueHero):clothes.model(-1,clothes.selected)
   if(hero!==avatar){avatar.visible=false;avatar=hero}
   avatar.position.lerpVectors(last,feet,Math.min(1,elapsed/dt))
   const standing=!fleet.moving&&!climate.sledding&&!city.sitting
@@ -428,7 +436,7 @@ async function init(){
   map(feet,rig.heading,climate.active?climate.goal:city.goal,!sport.playing&&hints,lobby.players,lobby.slot)
   animatePeople(delta,avatar,rig.close)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
-  env(delta,camera,feet,torch,level)
+  env(delta,camera,feet,torch,level,climate.rain)
   if(notice<=0)msg('#notice','')
   el('#score').hidden=!sport.playing
   msg('#score',lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
@@ -465,6 +473,11 @@ async function init(){
  function frame(now:number){
   requestAnimationFrame(frame)
   const diff=now-prev;prev=now
+  if(clothes.open){
+   clothes.preview(Math.min(.05,diff/1000))
+   renderer.render(clothes.studio,clothes.lens)
+   return
+  }
   if(!playing)return
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
   sec+=diff;count++;if(sec>=1000){fps=Math.round(count*1000/sec);count=sec=0}
@@ -476,9 +489,10 @@ async function init(){
  el('#online').addEventListener('close',()=>{seasonUI();el('#quit').hidden=!sport.playing||lobby.guest})
  world.step();seasonUI();draw(0)
  el('#room').removeAttribute('disabled')
+ el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
  msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
- if(params.has('qa'))Object.assign(window,{qa:{warp,run:()=>menu(false),clear:()=>frames.length=0,state:()=>({visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{warp,run:()=>menu(false),clear:()=>frames.length=0,state:()=>({outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,address:entry?.[0],vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

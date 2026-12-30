@@ -28,6 +28,10 @@ W menu wybierz porę roku, pogodę i wydarzenie. Zimą A i D lub drążek steruj
 
 [Tarczowa 1](https://sprawdzadres.pl/zachodniopomorskie/szczecin/tarczowa/1) posłużyła za odniesienie dla zabudowy. [SP 35 przy Świętoborzyców 40](https://nabor.pcss.pl/szczecin/szkolapodstawowa/Info/89189) została przesunięta bliżej podwórka, ponieważ [odległość od Łuczniczej 43](https://sprawdzadres.pl/zachodniopomorskie/szczecin/lucznicza/43) przekracza zasięg mapy. Gra obejmuje fragment ulicy. Budynki i górka są autorskimi modelami.
 
+## Postać i stroje
+
+W menu wybierz **Postać**, a następnie użyj strzałek. Przeciągnij palcem po podglądzie, żeby obrócić model. **Wybierz strój** zapisuje wygląd w przeglądarce. Znajomi widzą go na osiedlu. Na czas meczu gracz zakłada koszulkę drużyny.
+
 ## Kamera
 
 **G** lub **Z góry** przełącza między widokiem z lotu ptaka a poprzednim ustawieniem. V przechodzi do następnego widoku, Shift+V do poprzedniego. Klawisze 1–5 wybierają kolejno widok z oczu, zza pleców, znad ramienia, szeroki i z góry. W samochodzie pierwszy widok jest z dachu.

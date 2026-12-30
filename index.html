@@ -11,7 +11,7 @@
 <section><div class="date"><i></i> <span id="date">LATO 1996</span></div>
 <h1>Niebuszewo</h1>
 <p id="subtitle">Łucznicza 43</p>
-<div class="buttons"><button id="go" disabled>Wczytywanie…</button><button id="help">Sterowanie i kamera</button><button disabled id="room">Multiplayer</button><button id="quit" hidden>Opuść mecz</button></div>
+<div class="buttons"><button id="go" disabled>Wczytywanie…</button><button id="help">Sterowanie i kamera</button><button disabled id="room">Multiplayer</button><button disabled id="dress">Postać</button><button id="quit" hidden>Opuść mecz</button></div>
 <div class="buttons events"><button disabled id="season">Pora roku · Lato ↻</button><button disabled id="weather">Pogodnie</button><button disabled id="event">▶ Sztafeta podwórkowa</button></div>
 </section>
 <aside hidden><h2>Sterowanie i kamera</h2>
@@ -28,6 +28,10 @@
 <div class="mobileHelp">Kamera przełącza pięć widoków. Przycisk „Z góry” włącza widok z lotu ptaka i pozwala wrócić. Rozsuń dwa palce na scenie, aby przybliżyć obraz. Użyj + lub −, a przyciskiem ⟲ wycentruj kamerę. Lewy drążek steruje ruchem. Przesuń po prawej stronie, żeby się rozejrzeć. Wybierz Cele i podążaj za złotą linią. Przycisk akcji zmienia się przy postaciach i obiektach.</div><dl><dt>WASD · Shift</dt><dd>Ruch i bieg</dd><dt>Mysz</dt><dd>Rozglądanie i celowanie</dd><dt>Spacja · Ctrl</dt><dd>Skok i kucanie</dd><dt>E</dt><dd>Drzwi, rozmowa, pojazd, spray, mecz</dd><dt>LPM</dt><dd>Przytrzymaj i puść, aby strzelić</dd><dt>PPM</dt><dd>Podanie</dd><dt>G</dt><dd>Widok z góry lub powrót</dd><dt>V · 1–5</dt><dd>Zmień widok lub wybierz go bezpośrednio</dd><dt>Kółko · + / −</dt><dd>Przybliż lub oddal</dd><dt>0</dt><dd>Wycentruj i przywróć zoom</dd><dt>B · C</dt><dd>Zmień ramię · przytrzymaj, aby spojrzeć za siebie</dd><dt>Strzałki</dt><dd>Rozglądanie bez myszy</dd><dt>Spacja w pojeździe</dt><dd>Hamulec</dd><dt>R</dt><dd>Przywołanie piłki w treningu</dd><dt>F · M</dt><dd>Latarka i dźwięk</dd><dt>Q · E</dt><dd>Cele i umiejętności · akcja</dd><dt>H · P</dt><dd>Podpowiedzi i radar · licznik FPS</dd><dt>W/S · A/D</dt><dd>Gaz i hamulec · skręt pojazdu lub sanek</dd><dt>Esc</dt><dd>Pauza</dd></dl><button id="back">Wróć</button></aside>
 <footer><span id="status">Przygotowywanie osiedla…</span><button id="quality">Grafika · wysoka</button></footer>
 </main>
+<div id="closet" hidden>
+<button id="cancelLook">Wróć</button>
+<div class="looks"><button id="previousLook" aria-label="Poprzedni strój">‹</button><strong id="outfit"></strong><button id="nextLook" aria-label="Następny strój">›</button></div>
+<button id="wear">Wybierz strój</button></div>
 <dialog id="online">
 <small>NIEBUSZEWO · ONLINE</small><h2>Pokój dla 5 osób</h2>
 <p>Utwórz pokój i podaj kod znajomym. Gospodarz wybiera pogodę i rozpoczyna mecz na boisku. Musi mieć otwartą grę. Wspólne zadanie „Razem” polega na odwiedzeniu pubu, balkonu i szkoły w dowolnej kolejności.</p>

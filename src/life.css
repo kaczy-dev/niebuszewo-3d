@@ -140,3 +140,14 @@
  .mobile.leftHand #stick{right:10px}
  .mobile.leftHand .actions{left:6px}
 }
+
+#closet{position:fixed;inset:0;touch-action:none;user-select:none;background:radial-gradient(ellipse at center,transparent 35%,#040e1966)}
+#closet button{min-width:48px;min-height:44px;padding:10px 15px}
+#cancelLook{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+.looks,#wear{position:absolute;left:50%;transform:translateX(-50%)}
+.looks{top:max(9vh,48px);display:flex;align-items:center;gap:12px;white-space:nowrap}
+#outfit{min-width:166px;text-align:center;font-size:17px}
+#wear{bottom:max(4vh,env(safe-area-inset-bottom));background:#ffc361;color:#18272a;border:none;white-space:nowrap}
+@media(orientation:landscape){.looks{top:3vh}#wear{bottom:2vh}}
+@media(max-height:500px) and (orientation:landscape){.looks{top:4px}#wear{left:auto;right:max(12px,env(safe-area-inset-right));bottom:12px;transform:none}}
+@media(orientation:portrait){.mobile #menu #dress{grid-column:1/-1}}

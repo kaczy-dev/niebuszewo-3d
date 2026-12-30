@@ -9,6 +9,11 @@ async function game(mobile){
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  await page.goto((process.argv[2]||'http://127.0.0.1:4195')+'/?qa=1',{waitUntil:'domcontentloaded'})
  await page.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+ if(mobile){
+  await page.locator('#dress').tap()
+  await page.locator('#nextLook').tap()
+  await page.locator('#wear').tap()
+ }
  await page.locator('#room').click()
  return page
 }
@@ -20,7 +25,8 @@ try{
  await guest.locator('#online input').fill(code);await guest.locator('#join').click()
  try{await guest.locator('#enter').waitFor()}catch(e){console.log(await guest.locator('#online output').innerText());throw e}
  await host.waitForFunction(()=>qa.state().clients.length===2)
- console.log('Room joined')
+ await host.waitForFunction(()=>qa.state().clients.some(([id,pose])=>id===1&&pose[7]===1))
+ console.log('Room joined, outfit received')
  await guest.addScriptTag({path:'node_modules/peerjs/dist/peerjs.min.js'})
  const slots=await guest.evaluate(async code=>{
   const result=[]
@@ -31,7 +37,7 @@ try{
     testPeers.push(peer)
     const timeout=setTimeout(()=>fail(Error('peer timeout')),15000)
     peer.on('open',()=>{
-     const c=peer.connect('niebo96-v2-'+code,{reliable:true,serialization:'json'})
+     const c=peer.connect('niebo96-v3-'+code,{reliable:true,serialization:'json'})
      c.on('data',d=>{if(d.type==='welcome'||d.type==='full'){clearTimeout(timeout);ok(d.slot??d.type)}})
     })
    })

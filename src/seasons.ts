@@ -66,7 +66,17 @@ export function weather(scene:T.Scene,solid:Solid){
  streaks.setAttribute('position',new T.BufferAttribute(lines,3))
  const shower=new T.LineSegments(streaks,new T.LineBasicMaterial({color:0xb8d8e6,transparent:true,opacity:.46}))
  shower.frustumCulled=false;scene.add(shower)
+ const surfaces=new Set<T.MeshStandardMaterial>()
+ scene.traverse(o=>{
+  if(o instanceof T.Mesh&&o.material?.userData?.dryRoughness)surfaces.add(o.material)
+ })
  function lighting(){
+  const wet=rain&&season!==2
+  for(const material of surfaces){
+   material.roughness=wet?material.userData.dryRoughness*.48:material.userData.dryRoughness
+   material.color.set(wet?0xbdc7cf:0xffffff)
+  }
+  fog.color.set(rain?0x9caeb9:0xdce6e6)
   sun.intensity=rain?.82:[2.4,1.75,1.28,2.1][season]!
   fog.density=rain?(season===2?.035:.021):[.008,.012,.017,.009][season]!
   fall.material.size=rain&&season===2?.128:[.02,.105,.068,.07][season]!

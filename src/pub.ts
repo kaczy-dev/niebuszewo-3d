@@ -108,6 +108,7 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
    p.visible=d<54
    if(d<9)p.rotation.y=Math.atan2(feet.x-p.position.x,feet.z-p.position.z)
    const m=labels[i];m.position.x=p.position.x;m.position.z=p.position.z;m.visible=d<(hidden>=0&&i===2?3:9);m.rotation.y=yaw
+   m.scale.setScalar(T.MathUtils.clamp(d*.21,.29,1))
   })
  }
 }

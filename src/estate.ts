@@ -54,6 +54,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const grass=groundMaterial('leafy_grass',.96,.79)
   const asphalt=groundMaterial('asphalt_02',.87,.63)
   const paving=groundMaterial('concrete_pavement_02',.92,.68)
+  for(const mat of [grass,asphalt,paving])mat.userData.dryRoughness=mat.roughness
   const concrete=texture(512,(c,s)=>{
     mottled(c,s,'#ede7da')
     for(let i=0;i<600;i++){

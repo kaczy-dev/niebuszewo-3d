@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {positionLocal, mix, color, float, mx_noise_float} from 'three/tsl'
+import {positionLocal, mix, color, float, mx_noise_float, uniform, vec3} from 'three/tsl'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {person} from './people'
 
@@ -8,9 +8,15 @@ export async function environment(scene:T.Scene){
  scene.fog=new T.FogExp2(0xdce6e6,.008)
  const skyMaterial=new MeshBasicNodeMaterial()
  const dir=positionLocal.normalize(), height=dir.y.max(0)
- const uv=dir.div(height.add(.09)).mul(3)
+ const overcast=uniform(0)
+ const drift=uniform(0)
+ const uv=dir.div(height.add(.09)).mul(3).add(vec3(drift,0,drift.mul(.28)))
  const cloud=mx_noise_float(uv).add(mx_noise_float(uv.mul(3)).mul(.27)).smoothstep(.05,.52)
- skyMaterial.colorNode=mix(mix(color(0xe4ebe7),color(0x508ac9),height.pow(.58)),color(0xfffcf4),cloud.mul(float(1).sub(height.mul(.4))))
+ const clear=mix(mix(color(0xe4ebe7),color(0x508ac9),height.pow(.58)),color(0xfffcf4),cloud.mul(float(1).sub(height.mul(.4))))
+ const light=dir.dot(vec3(.534,.728,.432).normalize()).max(0)
+ const halo=color(0xffe7af).mul(light.pow(32).mul(.42).add(light.pow(640).mul(1.7)))
+ const clouds=mix(color(0x687988),color(0xc0c9cd),cloud)
+ skyMaterial.colorNode=mix(clear.add(halo),clouds,overcast)
  skyMaterial.side=T.BackSide;skyMaterial.fog=false;skyMaterial.depthWrite=false
  const sky=new T.Mesh(new T.SphereGeometry(290,40,18),skyMaterial)
  sky.renderOrder=-5
@@ -32,7 +38,10 @@ export async function environment(scene:T.Scene){
   return {model,t:[9,52,2,27,19,43][i]!,axis:i<2?'x':'z',v:i%2?1.13:-.92}
  })
  const sunOffset=new T.Vector3(34,43,22)
- return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number)=>{
+ return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean)=>{
+  drift.value+=dt*(rain?.042:.012)
+  overcast.value=rain?.94:0
+  ambient.intensity=rain?1.26:1.56
   sky.position.copy(camera.position)
   const target=sun.target.position
   if(target.distanceTo(feet)>4||sun.position.lengthSq()===0){
