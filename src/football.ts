@@ -1,5 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {mix,positionWorld,texture,vec2,vec3} from 'three/tsl'
+import {rigidParts} from './rigidParts'
 import {groundLayer} from './ground'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -91,18 +92,15 @@ function pitch(scene:THREE.Scene,solid:Solid,lawn?:THREE.Texture|null) {
   surface.position.set(0,.014,30)
   groundLayer(surface,.014)
   scene.add(surface)
-  const paint = new THREE.MeshStandardMaterial({color:0xece9d3})
-  const rust = new THREE.MeshStandardMaterial({color:0x985032})
+  const paint=0xece9d3,rust=0x985032
+  const posts=rigidParts(new THREE.CylinderGeometry(1,1,1,10),new THREE.MeshStandardMaterial())
   const cord = new THREE.LineBasicMaterial({color:0xcac1a3,transparent:true,opacity:.54})
   for(const s of [-1,1]) {
     const z=30+s*17
     function pipe(x:number,y:number,depth:number,length:number,axis:'x'|'y'|'z',r=.067,mat=paint) {
-      const tube=new THREE.Mesh(new THREE.CylinderGeometry(r,r,length,10),mat)
-      tube.position.set(x,y,z+s*depth)
+      const tube=posts.add(mat,x,y,z+s*depth,r,length,r)
       if(axis==='x') tube.rotation.z=Math.PI/2
       if(axis==='z') tube.rotation.x=Math.PI/2
-      tube.castShadow=true
-      scene.add(tube)
     }
     const net:number[]=[]
     for(const x of [-2.5,2.5]) {
@@ -127,6 +125,7 @@ function pitch(scene:THREE.Scene,solid:Solid,lawn?:THREE.Texture|null) {
     }
     for(let i=0;i<=15;i++) net.push(-2.5,i*2.2/15,z+s,2.5,i*2.2/15,z+s)
     for(let i=0;i<=7;i++) net.push(-2.5,2.2,z+s*i/7,2.5,2.2,z+s*i/7)
+    posts.finish(scene)
     const geo=new THREE.BufferGeometry()
     geo.setAttribute('position',new THREE.Float32BufferAttribute(net,3))
     scene.add(new THREE.LineSegments(geo,cord))

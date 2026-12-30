@@ -43,8 +43,14 @@ export function motion(){
  }
  function resolve(actual:{x:number,z:number},dt:number,impact:number){
   // Drop blocked momentum while preserving motion parallel to a wall.
-  if(Math.abs(actual.x)<Math.abs(velocity.x*dt)*.5)velocity.x=actual.x/dt
-  if(Math.abs(actual.z)<Math.abs(velocity.z*dt)*.5)velocity.z=actual.z/dt
+  const dx=actual.x/dt-velocity.x,dz=actual.z/dt-velocity.z
+  const correction=dx*dx+dz*dz
+  if(correction>.0025){
+   // Project along the collision correction instead of clipping world axes.
+   // Cap the impulse so depenetration cannot launch a stationary character.
+   const fraction=clamp(-(velocity.x*dx+velocity.z*dz)/correction,0,1)
+   velocity.x+=dx*fraction;velocity.z+=dz*fraction
+  }
   if(impact>2.6){compression=Math.min(1,impact/6);air=0}
   slide=Math.hypot(actual.x,actual.z)/dt
  }

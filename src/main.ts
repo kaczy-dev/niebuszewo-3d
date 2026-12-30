@@ -56,7 +56,7 @@ async function init(){
  }
  solid(0,-.5,0,300,1,300)
  for(const i of [-150,150]){solid(i,5,0,.4,10,300);solid(0,5,i,300,10,.4)}
- const {lawn,wind}=estate(scene,solid)
+ const {lawn,wind,updateDetail}=estate(scene,solid)
  const {door,floorHeight,upperFloors}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
  const renderCrowd=crowdRenderer(scene)
@@ -297,6 +297,7 @@ async function init(){
  }
  function dismount(){
   if(!fleet.moving)return
+  capsule.setRotationWrtParent({x:0,y:0,z:0,w:1})
   capsule.setShape(new R.Capsule(.57,.29))
   fleet.mount(-1);rig.context(false,false)
  }
@@ -359,7 +360,7 @@ async function init(){
    if(i>=0){
     const [,x,z]=fleet.goals[i]!
     fleet.mount(i);rig.context(true,i===0);warp(x,feet.y,z,fleet.drive(0,0,0,move));pitch=-.19
-    if(i===0)capsule.setShape(new R.Cylinder(.85,1.52))
+    if(i===0)capsule.setShape(new R.Cuboid(.81,.85,1.74))
     notify(touch?'Drążek · gaz, hamulec i skręt':'W/S gaz i hamulec · A/D skręt · E wysiądź');return
    }
   }
@@ -487,13 +488,14 @@ async function init(){
   const sprint=keys.has('ShiftLeft')?1:stick.autoSprint?T.MathUtils.smoothstep(intensity,.71,1):0
   const speed=city.riding?10:crouch?1.8:4+sprint*(3.2+city.boost)
   move.set(turn,0,k('KeyS')-k('KeyW')+stick.z).clampLength(0,1).multiplyScalar(speed).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw)
-  if(fleet.moving)yaw=fleet.drive(k('KeyW')-k('KeyS')-stick.z,turn,dt,move,keys.has('Space'))
+  const grip=inside()||atPitch()?1:climate.season===2?.62:climate.rain?.83:1
+  if(fleet.moving)yaw=fleet.drive(k('KeyW')-k('KeyS')-stick.z,turn,dt,move,keys.has('Space'),grip)
   else if(city.sitting){motor.reset(yaw);move.setScalar(0)}
   else{
-   const grip=inside()||atPitch()?1:climate.season===2?.62:climate.rain?.83:1
    const free=rig.mode!==0&&rig.mode!==2&&!atPitch()
    if(motor.update(dt,move,yaw,ground,free,grip,crouch,city.riding)){vy=4.8;ground=false}
   }
+  if(fleet.index===0)capsule.setRotationWrtParent({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)})
   if(city.riding||fleet.moving){
    if(Math.abs(feet.x)<1.6&&feet.z>0&&feet.z<1.6&&move.z<0)move.z=0
    if(Math.abs(feet.x+27)<1.6&&feet.z>10.9&&feet.z<12&&move.z>0)move.z=0
@@ -582,6 +584,7 @@ async function init(){
   renderCrowd(camera,avatar,low)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
+  updateDetail(camera.position,low)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
   if(notice<=0)msg('#notice','')

@@ -31,9 +31,14 @@ for(const mobile of [true,false]){
  assert.ok(await p.evaluate(()=>localStorage.mural96.length>500))
  for(const [i,x,z] of [[1,4,2],[0,-42,4]]){
   await warp(x,z);await hit('KeyE');assert.equal((await state()).vehicle,i)
-  await p.keyboard.down('w');await p.waitForTimeout(1200);await p.keyboard.up('w')
-  await shot('drive'+i);assert.ok((await state()).z<z-.2)
-  await p.waitForTimeout(2100);await hit('KeyE');assert.equal((await state()).vehicle,-1)
+  await p.waitForFunction(i=>document.querySelector('#place').textContent.includes(i?'KuKirin':'Samochód'),i)
+  await p.keyboard.down('w')
+  await p.waitForFunction(({z,i})=>qa.state().z<z-(i?.7:3),{z,i})
+  await shot('drive'+i)
+  await p.keyboard.down('Space')
+  await p.waitForFunction(()=>document.querySelector('#place').textContent.endsWith('· 0 km/h'))
+  await p.keyboard.up('w');await p.keyboard.up('Space')
+  await hit('KeyE');assert.equal((await state()).vehicle,-1)
  }
  await hit('Escape')
  for(let n=0;n<4;n++){
@@ -45,7 +50,12 @@ for(const mobile of [true,false]){
    assert.ok((await state()).z>=32)
   }else{
    const points=[[[-8,6],[-18,23],[-18,49],[0,56],[18,46],[18,10]],[[10,6],[23,19],[24,39],[31,49],[17,54]],[],[[-8,5],[-19,15],[-25,27],[-20,39],[-14,51]]]
-   for(const [x,z] of points[n])await warp(x,z)
+   const route=points[n]
+   for(const [i,[x,z]] of route.entries()){
+    await warp(x,z)
+    await p.waitForFunction(({step,count})=>step===count?!qa.state().event:
+     document.querySelector('#action').textContent.includes(step+'/'+count),{step:i+1,count:route.length})
+   }
    assert.ok(!(await state()).event)
   }
   await hit('Escape')

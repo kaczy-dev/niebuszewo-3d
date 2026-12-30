@@ -27,18 +27,26 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  grip.onchange=sprint.onchange=saveLayout
  const stick=pad.querySelector('#stick') as HTMLElement
  const nub=stick.firstChild as HTMLElement
+ let rect:DOMRect
  const move=(e:PointerEvent)=>{
-  const rect=stick.getBoundingClientRect()
   let x=e.clientX-rect.left-rect.width/2,z=e.clientY-rect.top-rect.height/2
   const length=Math.hypot(x,z)
-  const strength=Math.min(1,Math.max(0,(length-5)/(rect.width*.36-5)))
+  const travel=rect.width*.36,dead=travel*.12
+  const radial=Math.min(1,Math.max(0,(length-dead)/(travel-dead)))
+  // Finer movement near centre, full sprint at the same outer radius.
+  const strength=radial*(.69+.31*radial)
   x=x*strength/(length||1);z=z*strength/(length||1)
   input.x=x;input.z=z;nub.style.transform='translate('+x*34+'px,'+z*34+'px)'
  }
  let owner=-1
- stick.onpointerdown=e=>{if(owner>=0)return;owner=e.pointerId;stick.setPointerCapture(owner);move(e)}
+ stick.onpointerdown=e=>{if(owner>=0)return;owner=e.pointerId;rect=stick.getBoundingClientRect();stick.setPointerCapture(owner);move(e)}
  stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e)}
- stick.onlostpointercapture=()=>{owner=-1;input.x=input.z=0;nub.style.transform=''}
+ const releaseStick=(e:PointerEvent)=>{
+  if(e.pointerId!==owner)return
+  owner=-1;input.x=input.z=0;nub.style.transform=''
+ }
+ stick.onpointercancel=stick.onpointerup=stick.onlostpointercapture=releaseStick
+ window.addEventListener('resize',()=>{if(owner>=0)rect=stick.getBoundingClientRect()})
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
  for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
   const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'

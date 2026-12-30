@@ -16,7 +16,13 @@ export function elevation(x:number,z:number,sign:number,floors:number){
    const y=(row+v)*2.85
    pos.push((col+u-10)*3.2,y-floors*2.85/2,0)
    uv.push((cell%4+u)*.25,(Math.floor(cell/4)+v)*.25)
-   const light=shade*(y===0?.37:row===0?.83:1)*(row+v===floors?.8:1)
+   // Recessed balcony bays sit on the back elevation, centred at
+   // ±8 and ±24 metres. Darken the sheltered side of each panel joint.
+   const horizontal=(col+u-10)*3.2
+   const bay=sign<0&&Math.abs(Math.abs(horizontal%16)-8)<2
+   const sheltered=bay?(v===1?.63:.79):1
+   const splash=y===0?.37:row===0?.83:1
+   const light=shade*sheltered*splash*(row+v===floors?.8:1)
    colors.push(concrete.r*light,concrete.g*light,concrete.b*light)
   }
   index.push(n,n+1,n+2,n+2,n+1,n+3)

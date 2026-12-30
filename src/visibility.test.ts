@@ -13,3 +13,8 @@ it('avoids extra draw calls for simple, empty or tightly clustered batches',()=>
  expect(spatialBatches([new Matrix4(),new Matrix4().makeTranslation(100,0,0)],12)).toEqual([[0,1]])
  expect(spatialBatches(Array.from({length:101},()=>new Matrix4()),700)).toHaveLength(1)
 })
+
+it('keeps a smaller block together when a street lies off the median',()=>{
+ const transforms=Array.from({length:10},(_,i)=>new Matrix4().makeTranslation(i<3?-29+i:i,0,0))
+ expect(spatialBatches(transforms,400).map(ids=>ids.length)).toEqual([3,7])
+})

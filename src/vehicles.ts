@@ -1,3 +1,4 @@
+import {rigidParts} from './rigidParts'
 import * as T from 'three'
 import type {Goal} from './street'
 
@@ -6,47 +7,45 @@ export function vehicles(scene:T.Scene){
  scene.add(car,scooter)
  const cube=new T.BoxGeometry()
  const black=0x202327,paint=0xb2341d,chrome=0xbbbdba,orange=0xff7300
- const materials=new Map<number,T.MeshStandardMaterial>()
- function material(color:number){
-  if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,metalness:.28,roughness:.43}))
-  return materials.get(color)!
- }
- function part(g:T.Group,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
-  const m=new T.Mesh(cube,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;g.add(m);return m
- }
- function wheel(g:T.Group,x:number,z:number,r:number,w:number){
+ const metal=new T.MeshStandardMaterial({metalness:.28,roughness:.43})
+ const cylinder=new T.CylinderGeometry(1,1,1,20)
+ const chassis=rigidParts(cube,metal),rims=rigidParts(cylinder,metal)
+ const part=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>chassis.add(color,x,y,z,w,h,d)
+ function wheel(x:number,z:number,r:number,w:number){
   for(const s of [1,.61,.29]){
-   const m=new T.Mesh(new T.CylinderGeometry(r*s,r*s,w*(1.15-s*.15),24),material(s===1?black:s>.5?chrome:0x55585a))
-   m.rotation.z=Math.PI/2;m.position.set(x,r,z);m.castShadow=true;g.add(m)
+   const color=s===1?black:s>.5?chrome:0x55585a
+   rims.add(color,x,r,z,r*s,w*(1.15-s*.15),r*s).rotation.z=Math.PI/2
   }
  }
- part(car,0,.59,0,1.52,.62,3.33,paint)
- part(car,0,.92,0,1.49,.08,3.24,paint)
- part(car,0,1.18,.16,1.37,.55,1.81,0x263e48)
- part(car,0,1.49,.16,1.46,.1,1.91,paint)
+ part(0,.59,0,1.52,.62,3.33,paint)
+ part(0,.92,0,1.49,.08,3.24,paint)
+ part(0,1.18,.16,1.37,.55,1.81,0x263e48)
+ part(0,1.49,.16,1.46,.1,1.91,paint)
  for(const s of [-1,1]){
-  part(car,0,.39,s*1.7,1.57,.14,.13,black)
-  part(car,0,.57,s*1.68,.54,.15,.035,0xeeeecc)
-  part(car,0,1.17,.16+s*1,1.35,.61,.07,0x375261).rotation.x=-s*.39
-  part(car,s*.696,1.21,.21,.048,.55,.09,paint)
-  part(car,s*.765,.81,.07,.03,.046,.2,chrome)
-  part(car,s*.81,1,-.66,.19,.12,.1,black)
-  part(car,s*.53,.71,-1.68,.33,.2,.04,0xffe2a8)
-  part(car,s*.58,.73,1.68,.23,.21,.04,0xff3d1a)
+  part(0,.39,s*1.7,1.57,.14,.13,black)
+  part(0,.57,s*1.68,.54,.15,.035,0xeeeecc)
+  part(0,1.17,.16+s*1,1.35,.61,.07,0x375261).rotation.x=-s*.39
+  part(s*.696,1.21,.21,.048,.55,.09,paint)
+  part(s*.765,.81,.07,.03,.046,.2,chrome)
+  part(s*.81,1,-.66,.19,.12,.1,black)
+  part(s*.53,.71,-1.68,.33,.2,.04,0xffe2a8)
+  part(s*.58,.73,1.68,.23,.21,.04,0xff3d1a)
   for(const end of [-1,1]){
-   part(car,s*.68,1.19,.16+end,.08,.61,.1,paint).rotation.x=-end*.39
-   wheel(car,s*.71,end*1.05,.31,.19)
+   part(s*.68,1.19,.16+end,.08,.61,.1,paint).rotation.x=-end*.39
+   wheel(s*.71,end*1.05,.31,.19)
   }
  }
- part(scooter,0,.14,0,.23,.091,.93,black)
- part(scooter,0,.19,0,.21,.027,.85,orange)
- part(scooter,0,.66,-.41,.066,1.11,.066,black).rotation.x=.17
- part(scooter,0,.99,-.358,.071,.18,.072,orange).rotation.x=.17
- part(scooter,0,1.19,-.32,.68,.054,.054,black)
+ chassis.finish(car);rims.finish(car)
+ part(0,.14,0,.23,.091,.93,black)
+ part(0,.19,0,.21,.027,.85,orange)
+ part(0,.66,-.41,.066,1.11,.066,black).rotation.x=.17
+ part(0,.99,-.358,.071,.18,.072,orange).rotation.x=.17
+ part(0,1.19,-.32,.68,.054,.054,black)
  for(const s of [-1,1]){
-  wheel(scooter,0,s*.54,.144,.097)
-  part(scooter,0,.18,s*.47,.11,.06,.22,orange)
+  wheel(0,s*.54,.144,.097)
+  part(0,.18,s*.47,.11,.06,.22,orange)
  }
+ chassis.finish(scooter);rims.finish(scooter)
  car.position.set(-42,.03,4);scooter.position.set(4,.03,2)
  const goals:Goal[]=[['Samochód',-42,4],['KuKirin',4,2]]
  const models=[car,scooter]
@@ -56,11 +55,21 @@ export function vehicles(scene:T.Scene){
   index=i;speed=steer=0
   if(i>=0)heading=models[i]!.rotation.y
  }
- function drive(gas:number,turn:number,dt:number,move:T.Vector3,braking=false){
-  const target=T.MathUtils.clamp(gas,-1,1)*(gas<0?4:index?8:16)
-  speed=T.MathUtils.damp(speed,braking?0:target,braking?9:gas*speed<0?6:gas?1.4:2.7,dt)
-  steer=T.MathUtils.damp(steer,T.MathUtils.clamp(turn,-1,1),10,dt)
-  heading-=steer*T.MathUtils.clamp(speed*.45,-1,1)*dt*(index?2.45:1.55)
+ function drive(gas:number,turn:number,dt:number,move:T.Vector3,braking=false,grip=1){
+  const throttle=Math.abs(gas)<.045?0:T.MathUtils.clamp(gas,-1,1)
+  const reversing=throttle*speed<0
+  const target=braking||reversing?0:throttle*(throttle<0?4:index?8:16)
+  const acceleration=braking?10:reversing?8:!throttle?2+Math.abs(speed)*1.25:
+   Math.abs(target)<Math.abs(speed)?5:index?4.6:6.4
+  const limit=acceleration*grip*dt
+  speed+=T.MathUtils.clamp(target-speed,-limit,limit)
+  const input=T.MathUtils.clamp(turn,-1,1)
+  steer=T.MathUtils.damp(steer,input*(.67+.33*input*input),input?9:14,dt)
+  // Bicycle model with a lateral acceleration limit. Reversing flips yaw.
+  const wheelbase=index?.93:2.1
+  const angular=speed*Math.tan(steer*(index?.56:.62))/wheelbase
+  const maxYaw=Math.min(index?2.45:1.55,9*grip/Math.max(1,Math.abs(speed)))
+  heading-=T.MathUtils.clamp(angular,-maxYaw,maxYaw)*dt
   move.set(-Math.sin(heading)*speed*dt,0,-Math.cos(heading)*speed*dt)
   return heading
  }

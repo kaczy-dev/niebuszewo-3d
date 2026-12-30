@@ -55,3 +55,16 @@ it('slides from sprint with existing momentum until released',()=>{
  drive(m,0);m.animate(pose,true)
  expect(pose.skid).toBe(0)
 })
+
+it('slides along diagonal walls without rebuilding blocked momentum',()=>{
+ const m=motion(),v=new Vector3()
+ for(let i=0;i<30;i++)drive(m,6)
+ m.resolve({x:3*dt,z:3*dt},dt,0)
+ m.update(dt,v.set(3,0,3),0,true,true,1,false,false)
+ expect(v.x/dt).toBeCloseTo(3)
+ expect(v.z/dt).toBeCloseTo(3)
+ m.reset(0)
+ m.resolve({x:1,z:0},dt,0)
+ m.update(dt,v.setScalar(0),0,true,true,1,false,false)
+ expect(v.length()).toBe(0)
+})

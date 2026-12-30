@@ -92,7 +92,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
-    const divisions=material===grass?96:1
+    const divisions=material===grass?64:1
     const g=new THREE.PlaneGeometry(w,d,divisions,divisions),uv=g.attributes.uv
     if(material===grass){
       const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
@@ -196,6 +196,25 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       c.fillStyle=stain;c.fillRect(46,195,168,46)
       c.fillStyle='#0c15244d';c.fillRect(59,56,4,124);c.fillRect(106,56,5,124)
       const id=(x+y*4)/256
+      // Paint the window reveal and glazing into the atlas. No extra glass
+      // meshes, transparent sorting or draw calls on the distant buildings.
+      const recessShade=c.createLinearGradient(0,49,0,85)
+      recessShade.addColorStop(0,'#1c18159c');recessShade.addColorStop(1,'#30241d00')
+      c.fillStyle=recessShade;c.fillRect(53,50,154,35)
+      c.fillStyle='#fffaebaa';c.fillRect(54,181,152,3);c.fillRect(102,57,2,122)
+      for(const [left,width] of [[59,41],[106,95]]){
+        const sky=c.createLinearGradient(left,60,left+width,145)
+        sky.addColorStop(0,'#a4cfe42b');sky.addColorStop(.55,'#c7deea52')
+        sky.addColorStop(.56,'#aac3cb22');sky.addColorStop(1,'#51586105')
+        c.fillStyle=sky;c.fillRect(left,57,width,122)
+      }
+      if(id===1||id===7||id===12){
+        // A partly opened narrow casement with a shadowed reveal.
+        c.fillStyle='#20262a';c.fillRect(59,56,41,124)
+        c.fillStyle='#475259';c.strokeStyle='#e2dfd1';c.lineWidth=4
+        c.beginPath();c.moveTo(60,57);c.lineTo(86,68);c.lineTo(86,170);c.lineTo(60,179)
+        c.closePath();c.fill();c.stroke()
+      }
       if(id%4===2||id===5){
         c.fillStyle='#b8ada2';c.fillRect(106,56,95,20+id*4)
         c.fillStyle='#3b3a398c'
@@ -206,6 +225,15 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
           c.beginPath();c.ellipse(145+7*Math.cos(j),155+Math.sin(j)*7,4,12,j,0,tau);c.fill()
         }
         c.fillStyle='#76472f';c.fillRect(136,167,19,13)
+      }
+      // Sill runoff and chipped sealant, deterministic per panel.
+      for(let j=0;j<20;j++){
+        const edge=j%2?48:208
+        const reach=7+49*Math.sin(id*5+j*13)**2
+        const streak=c.createLinearGradient(0,196,0,196+reach)
+        streak.addColorStop(0,'#57372322');streak.addColorStop(1,'#62594700')
+        c.fillStyle=streak;c.fillRect(edge+Math.sin(j*47+id)*12,196,1+j%4,reach)
+        c.fillStyle='#82776b72';c.fillRect((j*37+id*57)%251,2,1+j%5,1+j%3)
       }
       c.restore()
     }
@@ -666,7 +694,30 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       part(pipe,stone,31,2.06,17+.324*i,.052,1.16,.052,yellow,0,0,Math.PI/2)
     solid(31,2.06,17,1.26,.084,3.36)
   }
-  const wheels=new THREE.CylinderGeometry(.5,.5,1,18)
+  // Use one cylinder per wheel. The caps sample the rim; the tread samples
+  // a narrow strip at the edge of the same texture.
+  const wheels=new THREE.CylinderGeometry(.5,.5,1,16)
+  const wheelUV=wheels.attributes.uv
+  for(let i=0;i<34;i++)wheelUV.setXY(i,wheelUV.getX(i),.004+.019*wheelUV.getY(i))
+  const rubber=new THREE.MeshStandardMaterial({roughness:.72,map:texture(256,c=>{
+    c.fillStyle='#242425';c.fillRect(0,0,256,256)
+    const ring=c.createRadialGradient(128,128,0,128,128,128)
+    for(const [offset,tone] of [
+      [0,'#77736d'],[.16,'#a39f96'],[.18,'#494744'],[.23,'#c7c1af'],
+      [.42,'#979389'],[.52,'#605e58'],[.56,'#d7cdb7'],[.59,'#858076'],
+      [.61,'#171718'],[.75,'#393938'],[.8,'#2b2b2c'],[.85,'#373635'],[.95,'#242425']
+    ] as const)ring.addColorStop(offset,tone)
+    c.fillStyle=ring;c.fillRect(0,0,256,256)
+    c.translate(128,128)
+    for(let i=0;i<12;i++){
+      c.rotate(tau/12)
+      c.fillStyle='#302f2e';c.beginPath();c.ellipse(0,54,10,6,0,0,tau);c.fill()
+      if(i%3===0){
+        c.fillStyle='#393837';c.beginPath();c.arc(0,31,6,0,tau);c.fill()
+        c.fillStyle='#d2c9b9';c.fillRect(-3,28,6,6)
+      }
+    }
+  })})
   const lacquer=new THREE.MeshStandardMaterial({roughness:.36,metalness:.18})
   const autoGlass=new THREE.MeshStandardMaterial({roughness:.19,metalness:.14,map:texture(128,(c,s)=>{
     const tint=c.createLinearGradient(0,0,0,s)
@@ -729,9 +780,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         const slope=.19*cab
         part(cube,lacquer,x+dir*d*span*.466,1.15,z+dir*(-.14+s*cab*.405),
           .069,Math.hypot(.49,slope),s<0?.12:.062,color,yaw,-s*Math.atan2(slope,.49),d*.182)
-        for(const [r,t] of [[.552,0x1e1e1e],[.333,0xb9b5aa],[.185,0x666762]]){
-          part(wheels,paint,x+d*(width/2-(r>.5?.072:r>.3?.055:.048)),.29,z+s*len*.315,r,.22,r,t,0,0,Math.PI/2)
-        }
+        part(wheels,rubber,x+d*(width/2-.063),.29,z+s*len*.315,.552,.22,.552,0xffffff,0,0,Math.PI/2)
       }
       part(cube,paint,x+dir*s*span*.47,1.15,z-dir*.14,.041,.5,.078,trim,yaw,0,s*.183)
       piece(s*width/2,.675,0,.026,.044,len-.09,trim)
@@ -922,6 +971,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   solid(27,1.56,34,.29,1.72,1.81)
   shadow(27,34,1.43,3.35)
   const wind=breeze()
+  const patches:THREE.InstancedMesh[]=[]
+  const detailShadows:THREE.InstancedMesh[]=[]
   const leavesInWind=wind.waving(foliage,true),grassInWind=wind.waving(blades,false)
   for(const [mat,list] of batches)for(const {geo,mats,colors} of list){
     const triangles=(geo.index?.count??geo.attributes.position.count)/3
@@ -934,8 +985,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.receiveShadow=mat!==ao
       mesh.matrixAutoUpdate=false
       mesh.computeBoundingSphere()
+      if(mat===blades)patches.push(mesh)
+      if(mesh.castShadow&&(geo===twig||geo===wheels||geo===tyre||geo===cube&&mat===paint&&ids.every(id=>mats[id].getMaxScaleOnAxis()<4.5)))
+        detailShadows.push(mesh)
       scene.add(mesh)
     }
   }
-  return {lawn:grass,wind}
+  let previousLow=false
+  function updateDetail(eye:THREE.Vector3,low:boolean){
+    if(previousLow!==low){
+      for(const mesh of detailShadows)mesh.castShadow=!low
+      previousLow=low
+    }
+    // A fully faded patch is underground. Keep seasonal visibility independent.
+    for(const mesh of patches){
+      const bounds=mesh.boundingSphere!
+      mesh.count=bounds.distanceToPoint(eye)>22?0:mesh.instanceMatrix.count
+    }
+  }
+  return {lawn:grass,wind,updateDetail}
 }

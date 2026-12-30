@@ -42,6 +42,29 @@ try{
   }
   assert.ok(result.calls>0&&result.triangles>0,'Missing render counters')
  }
+ // Same position at the sideline, 36 camera headings with both shadow phases.
+ const sweep=await p.evaluate(async()=>{
+  let calls=0,triangles=0,peak=0
+  for(let i=0;i<36;i++){
+   qa.warp(-17,0,7,i*Math.PI/18)
+   for(let j=0;j<2;j++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const sample=qa.metrics()
+    calls+=sample.calls;triangles+=sample.triangles
+    peak=Math.max(peak,sample.triangles)
+   }
+  }
+  return {calls:Math.round(calls/72),triangles:Math.round(triangles/72),peak}
+ })
+ console.log('360°',sweep)
+ await warp(-33,11,Math.PI/2)
+ await p.evaluate(()=>qa.look(-.24))
+ await p.waitForTimeout(350)
+ await shot('profile-car')
+ await warp(-67,23,Math.PI/2)
+ await p.evaluate(()=>qa.look(.46))
+ await p.waitForTimeout(350)
+ await shot('profile-block')
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log('mobile render OK')
  }catch(e){await shot('estateIssue');console.log(await p.locator('body').innerText());throw e}
