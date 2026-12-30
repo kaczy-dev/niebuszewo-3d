@@ -253,14 +253,40 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         }
       }
       if(variant===2){
+        // A partly lowered blind. Keep slat shading and cords in the pane map.
         for(let y=0;y<125;y+=6){
-          c.fillStyle='#fff5da99';c.fillRect(0,y,256,4)
+          c.fillStyle='#f9efd6b5';c.fillRect(0,y,256,4)
+          c.fillStyle='#fff9eede';c.fillRect(0,y,256,1)
+          c.fillStyle='#211c185c';c.fillRect(0,y+4,256,1)
         }
+        c.fillStyle='#a39f8e';c.fillRect(0,125,256,4)
+        c.fillStyle='#ede8d1b3'
+        for(const x of [19,144,184,239])c.fillRect(x,0,1.5,125)
+        c.fillRect(232,125,1,37);c.fillRect(231,161,3,7)
       }else if(variant!==0){
-        for(let x=0;x<256;x++){
-          if(x>variant*23&&x<220-variant*12)continue
-          c.fillStyle='rgba(255,244,218,'+(.55+.21*Math.sin(.51*x))+')'
-          c.fillRect(x,0,1,188)
+        // Tie back just one pair of drapes. Folds follow the pinched fabric.
+        for(const right of [false,true]){
+          const width=variant===1?(right?70:61):(right?68:47)
+          const cloth=c.createLinearGradient(0,0,width,0)
+          for(let x=0;x<=width;x++){
+            const fold=Math.sin(.49*x+.7*Math.sin(.21*x))
+            cloth.addColorStop(x/width,'rgba(255,244,218,'+(.59+.27*fold)+')')
+          }
+          c.save()
+          c.fillStyle=cloth
+          const sign=right?-1:1,origin=right?256:0
+          c.setTransform(sign,0,0,1,origin,0)
+          if(variant===1){
+            for(let y=0;y<188;y+=2){
+              const pinch=Math.sin(y/188*Math.PI)**2*.54
+              c.setTransform(sign*(1-pinch),0,0,1,origin,0)
+              c.fillRect(0,y,width,2)
+            }
+            c.setTransform(sign,0,0,1,origin,0)
+            c.fillStyle='#8c6543';c.fillRect(0,92,width*.48,5)
+            c.fillStyle='#debe82';c.fillRect(0,93,width*.48,1)
+          }else c.fillRect(0,0,width,188)
+          c.restore()
         }
       }
       if(variant===3){
@@ -271,6 +297,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const shade=c.createLinearGradient(0,0,0,28)
       shade.addColorStop(0,'#131d28b8');shade.addColorStop(1,'#131d2800')
       c.fillStyle=shade;c.fillRect(0,0,256,28)
+      const jamb=c.createLinearGradient(0,0,256,0)
+      jamb.addColorStop(0,'#151616a6');jamb.addColorStop(.065,'#15161600')
+      jamb.addColorStop(.935,'#15161600');jamb.addColorStop(1,'#151616a6')
+      c.fillStyle=jamb;c.fillRect(0,0,256,192)
     })
     const pane=new MeshStandardNodeMaterial({map,roughness:.29,metalness:.06,emissive:0x101719})
     pane.colorNode=mix(materialColor,reflected,sheen)

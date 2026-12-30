@@ -55,7 +55,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void){
   speechSynthesis.speak(voice)
  }
  const halls=landing(scene,feet,say)
- const neighbours96=neighbours(scene,feet,say)
+ const neighbours96=neighbours(scene,feet,say,reward)
  const route=[[-7,5.7],[17,5.7],[17,54],[-17,54],[-17,5.7]]
  function follow(actor:T.Group,distance:number,speed:number){
   for(let i=1;i<route.length;i++){

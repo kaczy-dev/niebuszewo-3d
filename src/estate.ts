@@ -159,9 +159,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const axis=(i%5)*tau/5-.94
       const t=rand(),side=(rand()-.5)*(1.36-.61*t),depth=rand()
       const arc=axis+.19*Math.sin(4*t+axis)
-      const r=42+156*t
+      // Leave space for the outer leaves and their mip levels at the edges.
+      const r=38+149*t
       return {x:256+r*Math.cos(arc+side),y:256+r*Math.sin(arc+side),
-        u:256+r*.63*Math.cos(arc),v:256+r*.63*Math.sin(arc),depth,arc,side,i}
+        u:256+r*.63*Math.cos(arc),v:256+r*.63*Math.sin(arc),depth,arc,side,i,rim:t*t}
     }).sort((a,b)=>a.depth-b.depth)
     for(let i=0;i<5;i++){
       const a=i*tau/5-.94
@@ -169,14 +170,14 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       c.quadraticCurveTo(256+60*Math.cos(a+.3),256+60*Math.sin(a+.3),256+136*Math.cos(a),256+136*Math.sin(a))
       c.strokeStyle='#55442d';c.lineWidth=4;c.stroke()
     }
-    for(const {x,y,u,v,depth,arc,side,i} of clusters){
+    for(const {x,y,u,v,depth,arc,side,i,rim} of clusters){
       c.strokeStyle='#54472c';c.lineWidth=1.6;c.beginPath();c.moveTo(u,v)
       c.quadraticCurveTo((u+x)/2,(y+v)/2+7,x,y);c.stroke()
-      for(let j=0;j<175;j++){
-        const a=rand()*tau,r=rand()**.55*(27+11*Math.sin(i*17))
-        const l=20+depth*16+(256-y)*.036-10*Math.sin(a)*r/36+rand()*14
+      const clusterRadius=24+10*Math.sin(i*17)
+      for(let j=0;j<50;j++){
+        const a=rand()*tau,r=rand()**.55*clusterRadius
+        const l=19+depth*16+rim*8+(256-y)*.036-10*Math.sin(a)*r/36+rand()*14
         const hue=86+rand()*19-l*.3,length=rand()*5+5,width=rand()*2.2+2,tilt=rand()-.5
-        if(j>49)continue
         const px=x+r*Math.cos(a),py=y+r*Math.sin(a),angle=arc+side+tilt*1.6+.47*Math.sin(a)
         const dx=length*Math.cos(angle),dy=length*Math.sin(angle)
         c.fillStyle='hsl('+Math.round(hue)+',32%,'+Math.round(l)+'%)'
@@ -184,6 +185,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         c.quadraticCurveTo(px-2*width*Math.sin(angle),py+2*width*Math.cos(angle),px+dx,py+dy)
         c.quadraticCurveTo(px+2*width*Math.sin(angle),py-2*width*Math.cos(angle),px-dx,py-dy);c.fill()
       }
+      // Preserve the following layout without computing 125 unused leaves.
+      for(let j=0;j<125*7;j++)rand()
     }
     grit(c,s,19)
   })
@@ -292,17 +295,19 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     part(near||streetTree?volume:distantVolume,coreMat,x,y,z,w,h*.93,w*.9,tint,a)
     if((near||streetTree)&&w>2&&h>2){
       for(let j=0;j<(near?5:3);j++){
-        const angle=a+2.4*j,spread=(.29+.065*Math.sin(angle*3))*w
-        part(spray,foliage,x+spread*Math.sin(angle),y+h*(j-3)*.06,z+spread*Math.cos(angle),
-          w*.42,h*(.43+.094*Math.sin(angle)),w*.52,tint,angle+.42,-.8,angle*.38)
+        const angle=a+2.4*j,lobe=Math.sin(angle*3),spread=(.28+.055*lobe)*w
+        part(spray,foliage,x+spread*Math.sin(angle),y+h*((j-3)*.06+.041*lobe),z+spread*Math.cos(angle),
+          w*.41,h*(.41+.094*Math.sin(angle)),w*.52,tint,angle+.42,-.68+.21*lobe,angle*.38)
       }
     }
     const count=near?(w<2?20:18):streetTree?11:5
     for(let i=0;i<count;i++){
-      const phi=a+i*2.39996,dy=(i+.5)/count-.5,r=(.326+.035*Math.sin(3*phi))*Math.sqrt(1-4*dy*dy)
+      const phi=a+i*2.39996,lobe=Math.sin(3*phi),dy=(i+.5+.32*lobe)/count-.5
+      const r=(.314+.042*lobe)*Math.sqrt(1-4*dy*dy)
       const spread=1+.14*Math.sin(phi*7)
+      const roll=Math.cos(phi*3)
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*dy*.75,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.49)*spread,h*(w<2?.83:.49),w*.46,tint,phi+.34*Math.cos(phi*3),-dy*1.85,.81*Math.cos(phi*3))
+        w*(w<2?.39:.48)*spread,h*(w<2?.83:.45+.04*roll),w*.46,tint,phi+.34*roll,-dy*1.85+.14*lobe,.81*roll)
     }
   }
   function tree(x:number,z:number,h:number){

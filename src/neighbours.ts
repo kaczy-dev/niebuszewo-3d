@@ -6,7 +6,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla']
 
 function stroll(actor:T.Group,points:Point[],pace:number){
  let next=1
@@ -27,10 +27,13 @@ function stroll(actor:T.Group,points:Point[],pace:number){
  }
 }
 
-export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say){
+export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void){
  const residents=[0x863353,0x916944,0xa65a28,0x344c39].map(c=>person(c))
  const [maz,leon,matan,bruno]=residents
  const kids=[person(0x2887a0),person(0xe4c043)]
+ const king=person(0x502956,3)
+ residents.push(king)
+ const patrol=stroll(king,[[18.35,29],[18.35,47],[17.55,47],[17.55,29]],.84)
  kids[0].scale.setScalar(.73);kids[1].scale.setScalar(.79)
  scene.add(...residents,...kids)
  const goals:Goal[]=names.map(name=>[name,0,0])
@@ -81,9 +84,11 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say){
   ['Ciszej tam! Ja ten mecz słyszę przez dwa zamknięte okna!','Do domu, bo zaraz będę sędziować!'],
   [leonLine,'Czwarte piętro. Jak winda stoi, to mam trening.'],
   ['Nie stoję pod sklepem. Robię rundę honorową.','Z pubu na boisko i z powrotem. Taka moja liga.'],
-  ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.']
+  ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.'],
+  ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!']
  ]
- const visits=[0,0,0,0]
+ const visits=names.map(()=>0)
+ let truce=0
  function nearest(){
   let best=-1,limit=2.25
   residents.forEach((m,i)=>{
@@ -95,7 +100,18 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say){
  function talk(){
   const i=nearest()
   if(i<0)return false
-  say(names[i],conversations[i][visits[i]++%2]);nextVoice=clock+7
+  let line=conversations[i][visits[i]++%2]
+  if(i===4&&truce<2){
+   truce=1
+   line='Spytaj Mazanową przy dzieciakach, do której wolno grać.'
+  }else if(i===0&&truce===1){
+   truce=2
+   line='Do dwudziestej! Potem serial. Powiedz Kaczakowi!'
+  }else if(i===4&&truce===2){
+   truce=3;reward()
+   line='Do ósmej gramy, potem oglądamy! Masz piątaka.'
+  }
+  say(names[i],line);nextVoice=clock+7
   return true
  }
  function update(dt:number,free:boolean,canSpeak:boolean){
@@ -114,6 +130,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say){
    leon.userData.speed=near===1?0:Math.abs(.9*Math.cos(landingTime*.67))
   }else walkLeon(dt,near===1,feet)
   walkMatan(dt,near===2,feet);walkBruno(dt,near===3,feet)
+  patrol(dt,near===4,feet)
   const d=bruno.position.distanceTo(feet)
   if(d<4)tucked=true
   if(d>6)tucked=false

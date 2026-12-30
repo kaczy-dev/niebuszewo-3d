@@ -16,11 +16,14 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
  dialog.setAttribute('aria-label','Mapa Szczecina')
  dialog.innerHTML=`<canvas aria-label="Północ u góry. Wskaż punkt, by przenieść postać."></canvas>
  <nav><strong>SZCZECIN</strong><button class="cityWide">Całe miasto</button><button class="cityHere">Moja pozycja</button><button class="cityClose" aria-label="Zamknij mapę">×</button></nav>
- <div class="cityTools"><button aria-label="Przybliż">+</button><button aria-label="Oddal">−</button></div>
+ <div class="cityTools"><button aria-label="Przybliż">+</button><button aria-label="Oddal">−</button><button class="cityGoal" hidden aria-label="Pokaż pozycję i cel">Cel</button></div>
  <div class="cityHint">Przeciągnij mapę lub dotknij miejsca, aby się tam przenieść</div>
  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`
  document.body.append(dialog)
  const sheet=dialog.querySelector('canvas')!
+ const goalButton=dialog.querySelector<HTMLButtonElement>('.cityGoal')!
+ const hint=dialog.querySelector<HTMLElement>('.cityHint')!
+ const defaultHint=hint.textContent
  let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,lastGoalX=Infinity,lastGoalZ=Infinity
  let target:readonly [number,number]|undefined
  let x=0,z=0,yaw=0,cx=0,cz=0,zoom=1,last=-Infinity,queued=false
@@ -141,7 +144,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   queued=true
   requestAnimationFrame(()=>{queued=false;if(dialog.open)draw(true)})
  }
- function locate(){cx=x;cz=z;zoom=1.6;refresh()}
+ function locate(){cx=x;cz=z;zoom=1.6;hint.textContent=defaultHint;refresh()}
  function toggle(){
   if(dialog.open){dialog.close();return}
   if(document.pointerLockElement)document.exitPointerLock()
@@ -190,6 +193,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
  dialog.querySelector<HTMLButtonElement>('.cityClose')!.onclick=toggle
  dialog.querySelector<HTMLButtonElement>('.cityHere')!.onclick=locate
  dialog.querySelector<HTMLButtonElement>('.cityWide')!.onclick=()=>{
+  hint.textContent=defaultHint
   let l=x,r=x,t=z,b=z
   for(const [k,pts] of getRows(true))if(k===2||k===8)for(const [u,v] of pts){
    l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v)
@@ -198,11 +202,26 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   zoom=clamp(Math.min((sheet.clientWidth-48)/Math.max(1,r-l),(sheet.clientHeight-160)/Math.max(1,b-t)))
   refresh()
  }
- dialog.querySelectorAll<HTMLButtonElement>('.cityTools button').forEach((btn,i)=>{
+ dialog.querySelectorAll<HTMLButtonElement>('.cityTools button:not(.cityGoal)').forEach((btn,i)=>{
   btn.onclick=()=>{zoom=clamp(zoom*(i?.55:1.82));refresh()}
  })
+ goalButton.onclick=()=>{
+  if(!target)return
+  const dx=target[0]-x,dz=target[1]-z
+  // Keep the two markers clear of the zoom controls, header and hint.
+  const left=34,right=86,top=dialog.querySelector('nav')!.getBoundingClientRect().bottom+24
+  const bottom=Math.max(68,sheet.clientHeight-hint.getBoundingClientRect().top+20)
+  zoom=clamp(Math.min(6,(sheet.clientWidth-left-right)/Math.max(1,Math.abs(dx)),
+   (sheet.clientHeight-top-bottom)/Math.max(1,Math.abs(dz))))
+  cx=x+dx/2+(right-left)/(2*zoom)
+  cz=z+dz/2+(bottom-top)/(2*zoom)
+  const distance=Math.round(Math.hypot(dx,dz))
+  hint.textContent='Do celu w linii prostej · '+(distance>=1000?(distance/1000).toLocaleString('pl-PL',{maximumFractionDigits:2})+' km':distance+' m')
+  refresh()
+ }
  window.addEventListener('resize',refresh)
  return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number]){
+  if(!!goal!==!!target)goalButton.hidden=!goal
   target=goal
   x=u;z=v;yaw=angle
   const now=performance.now()

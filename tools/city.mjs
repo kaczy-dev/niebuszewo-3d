@@ -29,6 +29,7 @@ try{
   page.setDefaultTimeout(15000)
   for(const [open,close] of [['.cityMini','.cityClose'],['#tune','.radio-close']]){
    await page.locator(open).tap()
+   if(open==='.cityMini')await page.locator('.cityGoal').tap()
    await page.locator(close).tap()
    await page.locator(close).waitFor({state:'hidden'})
   }

@@ -99,7 +99,7 @@ export function fisz(scene:T.Scene,solid:Solid){
  const clerk=person(0xb25233)
  clerk.position.set(0,.061,-2.2);interior.add(clerk)
  const light=new T.PointLight(0xffe6c6,15,7)
- light.position.set(0,2.96,-.7);interior.add(light)
+ light.position.set(0,2.96,-.7);light.position.add(interior.position);scene.add(light)
  const geometry=new T.BoxGeometry()
  for(const lit of [false,true]){
   const batch=items.filter(v=>v.lit===lit)

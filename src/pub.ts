@@ -81,8 +81,9 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const tiles=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),36)
  for(let i=0;i<36;i++)tiles.setMatrixAt(i,new T.Matrix4().makeScale(.72,.02,.72).setPosition(-26+i%6*.75,.11,14.6+Math.floor(i/6)*.75))
  club.add(tiles)
- const disco=new T.PointLight(0xff3ea8,9,6);disco.position.set(-24,2.6,17);club.add(disco)
- const warm=new T.PointLight(0xffa43f,13,7);warm.position.set(-30,2.8,18);club.add(warm)
+ // Keep light count stable across culling boundaries to avoid recompiling shaders.
+ const disco=new T.PointLight(0xff3ea8,9,6);disco.position.set(-24,2.6,17);scene.add(disco)
+ const warm=new T.PointLight(0xffa43f,13,7);warm.position.set(-30,2.8,18);scene.add(warm)
  const ball=new T.Mesh(new T.IcosahedronGeometry(.36,1),new T.MeshStandardMaterial({color:0xd9e9ff,flatShading:true,emissive:0x605875}))
  ball.position.set(-24,2.94,16.9);club.add(ball)
  for(const [color,arr] of batches){

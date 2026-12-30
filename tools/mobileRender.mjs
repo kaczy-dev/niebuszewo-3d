@@ -13,7 +13,8 @@ try{
  const shot=async n=>p.screenshot({path:'../../work/'+n+'m.png'})
  try{
  p.setDefaultNavigationTimeout(60000)
- await p.goto((process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
+ p.on('console',m=>{if(m.text().startsWith('frame-ms'))console.log(m.text())})
+ await p.goto((process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1&profile=1',{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
 
  const shaderErrors=[]
@@ -84,6 +85,8 @@ try{
   await shot('profile-walk')
  }finally{await p.keyboard.up('w')}
  // Stream a neighbouring area while recording the cost of the transition.
+ const profiler=process.env.PROFILE?await p.context().newCDPSession(p):null
+ if(profiler){await profiler.send('Profiler.enable');await profiler.send('Profiler.start')}
  const streaming=await p.evaluate(async()=>{
   for(let i=0;i<8;i++)await new Promise(resolve=>requestAnimationFrame(resolve))
   const delta=[],sectors=[]
@@ -103,6 +106,20 @@ try{
   return {sectors,p95:Math.round(delta[Math.ceil(.95*delta.length)-1]),worst:Math.round(delta.at(-1)),over50ms:delta.filter(t=>t>50).length}
  })
  console.log('streaming',streaming)
+ if(profiler){
+  const {profile}=await profiler.send('Profiler.stop')
+  const nodes=new Map(profile.nodes.map(n=>[n.id,n.callFrame]))
+  let t=0
+  const bins=[]
+  profile.samples.forEach((id,i)=>{
+   const ms=profile.timeDeltas[i]/1000
+   t+=ms
+   const bin=bins[Math.floor(t/100)]??={}
+   const f=nodes.get(id),key=f.functionName+':'+f.lineNumber+':'+f.columnNumber
+   bin[key]=(bin[key]||0)+ms
+  })
+  bins.forEach((b,i)=>{const a=Object.entries(b).filter(([k])=>!k.startsWith('(idle)')).sort((a,b)=>b[1]-a[1]);if(a[0]?.[1]>15) console.log(i,a.slice(0,3))})
+ }
  assert.ok(streaming.sectors.every(s=>!s.busy),'Unfinished map transition')
  assert.equal(streaming.sectors.at(-1).builds,streaming.sectors[0].builds)
  assert.ok(streaming.sectors.at(-1).reuses-streaming.sectors[0].reuses>=3,'Return trips rebuilt cached geometry')

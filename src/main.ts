@@ -687,8 +687,11 @@ async function init(){
   msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
   if(params.has('qa'))renderer.info.reset()
+  if(traceFrames)renderStart=performance.now()
   renderer.render(scene,camera)
  }
+ const traceFrames=params.has('qa')&&params.has('profile')
+ let renderStart=0
  function frame(now:number){
   requestAnimationFrame(frame)
   const diff=now-prev;prev=now
@@ -713,12 +716,28 @@ async function init(){
   const delta=Math.min(.12,diff*.001)
   // Bound catch-up work after a stall without changing the fixed physics step.
   elapsed+=low?Math.min(delta,4*dt):delta
+  const start=traceFrames?performance.now():0
   while(elapsed>=dt&&playing){tick();elapsed-=dt}
+  const simulated=traceFrames?performance.now():0
   draw(delta)
+  if(traceFrames){
+   const end=performance.now()
+   if(end-start>40||diff>50)console.log('frame-ms', ...[diff,simulated-start,renderStart-simulated,end-renderStart].map(Math.round))
+  }
  }
  el('#online').addEventListener('close',()=>{seasonUI();el('#quit').hidden=!sport.playing||lobby.guest})
  shade.apply(scene)
  world.step();seasonUI();draw(0)
+ // WebGL links new material variants synchronously on first sight. Warm the
+ // whole visible district before play, including objects behind the camera.
+ if(backend==='WebGL 2'){
+  msg('#status','Przygotowywanie materiałów osiedla…')
+  const culled:T.Object3D[]=[]
+  scene.traverseVisible(o=>{if(o.frustumCulled){culled.push(o);o.frustumCulled=false}})
+  try{await renderer.compileAsync(scene,camera)}
+  catch(error){console.warn('Shader warmup',error)}
+  finally{for(const o of culled)o.frustumCulled=true}
+ }
  el('#room').removeAttribute('disabled')
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')

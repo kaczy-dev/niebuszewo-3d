@@ -9,7 +9,7 @@ type Actor={
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
   legs:THREE.Group[],knees:THREE.Group[],arms:THREE.Group[],elbows:THREE.Group[],
-  phase:number,time:number,pace:number,wave:number,blink:number[],blinkPeriod:number,older:boolean
+  phase:number,time:number,pace:number,wave:number,blink:number[],eyes:()=>void,blinkPeriod:number,older:boolean
 }
 const actors:Actor[]=[]
 
@@ -28,6 +28,21 @@ function joint(parent:THREE.Group,x:number,y:number,z=0) {
   part.position.set(x,y,z)
   parent.add(part)
   return part
+}
+
+// Bend the upper lash around the eyeball once, before merging the head.
+function upperLid(side:number){
+  const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
+  for(let i=0;i<p.count;i++){
+    const u=p.getY(i)
+    const arch=1-u*u
+    p.setXYZ(i,
+      side*.046+.021*u,
+      .037+.0075*arch+side*.001*u-.0017*p.getX(i),
+      .118+.005*arch-.003*side*u+.0035*p.getZ(i))
+  }
+  mesh.computeVertexNormals()
+  return mesh
 }
 
 // Relaxed fingers curl toward the palm, more at the little finger.
@@ -163,21 +178,38 @@ function tailor(target:THREE.Group,material=cloth){
       part(new THREE.BoxGeometry(w,h,d),color,x,y,z,rx,rz),
     finish:()=>{
       const geometry=mergeGeometries(pieces)
-      if(lids.length){
-        // Compress only the eye surfaces into a closed lash line. This uses
-        // one relative morph target on the merged head, no extra eye meshes.
-        const pos=geometry.getAttribute('position')
-        const blink=new THREE.BufferAttribute(new Float32Array(pos.count*3),3)
-        for(const [a,b] of lids)for(let i=a;i<b;i++){
-          blink.setY(i,(.035-pos.getY(i))*.94)
-        }
-        geometry.morphTargetsRelative=true
-        // Move only irises, pupils and catchlights. Eye whites and lashes stay fixed.
-        const gaze=new THREE.BufferAttribute(new Float32Array(pos.count*3),3)
-        for(const [a,b] of irises)for(let i=a;i<b;i++)gaze.setX(i,.004)
-        geometry.morphAttributes.position=[blink,gaze]
-      }
       const mesh=new THREE.Mesh(geometry,material)
+      if(lids.length){
+        // Morph textures specialize shaders per head. Update just the eye
+        // vertex ranges instead, so all heads share the ordinary cloth pipeline.
+        const pos=geometry.getAttribute('position') as THREE.BufferAttribute
+        pos.setUsage(THREE.DynamicDrawUsage)
+        const state=[0,0]
+        const parts=lids.map(([a,b])=>{
+          const base=pos.array.slice(a*3,b*3)
+          const dy=new Float32Array(b-a)
+          for(let i=a;i<b;i++){
+            const u=(Math.abs(pos.getX(i))-.046)/.021
+            dy[i-a]=(.033+.003*u*u+.001*u-pos.getY(i))*.94
+          }
+          return {a,b,base,dy}
+        })
+        let lastBlink=0,lastGaze=0
+        mesh.userData.blink=state
+        mesh.userData.eyes=()=>{
+          const blink=Math.round(state[0]*64)/64,gaze=Math.round(state[1]*64)/64
+          if(blink===lastBlink&&gaze===lastGaze)return
+          pos.clearUpdateRanges()
+          for(const {a,b,base,dy} of parts){
+            for(let i=a;i<b;i++)pos.setY(i,base[(i-a)*3+1]+dy[i-a]*blink)
+            for(const [l,r] of irises)if(l>=a&&r<=b)
+              for(let i=l;i<r;i++)pos.setX(i,base[(i-a)*3]+.004*gaze)
+            pos.addUpdateRange(a*3,(b-a)*3)
+          }
+          pos.needsUpdate=true
+          lastBlink=blink;lastGaze=gaze
+        }
+      }
       mesh.castShadow=true
       mesh.receiveShadow=true
       target.add(mesh)
@@ -329,7 +361,7 @@ export function person(shirt:number,identity?:number){
       face.oval(0x181618,s*.045,.037,.129,.004,.005,.002)
       face.oval(white,s*.044,.041,.131,.0016,.0016,.0016)
       })
-      face.oval(0x684b3e,s*.046,.045,.121,.022,.002,.005,0,s*.035)
+      face.custom(upperLid(s),0x684b3e)
     })
     if(longHair&&!headphones)face.oval(0xd4ac61,s*.122,-.024,.008,.007,.009,.009)
     if(glasses){
@@ -372,7 +404,7 @@ export function person(shirt:number,identity?:number){
   }
   if(cap)face.strip(accent,0,.156,.141,.053,.025,.012)
   if(older&&shirt===0x696b79)face.taper(ink,0,.181,-.012,.105,.144,.082,1.16)
-  const blink=face.finish().morphTargetInfluences!
+  const {blink,eyes}=face.finish().userData
   for(const s of [-1,1]){
     const thigh=joint(hips,s*.095,0)
     legs.push(thigh)
@@ -433,7 +465,7 @@ export function person(shirt:number,identity?:number){
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
   actors.push({casters,casting:true,shirt,skin,hair:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,
-    blink,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
+    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,older})
   return root
 }
 
@@ -522,6 +554,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const glance=.18*Math.sin(Math.floor((time+actor.blinkPeriod)*.81)*7.31)
     const fixation=THREE.MathUtils.clamp((lookYaw-head.rotation.y)*1.45+glance,-1,1)
     actor.blink[1]=THREE.MathUtils.damp(actor.blink[1],fixation*(1-actor.blink[0]),26,dt)
+    actor.eyes()
     const yaw=-(upper.rotation.y+twist)*.7+Math.sin(time*1.27)*.043+lookYaw
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
