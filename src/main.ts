@@ -259,7 +259,7 @@ async function init(){
    seasonUI()
    ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active)
   }
-  playing=!on;keys.clear();charge=-1;city.play(!on);stick.x=stick.z=0
+  playing=!on;keys.clear();charge=-1;city.play(!on);stick.reset()
   pauseAudio(on)
   msg('#subtitle',leaving?'Opuszczasz boisko. Zakończyć mecz?':sport.playing?'Mecz do trzech goli · '+sport.score:'Łucznicza 43')
   el('#menu').hidden=!on;el('#hud').hidden=on
@@ -317,6 +317,7 @@ async function init(){
   if(e.button===0)charge=0
   if(e.button===2){if(lobby.guest)lobby.send('pass');else sport.kick(.48,true);avatar.userData.kick=.3}
  })
+ addEventListener('cancel-shot',()=>{charge=-1})
  addEventListener('mouseup',e=>{
   if(playing&&charge>=0&&e.button===0){
    if(lobby.guest)lobby.send('shot',charge);else sport.kick(charge,false);avatar.userData.kick=.3;charge=-1
@@ -344,7 +345,7 @@ async function init(){
   }
   posture(!fleet.moving&&keys.has('ControlLeft')&&!city.riding&&!city.sitting)
   const intensity=Math.hypot(stick.x,stick.z)
-  const sprint=keys.has('ShiftLeft')?1:T.MathUtils.smoothstep(intensity,.71,1)
+  const sprint=keys.has('ShiftLeft')?1:stick.autoSprint?T.MathUtils.smoothstep(intensity,.71,1):0
   const speed=city.riding?10:crouch?1.8:4+sprint*(3.2+city.boost)
   move.set(turn,0,k('KeyS')-k('KeyW')+stick.z).clampLength(0,1).multiplyScalar(speed).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw)
   if(fleet.moving)yaw=fleet.drive(k('KeyW')-k('KeyS')-stick.z,turn,dt,move,keys.has('Space'))
@@ -443,6 +444,7 @@ async function init(){
   const doorGoal=entrance(),vehicle=fleet.near(feet)
   const act=climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?fleet.goals[vehicle]![0]:city.action()||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')
   if(touch){
+   el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
    el('#keyControlLeft').hidden=fleet.moving||climate.sledding
    el('#keyKeyG').setAttribute('aria-pressed',String(rig.mode===4))

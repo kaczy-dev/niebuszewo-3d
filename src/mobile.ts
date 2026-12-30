@@ -5,7 +5,25 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  const pad=document.createElement('div')
  pad.id='touch';hud.append(pad)
  pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div><div class="zoomKeys"></div>'
- const input={x:0,z:0}
+ const input={x:0,z:0,autoSprint:true,reset:resetTouches}
+ const grip=document.querySelector<HTMLInputElement>('#leftHand')!
+ const sprint=document.querySelector<HTMLInputElement>('#autoSprint')!
+ try{
+  const saved=JSON.parse(localStorage.getItem('controls96')||'{}')
+  grip.checked=saved.leftHand===true
+  sprint.checked=saved.autoSprint!==false
+ }catch{}
+ function layout(){
+  input.autoSprint=sprint.checked
+  document.body.classList.toggle('leftHand',grip.checked)
+  const button=pad.querySelector<HTMLElement>('#keyShiftLeft')!
+  button.hidden=input.autoSprint
+ }
+ function saveLayout(){
+  layout()
+  try{localStorage.setItem('controls96',JSON.stringify({leftHand:grip.checked,autoSprint:sprint.checked}))}catch{}
+ }
+ grip.onchange=sprint.onchange=saveLayout
  const stick=pad.querySelector('#stick') as HTMLElement
  const nub=stick.firstChild as HTMLElement
  const move=(e:PointerEvent)=>{
@@ -21,14 +39,24 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e)}
  stick.onlostpointercapture=()=>{owner=-1;input.x=input.z=0;nub.style.transform=''}
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
- for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
+ for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
   const b=document.createElement('button');b.textContent=label;b.id='key'+code
   pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
   const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
   if(names[code])b.setAttribute('aria-label',names[code])
   b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId)
    if(code.length===1)window.dispatchEvent(new MouseEvent('mousedown',{button:code==='L'?0:2}));else key(code,true)}
-  b.onlostpointercapture=()=>{if(code==='L')window.dispatchEvent(new MouseEvent('mouseup',{button:0}));else key(code,false)}
+  b.onpointerup=()=>{if(code==='L')window.dispatchEvent(new MouseEvent('mouseup',{button:0}));else key(code,false)}
+  b.onlostpointercapture=()=>{if(code!=='L')key(code,false)}
+  b.onpointercancel=()=>{if(code==='L')window.dispatchEvent(new Event('cancel-shot'))}
+  b.onclick=e=>{
+   if(e.detail!==0)return
+   if(code.length===1){
+    const button=code==='L'?0:2
+    window.dispatchEvent(new MouseEvent('mousedown',{button}))
+    window.dispatchEvent(new MouseEvent('mouseup',{button}))
+   }else{key(code,true);key(code,false)}
+  }
  }
  const fingers=new Map<number,{x:number,z:number}>()
  const canvas=document.querySelector('canvas')!
@@ -49,6 +77,14 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   if(old)zoom(Math.log(span()/old))
  }
  canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId)}
+ function resetTouches(){
+  input.x=input.z=0;nub.style.transform=''
+  if(owner>=0&&stick.hasPointerCapture(owner))stick.releasePointerCapture(owner)
+  owner=-1
+  for(const id of fingers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
+  fingers.clear()
+ }
+ layout()
  if(touch)document.body.classList.add('mobile')
  return input
 }

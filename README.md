@@ -6,7 +6,7 @@ Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku
 
 ## Nowe miejsca i zadania
 
-Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palcem po scenie, aby się rozglądać. Sterowanie uwzględnia bezwładność, skok, lądowanie, kucanie i słabszą przyczepność na śniegu.
+Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palcem po scenie, aby się rozglądać. W menu „Sterowanie i kamera” możesz przenieść drążek na prawą stronę lub wyłączyć automatyczny sprint. Po wyłączeniu przytrzymaj „Biegnij” podczas ruchu. Sterowanie uwzględnia bezwładność, skok, lądowanie, kucanie i słabszą przyczepność na śniegu.
 
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 

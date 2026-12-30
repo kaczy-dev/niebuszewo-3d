@@ -127,3 +127,16 @@
  .mobile #menu #quality{padding:7px}
  .mobile #notice,.mobile #action{top:30%}
 }
+
+.touchPreferences{display:none}
+.mobile .touchPreferences{display:grid;gap:10px}
+.mobile.leftHand #stick{left:auto;right:24px}
+.mobile.leftHand .actions{right:auto;left:15px}
+@media(orientation:portrait){
+ .mobile.leftHand #stick{right:14px}
+ .mobile.leftHand .actions{left:12px}
+}
+@media(orientation:landscape) and (max-width:640px){
+ .mobile.leftHand #stick{right:10px}
+ .mobile.leftHand .actions{left:6px}
+}
