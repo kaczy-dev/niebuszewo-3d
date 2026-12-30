@@ -80,6 +80,18 @@ function buildingMaterials(){
             c.fillRect(x+j,56,Math.min(3,w-j),end-56)
           }
         }
+        // Houseplants behind the glass on selected deep windowsills.
+        // Derive positions from the panel, preserving the seeded window mix.
+        if(w===92&&!balcony&&(row*7+col)%3===0){
+          const pot=x+22+row*14
+          c.fillStyle='#192725c9'
+          for(let n=-2;n<=2;n++){
+            c.beginPath();c.ellipse(pot+n*4,158+1.6*n*n,3,10-n*n,-n*.51,0,Math.PI*2);c.fill()
+          }
+          c.fillStyle='#875c48';c.fillRect(pot-7,169,14,12)
+          c.fillStyle='#bf8363';c.fillRect(pot-9,167,18,3)
+          c.fillStyle='#f9e3ca52';c.fillRect(pot-6,171,2,8)
+        }
         const reveal=c.createLinearGradient(0,56,0,85)
         reveal.addColorStop(0,'#10171eba');reveal.addColorStop(1,'#141e2400')
         c.fillStyle=reveal;c.fillRect(x,56,w,29)
@@ -211,6 +223,9 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
   const concrete=new THREE.Color(0xb7b4a9),steel=new THREE.Color(0x505751)
   const palette=[0xfff8e6,0xe6e1d8,0xf4ddbf,0xe3e6dc,0xf2e5d6,0xdbdfdb,0xf2d5bf]
   const plinth=new THREE.Color(0x736c62),trim=new THREE.Color(0x77736a)
+  // batch.point writes scalar coordinates immediately; reuse scratch corners
+  // across thousands of sills instead of allocating vectors for each slab.
+  const l=new THREE.Vector2(),r=new THREE.Vector2(),u0=new THREE.Vector2(),v0=new THREE.Vector2()
   let deadline=performance.now()+3
   for(const [kind,polygon,height,shape] of rows){
     if(yieldFrame&&performance.now()>deadline){await yieldFrame();deadline=performance.now()+3}
@@ -260,13 +275,16 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
         // One detail draw per visible 64 m cell. The façade remains intact
         // when the shallow relief and projecting canopies leave view.
         const dx=(b.x-a.x)/span,dz=(b.y-a.y)/span
-        const at=(s:number,d:number)=>new THREE.Vector2(a.x+dx*s+dz*d,a.y+dz*s-dx*d)
+        const at=(out:THREE.Vector2,s:number,d:number)=>out.set(a.x+dx*s+dz*d,a.y+dz*s-dx*d)
         const cell=Math.floor((a.x+b.x)/128)+','+Math.floor((a.y+b.y)/128)
         let detail=cells.get(cell)
         if(!detail){detail=batch();cells.set(cell,detail)}
         const slab=(s:number,w:number,y:number,h:number,d:number,t:THREE.Color)=>{
-          const l=at(s-w/2,d),r=at(s+w/2,d),u=at(s-w/2,0),v=at(s+w/2,0)
-          for(const [p,q] of [[u,l],[l,r],[r,v]])detail.strip(p,q,y,y+h,.012,.2,.02,.025,t,.58,1)
+          at(l,s-w/2,d);at(r,s+w/2,d)
+          const u=at(u0,s-w/2,0),v=at(v0,s+w/2,0)
+          detail.strip(u,l,y,y+h,.012,.2,.02,.025,t,.58,1)
+          detail.strip(l,r,y,y+h,.012,.2,.02,.025,t,.58,1)
+          detail.strip(r,v,y,y+h,.012,.2,.02,.025,t,.58,1)
           const n=detail.count()
           for(const p of [u,l,r,v])detail.point(p,y+h,.021,.205,t)
           detail.index.push(n,n+2,n+1,n,n+3,n+2)
@@ -282,7 +300,7 @@ export async function cityBuildings(rows:[number,number[][],number,string][],yie
           const s=(j+.5)*step
           if(j%5===1){
             slab(s,2.1,0,2.4,.11,enamel)
-            for(const sign of [-1,1])detail.strip(at(s+sign*.49-.4,.135),at(s+sign*.49+.4,.135),.57,2.24,.012,.2,.022,.035,glass,.3,1)
+            for(const sign of [-1,1])detail.strip(at(l,s+sign*.49-.4,.135),at(r,s+sign*.49+.4,.135),.57,2.24,.012,.2,.022,.035,glass,.3,1)
             slab(s,2.7,2.43,.17,1.07,concrete)
           }
           for(let k=j%5===1?1:0;k<Math.min(levels,3);k++){

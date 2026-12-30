@@ -218,19 +218,25 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       jumpA=Math.imul(jumpA,1664525)
       jumpB=Math.imul(jumpB,1664525)+1013904223
     }
+    // Quantise only the paint lookup. Reserve lighter, warmer tones for
+    // exposed upper shoots and cooler, denser greens for lower clusters.
+    const leafPaint:string[]=[]
     for(const {x,y,u,v,depth,arc,side,i,rim} of clusters){
       c.strokeStyle='#54472c';c.lineWidth=1.6;c.beginPath();c.moveTo(u,v)
       c.quadraticCurveTo((u+x)/2,(y+v)/2+7,x,y);c.stroke()
       const clusterRadius=24+10*Math.sin(i*17)
       for(let j=0;j<50;j++){
         const a=rand()*tau,r=rand()**.55*clusterRadius
-        const l=19+depth*16+rim*8+(256-y)*.036-10*Math.sin(a)*r/36+rand()*14
+        const sinA=Math.sin(a)
+        const l=19+depth*16+rim*8+(256-y)*.036-10*sinA*r/36+rand()*14
         // Cooler leaves near the shaded stem, yellow-green at shoot tips.
         const hue=90+rand()*19-l*.3-9*rim+5*(.5-depth),length=rand()*5+5,width=rand()*2.2+2,tilt=rand()-.5
-        const px=x+r*Math.cos(a),py=y+r*Math.sin(a),angle=arc+side+tilt*1.6+.47*Math.sin(a)
+        const px=x+r*Math.cos(a),py=y+r*sinA,angle=arc+side+tilt*1.6+.47*sinA
         const ca=Math.cos(angle),sa=Math.sin(angle)
         const dx=length*ca,dy=length*sa,wx=2*width*sa,wy=2*width*ca
-        c.fillStyle='hsl('+Math.round(hue)+',32%,'+Math.round(l)+'%)'
+        const h=Math.round(hue/2)*2,light=Math.round(l/2)*2
+        const key=h*64+(light>>1)
+        c.fillStyle=leafPaint[key]??=('hsl('+h+','+(light>46?38:light<26?28:32)+'%,'+light+'%)')
         c.beginPath();c.moveTo(px-dx,py-dy)
         c.quadraticCurveTo(px-wx,py+wy,px+dx,py+dy)
         c.quadraticCurveTo(px+wx,py-wy,px-dx,py-dy);c.fill()

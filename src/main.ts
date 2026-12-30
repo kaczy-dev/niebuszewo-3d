@@ -1,3 +1,5 @@
+import {entrance43} from './entrance43'
+import {preparePitch} from './preparePitch'
 import * as pitchFrame from './pitchFrame'
 import {hillSurface,treadSurface,stairSpeed} from './support'
 import {onRoof as aboveBlock,roofHeight,deckHeight} from './roofSpace'
@@ -27,6 +29,7 @@ import {tapWalk} from './tapWalk'
 import {Routes} from './routes'
 import {life} from './life'
 import {pub} from './pub'
+import {peerMarkers} from './peerMarkers'
 import {controls,mapView,touch} from './mobile'
 import * as T from 'three'
 import {WebGPURenderer} from 'three/webgpu'
@@ -52,6 +55,7 @@ const msg=(s:string,t:string)=>{const a=el(s);if(a.textContent!==t)a.textContent
 const params=new URLSearchParams(location.search)
 async function init(){
  performance.mark('boot-init')
+ const pitchReady=preparePitch()
  const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
  const engines=Promise.all([R.init(),renderer.init()])
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
@@ -92,7 +96,8 @@ async function init(){
  const updateShop=places(scene,solid)
  const fleet=vehicles(scene,Math.atan2(26.1,.8)),climate=weather(scene,solid,lawn)
  performance.mark('boot-estate')
- const [env]=await Promise.all([environmentReady,firstSector])
+ const [env,,pitchImage]=await Promise.all([environmentReady,firstSector,pitchReady])
+ performance.mark(pitchImage?'pitch-worker':'pitch-fallback')
  performance.mark('boot-sector')
  const streetHeight=(x:number,z:number)=>Math.max(paths.at(x,z),town.streetHeight(x,z))
  const renderCrowd=crowdRenderer(scene,streetHeight)
@@ -109,7 +114,7 @@ async function init(){
  const team: T.Group[]=[]
  const sport=football(scene,world,solid,shirt=>{
   const player=person(shirt);player.userData.team=shirt;team.push(player);return player
- },notify,()=>sound('ball'),lawn.map,pitchFrame)
+ },notify,()=>sound('ball'),lawn.map,pitchFrame,pitchImage)
  const radar=pitchRadar(team)
  const blueHero=person(0x2864c0),redHero=person(0xc03126)
  let avatar=blueHero;redHero.visible=false;scene.add(blueHero,redHero)
@@ -143,8 +148,16 @@ async function init(){
  const insideFlat=()=>feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0&&feet.y>9*floorHeight-.5&&feet.y<10*floorHeight
  const onRoof=()=>aboveBlock(feet)
  const inside=()=>insideFlat()||!onRoof()&&Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
+ const gate43=entrance43()
+ const fiszu=person(0x263953,30)
+ fiszu.name='Fiszu · Bramka 43'
+ fiszu.position.set(-1.64,.018,-1.23)
+ fiszu.rotation.y=1.1
+ scene.add(fiszu)
+ let receiptUntil=0,fiszuLine=0
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
+  gate43.reset()
   walkingTarget.stop()
   motor.reset(a);ground=false;twist=0
   if(crouch){crouch=false;center=.86;capsule.setHalfHeight(.57)}
@@ -209,6 +222,7 @@ async function init(){
   const model=person(red(i)?0xc03126:0x2864c0);model.visible=false;scene.add(model);return model
  })
  const peers=kits.slice()
+ const markers=peerMarkers(scene)
  const tour:Goal[]=[['Pub',-27,14],['Balkon',-124,33],['Szkoła',187.7,-332.3]]
  let visited=0,previousVisit=0
  let networkBall:number[]|undefined
@@ -348,6 +362,7 @@ async function init(){
     m.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*t;m.userData.speed=scooter?0:p[4];m.userData.air=p[5];m.userData.squat=p[6]
    }
    m.visible=visible
+   markers.update(i,visible&&hints,m.position,feet,p?.[6]??0)
   })
   sport.seats(seats)
  }
@@ -408,6 +423,10 @@ async function init(){
   if(Math.abs(y-11*floorHeight)<.3&&near(0,-1.7,1.15)){
    if(use)enterRoof()
    return 'Na dach'
+  }
+  if(y<1&&x<-.65&&near(-1.64,-1.23,1.3)){
+   if(use)notify(fiszuLine++%2?'Fiszu · Paragon? Pokażę ci na kalkulatorze.':'Fiszu · Dwa złote za wejście. Winda w cenie, ale przycisk wciskasz sam!')
+   return 'Fiszu'
   }
   const floor=liftFloor(x,y,z)
   if(floor>=0){if(use)elevator.open(floor);return 'Winda'}
@@ -764,6 +783,10 @@ async function init(){
   if(ground&&vy<0)vy=0
   if(vy>0&&m.y<move.y*.35)vy=0
   last.copy(feet);feet.add(m)
+  if(gate43.enter(last,feet,!!entry)){
+   receiptUntil=clock+3.4
+   notify(city.fee())
+  }
   if(feet.y< -4){warp(0,0,6);world.step();return}
   const base=hillSurface(feet.x,feet.z)
   if(feet.y<base){
@@ -831,6 +854,12 @@ async function init(){
   updateShop(feet,delta)
   city.update(rig.heading)
   updateFlat(feet,city.antenna===2,clock)
+  fiszu.visible=!entry&&feet.y<4&&fiszu.position.distanceToSquared(feet)<19**2
+  if(fiszu.visible){
+   const angle=Math.atan2(feet.x-fiszu.position.x,feet.z-fiszu.position.z)-fiszu.rotation.y
+   fiszu.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-5*delta))
+   fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
+  }
   yard.neighbours96.waitFor(walkingTarget.resident)
   yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch)
   avatar.visible=started&&fleet.index!==0
@@ -860,7 +889,7 @@ async function init(){
   const [east,south]=entry?toOSM(entry[1],entry[2]):toOSM(feet.x,feet.z)
   if(!travelling)town.update(east,south)
   const destination=climate.active?climate.goal:city.goal
-  gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]))
+  gps(east,south,rig.heading-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?markers.dots:undefined)
   if(performance.now()>nextStreet){
    nextStreet=performance.now()+600
    streetLabel=Math.hypot(feet.x,feet.z)<32?'Łucznicza 43':nearest(town.rows(),east,south,true).label
@@ -885,7 +914,7 @@ async function init(){
   updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch,level,climate.rain,climate.period,low)
-  if(notice<=0)msg('#notice','')
+  if(notice<=0)msg('#notice',!entry&&feet.y<1&&feet.z>-.18&&feet.z<3.3&&Math.abs(feet.x)<1.15?'Fiszu · Haracz za wejście do 43 · 2 zł':'')
   el('#score').hidden=!sport.playing&&!party.active
   msg('#score',party.active?party.status+(touch?'':'  ·  X Wyjdź'):lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
   const inClub=feet.z>12&&feet.z<22&&feet.x< -21&&feet.x> -33

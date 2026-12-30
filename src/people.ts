@@ -7,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
-  shoulderYaw:number,teach:number,lessonTime:number,sip:number,can?:THREE.Object3D,
+  shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
   cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
@@ -101,6 +101,11 @@ function irisCap(){
   return shape
 }
 const irisTemplate=irisCap()
+// These surfaces never depend on an actor. Copy the templates before
+// colouring and merging them so animated heads keep independent vertices.
+const eyeShapes=[-1,1].map(side=>({
+  sclera:eyeWhite(side),top:eyeLid(side,true),bottom:eyeLid(side,false)
+}))
 
 // Flatten the back of the hand and narrow it towards the wrist.
 function palm(side:number){
@@ -380,13 +385,14 @@ function dress(target:THREE.Group,key:string,build:()=>THREE.Mesh){
 export function person(shirt:number,identity?:number){
   const style=identity??shirt%7
   const older=[0x916944,0x345869,0x696b79,0x346080,0x797c83].includes(shirt)
+  const fiszu=shirt===0x263953&&identity===30
   const darek=shirt===0x75452f&&identity===29
   const bald=shirt===0x174d45&&identity===28
   const longHair=[0x863353,0x794ab2,0xa24242,0xb25233,0xa34b89,0xb72d4b].includes(shirt)||identity===2
-  const cap=identity===1||shirt===0xf29436||shirt===0x45875a
+  const cap=fiszu||identity===1||shirt===0xf29436||shirt===0x45875a
   const glasses=shirt===0x696b79||shirt===0xa24242||identity===3
   const moustache=darek||older||shirt===0x857842
-  const jacket=identity===0||shirt===0x45875a||shirt===0x346080
+  const jacket=fiszu||identity===0||shirt===0x45875a||shirt===0x346080
   const denim=identity===3||shirt===0x797c83
   const apron=shirt===0xb25233
   const headphones=shirt===0xa34b89||identity===2
@@ -411,6 +417,7 @@ export function person(shirt:number,identity?:number){
     const width=older?1.13:longHair?.93:1
     root.scale.set(width,.95+(style%4)*.025,width)
   }
+  if(fiszu)root.scale.set(1.09,1.025,1.055)
   const accent=jacket?0xe8a84a:denim?0xbbd1d1:0xe9ded2
   const belt=tailor(hips)
   belt.oval(shorts,0,.005,-.012,.186,.126,.132)
@@ -469,6 +476,13 @@ export function person(shirt:number,identity?:number){
       torso.strip(0x243b31,.131,.069,.134,.157,.157,.073)
       torso.strip(0xb7a27a,.131,.143,.173,.155,.012,.014)
     }
+    if(fiszu){
+      // Embroidered shield and zip pull in the same baked jacket mesh.
+      torso.strip(ink,-.113,.33,.15,.058,.061,.008)
+      torso.strip(accent,-.113,.348,.156,.047,.008,.004)
+      torso.strip(accent,-.113,.328,.156,.038,.007,.004)
+      torso.strip(accent,-.113,.311,.156,.021,.005,.004)
+    }
     if(apron){
       torso.strip(white,0,.16,.148,.27,.39,.021)
       torso.strip(0x9d4739,0,.083,.162,.17,.073,.012)
@@ -482,7 +496,7 @@ export function person(shirt:number,identity?:number){
   torso.finish()
   const face=tailor(head)
   head.scale.set(older?.794:longHair?.74:.77,.83+(style%3-1)*.026,.815)
-  const jaw=older?1.06:longHair?.89:1+(variant%3-1)*.05
+  const jaw=fiszu?1.12:older?1.06:longHair?.89:1+(variant%3-1)*.05
   // Rings form the jaw, cheekbones, temples and crown as one continuous surface.
   const contour=[[-.12,.025,.048],[-.098,.077,.087],[-.056,.099,.108],[-.016,.111,.12],[.009,.115,.126],[.036,.117,.127],[.055,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
   if(bald)contour.splice(8,2,[.136,.106,.114],[.164,.088,.094],[.186,.057,.062],[.196,.028,.03],[.199,.0001,.0001])
@@ -503,13 +517,13 @@ export function person(shirt:number,identity?:number){
     vertices.setZ(i,vertices.getZ(i)*d/r*hairline+Math.max(0,.01-y)*.34+front*relief+chin)
   }
   skull.userData.skin=true
-  skull.userData.beard=darek?.23:longHair||sport?0:older?.11:variant%3===1?.18:.04
+  skull.userData.beard=fiszu?.24:darek?.23:longHair||sport?0:older?.11:variant%3===1?.18:.04
   smoothLathe(skull,contour.length)
   face.custom(skull,skin)
   const shadowTone=new THREE.Color(skin).multiplyScalar(older?.64:.78).getHex()
   const browTone=new THREE.Color(hair).multiplyScalar(.78).getHex()
   for(const s of [-1,1]){
-    face.custom(eyeLid(s,false),shadowTone)
+    face.custom(eyeShapes[s>0?1:0].bottom.clone(),shadowTone)
     if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
   }
   const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
@@ -545,12 +559,12 @@ export function person(shirt:number,identity?:number){
     face.oval(0x56372e,s*.01*noseWidth,-.016,.148+projection,.004,.0021,.003,0,s*.18)
     if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{
-      face.custom(eyeWhite(s),0xebe1d6)
+      face.custom(eyeShapes[s>0?1:0].sclera.clone(),0xebe1d6)
       face.iris(()=>{
         face.pupil(s*.045,iris)
         face.oval(white,s*.045-.002,.04,.131,.00145,.00145,.00145)
       })
-      face.custom(eyeLid(s,true),upperLip)
+      face.custom(eyeShapes[s>0?1:0].top.clone(),upperLip)
     })
     if(longHair&&!headphones)face.oval(0xd4ac61,s*.122,-.024,.008,.007,.009,.009)
     if(glasses){
@@ -702,7 +716,7 @@ export function person(shirt:number,identity?:number){
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
   actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
-    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0,sip:0})
+    blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0,collect:0,sip:0})
   return root
 }
 
@@ -737,6 +751,11 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       actor.lessonTime+=dt
       actor.teach=THREE.MathUtils.damp(actor.teach,teaching?1:0,teaching?9:12,dt)
       if(!teaching&&actor.teach<.001)actor.lessonTime=actor.teach=0
+    }
+    const requesting=root.userData.collect&&!teaching&&!pose&&!dance&&!root.userData.beer&&!root.userData.wave
+    if(requesting||actor.collect){
+      actor.collect=THREE.MathUtils.damp(actor.collect,requesting?1:0,requesting?7:10,dt)
+      if(!requesting&&actor.collect<.001)actor.collect=0
     }
     const greeting=root.userData.wave&&!root.userData.beer&&!pose&&!teaching
     if(greeting||actor.wave>.001)actor.waveTime+=dt
@@ -886,6 +905,15 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-1.23+.46*stress,teach)
         elbows[i].rotation.y=-teach*(.42+.18*stress)
         elbows[i].rotation.z=-teach*.21
+      }
+      if(i===1&&actor.collect&&!pose){
+        // Raise the arm first, then turn the palm up and give a small beckoning pulse.
+        const reach=actor.collect*idle*(1-air)*(1-danceWeight)*(1-actor.wave)
+        const pulse=Math.max(0,Math.sin(time*3))**4
+        arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-.54-.075*pulse,reach)
+        arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,-.035,reach)
+        elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-1.13-.058*pulse,reach)
+        elbows[i].rotation.y=1.48*reach*reach
       }
       if(greetingArm){
         const lift=actor.wave,follow=lift*lift

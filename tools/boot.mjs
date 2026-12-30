@@ -9,7 +9,7 @@ const c=await p.context().newCDPSession(p)
 if(process.env.PROFILE_BOOT){await c.send('Profiler.enable');await c.send('Profiler.start')}
 await p.goto('http://127.0.0.1:4224/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
 await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
-console.log(await p.evaluate(()=>performance.getEntriesByType('mark').filter(e=>/boot-|game-ready/.test(e.name)).map(e=>[e.name,Math.round(e.startTime)])))
+console.log(await p.evaluate(()=>performance.getEntriesByType('mark').filter(e=>/boot-|game-ready|pitch-/.test(e.name)).map(e=>[e.name,Math.round(e.startTime)])))
 if(process.env.PROFILE_BOOT){
  const {profile}=await c.send('Profiler.stop')
  const counts={}

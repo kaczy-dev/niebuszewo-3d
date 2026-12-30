@@ -105,3 +105,9 @@ Test node tools/online.mjs łączy dwa pełne klienty i dodatkowe połączenia t
 ### Wersja v7
 
 Trzy zimne starty w oddzielnych procesach Chrome na lokalnym serwerze wyniosły 4924, 5032 i 4875 ms. Test mobilny w emulacji wykazał maksimum 25 ms dla drzew, 20 ms w marszu i 24 ms przy zmianie sektorów. W teście dwóch klientów sprawdzono blokadę zajętego roweru, ruch, odstawienie i przejęcie przez drugiego gracza. Test coach.mjs obejmuje również żart Darka bez opłaty i jednorazową złotówkę z reputacją.
+
+### Klatka 43 i znaczniki graczy
+
+Test tools/entrance43.mjs sprawdza wejście z 3 zł, bezpłatne wyjście i ponowne wejście z 1 zł oraz działanie gry bez OffscreenCanvas. Test tools/touch.mjs sprawdza też rozmowę z Fiszem. W tools/online.mjs widok gospodarza i minimapy zapisuje się w work/peer-label.png.
+
+Mediana trzech uruchomień w oddzielnych procesach Chrome podczas prac wyniosła 4872 ms. Osobny przebieg końcowego wydania z generowaniem boiska w tle dał 4401 ms. W emulacji mobilnej pierwszy widok drzew osiągnął 22 ms, a podczas doczytywania sektorów maksimum wyniosło 23 ms. Pomiary na lokalnym serwerze nie obejmują opóźnień sieci mobilnej.

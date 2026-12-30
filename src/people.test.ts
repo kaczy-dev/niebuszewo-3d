@@ -104,3 +104,28 @@ it('raises the can to the lip and relaxes the grip after a sip',()=>{
   expect(rim().distanceTo(rest)).toBeLessThan(.01)
   expect(can.rotation.x).toBeCloseTo(1.26)
 })
+
+it('Fiszu holds his open palm forward, then lowers it after the toll',()=>{
+  const context={createRadialGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},arc(){},fill(){},moveTo(){},lineTo(){},setLineDash(){},stroke(){},createLinearGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8Array(0)}),putImageData(){}}
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>context})})
+  const scene=new T.Scene(),hero=new T.Group(),npc=person(0x263953,30)
+  scene.add(npc)
+  const update=crowdRenderer(scene,()=>0)
+  const camera=new T.PerspectiveCamera(70,1,.1,100),ball=new T.Vector3()
+  camera.position.set(0,1.5,4)
+  const hand=npc.getObjectByName('hand')!,chest=npc.getObjectByName('chest')!
+  const frame=()=>update(camera,hero,true,1/60,false,ball)
+  const palm=()=>chest.worldToLocal(hand.localToWorld(new T.Vector3(0,-.3,0)))
+  frame()
+  const rest=palm()
+  npc.userData.collect=true
+  frame()
+  expect(palm().distanceTo(rest)).toBeLessThan(.12)
+  for(let i=0;i<60;i++)frame()
+  expect(palm().z).toBeGreaterThan(.42)
+  expect(new T.Vector3(-1,0,0).transformDirection(hand.matrixWorld).y).toBeGreaterThan(.85)
+  npc.userData.collect=false
+  for(let i=0;i<60;i++)frame()
+  expect(hand.rotation.y).toBe(0)
+  expect(palm().distanceTo(rest)).toBeLessThan(.03)
+})

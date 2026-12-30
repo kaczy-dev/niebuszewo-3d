@@ -72,7 +72,10 @@ for(const mobile of [true]){
  await send('touchStart',[await point('#keyControlLeft')]);await p.waitForTimeout(330);assert.ok((await state()).crouch)
  await checkSoles('crouch')
  await send('touchEnd');await p.waitForTimeout(380);assert.ok(!(await state()).crouch)
+ const cash=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('osiedle96')||'{}').cash??20)
+ const initial=await cash()
  await warp(0,1.48);await hit('KeyE')
+ assert.equal(await cash(),initial)
  await p.waitForTimeout(600)
  const climb=async (y,z)=>{
   const left=await point('#stick')
@@ -82,6 +85,15 @@ for(const mobile of [true]){
   finally{await send('touchEnd')}
  }
  await climb(0,-1.55)
+ await p.waitForTimeout(140)
+ assert.equal(await cash(),initial-2)
+ await shot('fiszu')
+ await warp(-.94,-1.54,Math.PI/2)
+ await p.waitForFunction(()=>document.querySelector('#keyKeyE').textContent==='Fiszu')
+ await hit('KeyE')
+ await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Winda w cenie'))
+ assert.equal(await cash(),initial-2)
+ console.log('Fiszu entrance fee and conversation OK')
  await warp(-.9,-2.52);await climb(1.33,-6.79)
  await p.evaluate(()=>qa.warp(.9,1.44,-7.21,Math.PI))
  await p.waitForTimeout(320)

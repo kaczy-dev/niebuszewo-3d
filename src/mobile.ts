@@ -1,3 +1,4 @@
+import {peerBadge} from './peerMarkers'
 import {readStick,stickOrigin} from './stick'
 import {streets} from './west'
 import type {Routes} from './routes'
@@ -215,7 +216,7 @@ export function mapView(hud:HTMLElement,routes:Routes){
    const x=p[0]-pos.x,z=p[2]-pos.z
    const shrink=Math.min(1,145/(scale*Math.hypot(x,z)))
    c.beginPath();c.arc(pos.x+x*shrink,pos.z+z*shrink,10/scale,0,Math.PI*2)
-   c.fillStyle=id%2?'#ff795a':'#68ccff';c.fill()
+   c.fillStyle=peerBadge(id).color;c.fill()
    c.strokeStyle='#13292c';c.lineWidth=2/scale;c.setLineDash([]);c.stroke()
   }
   c.restore();c.save();c.translate(160,160);c.rotate(-yaw)

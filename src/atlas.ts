@@ -4,6 +4,7 @@ import {cityMap} from './cityMap'
 import {cityRadio} from './cityRadio'
 import type {Row} from './cityGround'
 import './atlas.css'
+import type {PeerDot} from './peerMarkers'
 
 const fold=(s:string)=>s.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
 export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>void,pause:()=>void,resume:()=>void,reputation:()=>number){
@@ -74,8 +75,8 @@ export function atlas(hud:HTMLElement,rows:()=>Row[],jump:(x:number,z:number)=>v
   if(e.code==='KeyJ')find.click()
   if(e.code==='KeyT')tune.click()
  })
- return (x:number,z:number,yaw:number,visible:boolean,goal:readonly [number,number])=>{
+ return (x:number,z:number,yaw:number,visible:boolean,goal:readonly [number,number],peers?:PeerDot[])=>{
   if(panel.hidden===visible)panel.hidden=!visible
-  if(visible)map.update(x,z,yaw,goal)
+  if(visible)map.update(x,z,yaw,goal,peers)
  }
 }

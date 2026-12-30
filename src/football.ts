@@ -1,3 +1,4 @@
+import {pitchPaint} from './pitchPaint'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {mix,positionWorld,texture,vec2,vec3} from 'three/tsl'
 import {chaseVelocity} from './locomotion'
@@ -14,86 +15,13 @@ const identity=(v:RAPIER.Vector)=>new THREE.Vector3(v.x,v.y,v.z)
 const localFrame={rotation:0,toWorld:identity,toLocal:identity,worldDir:identity,localDir:identity}
 
 // The bare patches follow the centre line and the two goal mouths.
-function dirt(lawn?:THREE.Texture|null) {
+function dirt(lawn?:THREE.Texture|null,prepared?:ImageData) {
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({color:0xb59467})
   const canvas = document.createElement('canvas')
   canvas.width = 1152
   canvas.height = 1728
   const ctx = canvas.getContext('2d',{willReadFrequently:true})!
-  let seed = 134
-  const random = () => (seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 4294967296
-  ctx.scale(48,48)
-  ctx.translate(12,18)
-  ctx.fillStyle = '#948851'
-  ctx.fillRect(-12,-18,24,36)
-  for (let i=0;i<5800;i++) {
-    const x = random()*24-12, z = random()*36-18
-    const wear = Math.abs(x) + Math.sin(z*1.8)*0.45
-    const grass = wear > 8+random()*3 || (wear > 4+random()*6 && Math.abs(z)>12)
-    ctx.fillStyle = grass ? (random()<.5?'#78803e55':'#8c904955') :
-      (random()<.6?'#ccaa7744':'#ad865d44')
-    ctx.beginPath()
-    ctx.ellipse(x,z,.15+random()*1.25,.25+random()*1.6,random(),0,Math.PI*2)
-    ctx.fill()
-  }
-  // Bare goal mouths and boot scuffs under the chalk. Independent seed so
-  // the grit and the frayed pitch boundary do not change between versions.
-  for(const z of [-16,0,16]){
-    ctx.save()
-    ctx.translate(0,z);ctx.scale(z?4:3,z?2.4:3)
-    const worn=ctx.createRadialGradient(0,0,.03,0,0,1)
-    worn.addColorStop(0,'#a97b4ab3');worn.addColorStop(1,'#c3966500')
-    ctx.fillStyle=worn;ctx.fillRect(-1,-1,2,2)
-    ctx.restore()
-    for(let i=0;i<175;i++){
-      const a=i*2.39996+z,r=Math.sqrt(i/175)
-      const x=Math.cos(a)*r*3.1,y=z+Math.sin(a)*r*1.94
-      ctx.fillStyle=i%3?'#6946234a':'#ead3a638'
-      ctx.beginPath();ctx.ellipse(x,y,.035,.126,a*.17,0,Math.PI*2);ctx.fill()
-    }
-  }
-  ctx.strokeStyle = '#fff3ceea'
-  ctx.lineWidth = .095
-  ctx.strokeRect(-11,-17,22,34)
-  const circle = (x:number,z:number,r:number) => {
-    ctx.beginPath()
-    ctx.arc(x,z,r,0,Math.PI*2)
-    ctx.stroke()
-  }
-  ctx.fillStyle = '#fff3ce'
-  ctx.fillRect(-11,-.05,22,.1)
-  circle(0,0,3.2)
-  circle(0,0,.095)
-  for (const side of [-1,1]) {
-    ctx.strokeRect(-6,side*17,12,-side*5.5)
-    ctx.strokeRect(-3.7,side*17,7.4,-side*2)
-    circle(0,side*12.6,.095)
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(-11,-11.5,22,23)
-    ctx.clip()
-    circle(0,side*12.6,2.4)
-    ctx.restore()
-  }
-  for (let i=0;i<110000;i++) {
-    ctx.fillStyle = random()<.5?'#62483040':'#f9d89545'
-    ctx.fillRect(random()*24-12,random()*36-18,.02+random()*.07,.04)
-  }
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height)
-  for(let i=0;i<pixels.data.length;i+=4) {
-    const grain = (random()-.5)*36
-    for(let j=0;j<3;j++) pixels.data[i+j]! += grain
-  }
-  if(lawn){
-    // Store coverage in the existing map. The outside metre is unmarked.
-    // Keep a full-strength strip around all white lines.
-    for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-      const edge=Math.min(x,y,canvas.width-1-x,canvas.height-1-y)
-      if(edge>44)continue
-      const rough=5*Math.sin(.073*(x+y))+4*Math.sin(.17*(x-y))+14*(random()-.5)
-      pixels.data[(y*canvas.width+x)*4+3]=255*THREE.MathUtils.smoothstep(edge+rough,3,33)
-    }
-  }
+  const pixels=prepared??pitchPaint(ctx,!!lawn)
   ctx.putImageData(pixels,0,0)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
@@ -106,8 +34,8 @@ function dirt(lawn?:THREE.Texture|null) {
   return material
 }
 
-function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null) {
-  const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt(lawn))
+function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null,prepared?:ImageData) {
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(24,36),dirt(lawn,prepared))
   surface.rotation.x = -Math.PI/2
   surface.position.set(0,turfHeight,30)
   groundLayer(surface,turfHeight)
@@ -186,7 +114,7 @@ function leather() {
   return new THREE.Mesh(panels,new THREE.MeshStandardMaterial({vertexColors:true}))
 }
 
-export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void,lawn?:THREE.Texture|null,frame=localFrame) {
+export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,person:(shirt:number)=>THREE.Group,notify:(s:string)=>void,kickSound:()=>void,lawn?:THREE.Texture|null,frame=localFrame,prepared?:ImageData) {
   // Match rules and AI use pitch coordinates. The ball and its visual stay in
   // world space, including rotation and interpolation between physics ticks.
   const field=new THREE.Group()
@@ -197,7 +125,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     const p=frame.toWorld({x,y,z})
     world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2)
       .setTranslation(p.x,p.y,p.z).setRotation(field.quaternion))
-  },lawn)
+  },lawn,prepared)
   const mesh=leather()
   mesh.castShadow=true
   scene.add(mesh)

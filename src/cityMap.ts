@@ -1,4 +1,5 @@
 import './cityMap.css'
+import {drawPeerDots,type PeerDot} from './peerMarkers'
 import {toOSM} from './metropolis'
 
 type Row=[number,number[][],number,string]
@@ -30,6 +31,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
  const defaultHint=hint.textContent
  let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,lastGoalX=Infinity,lastGoalZ=Infinity
  let target:readonly [number,number]|undefined
+ let peers:PeerDot[]|undefined
  let x=0,z=0,yaw=0,cx=0,cz=0,zoom=1,last=-Infinity,queued=false
  // Rows are immutable. Let the cached extent disappear with an unloaded tile.
  const boxes=new WeakMap<Row,number[]>()
@@ -146,6 +148,7 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
    c.fillStyle='#ffae36';c.strokeStyle='#4b351c';c.lineWidth=2
    c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.strokeRect(-5,-5,10,10);c.restore()
   }
+  if(peers)drawPeerDots(c,peers,px,py,scale,full?Infinity:w/2-9,full)
   c.save();c.translate(px,py);c.rotate(-yaw)
   c.fillStyle='#143d42';c.strokeStyle='#fff4d3';c.lineWidth=2
   c.beginPath();c.arc(0,0,full?14:9,0,Math.PI*2);c.fill();c.stroke()
@@ -241,13 +244,15 @@ export function cityMap(host:HTMLElement,getRows:(full:boolean)=>Row[],jump:(x:n
   refresh()
  }
  window.addEventListener('resize',refresh)
- return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number]){
+ return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number],dots?:PeerDot[]){
+  if(!!peers!==!!dots)last=-Infinity
+  peers=dots
   if(!!goal!==!!target)goalButton.hidden=!goal
   target=goal
   x=u;z=v;yaw=angle
   const now=performance.now()
   if(now-last<(dialog.open?300:115))return
-  if(!dialog.open&&now-last<900&&Math.abs(lastYaw-yaw)<.015&&Math.abs(x-lastX)+Math.abs(z-lastZ)<.16&&
+  if(!peers?.some(p=>p.dirty)&&!dialog.open&&now-last<900&&Math.abs(lastYaw-yaw)<.015&&Math.abs(x-lastX)+Math.abs(z-lastZ)<.16&&
    lastGoalX===goal?.[0]&&lastGoalZ===goal?.[1])return
   lastX=x;lastZ=z;lastYaw=yaw;lastGoalX=goal?.[0]??Infinity;lastGoalZ=goal?.[1]??Infinity
   last=now

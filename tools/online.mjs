@@ -86,6 +86,10 @@ try{
  }
  await host.waitForFunction(()=>qa.state().visiblePeers[1])
  console.log('Different stairwells hide peers, street reunites them')
+ await host.evaluate(()=>qa.warp(0,0,9))
+ await guest.evaluate(()=>qa.warp(0,0,15))
+ await guest.waitForTimeout(950)
+ await guest.screenshot({path:'../../work/peer-label.png'})
  const car=async page=>{
   await page.evaluate(()=>qa.warp(-51,0,11.4))
   await page.waitForFunction(()=>qa.state().ground)

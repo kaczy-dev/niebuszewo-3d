@@ -177,3 +177,9 @@ Szukaj go na chodniku przy boisku, między wejściem na plac a połową boiska. 
 ### Darek Gałązka
 
 Fikcyjny sąsiad z puszką stoi przy tablicy ogłoszeń po lewej stronie klatki 43. Możesz dać złotówkę, postawić piwo za 3 zł, odmówić albo odwrócić pytanie. Prezent podnosi reputację raz na zapis gry. Drugi Darek, od chowanego, nadal ma swoje zadanie.
+
+### Fiszu na parterze Łuczniczej 43
+
+Po przejściu przez próg od ulicy Fiszu pobiera 2 zł z lokalnego portfela. Otwarcie drzwi i wyjście są darmowe. Przy saldzie poniżej 2 zł Fiszu przepuszcza gracza bez długu. Podejdź do niego po lewej stronie parteru i wybierz „Fiszu”, żeby pogadać.
+
+W pokoju numer i kolor gracza odpowiadają oznaczeniu na mapie. Gospodarz ma numer 1. Etykiety nad postaciami widać do 30 m. Klawisz H ukrywa podpowiedzi i znaczniki.
