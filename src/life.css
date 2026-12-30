@@ -3,6 +3,7 @@
 #target{top:calc(22px + clamp(119px,12vw,180px));right:18px;text-align:right;font-size:13px;font-weight:bold;color:#ffdd91;background:#172626d9;padding:5px 8px;border-radius:4px}
 #quest{touch-action:pan-y;background:linear-gradient(140deg,#1d3539,#102326);border:0;border-top:4px solid #ffbd52;color:#fff4db;width:min(480px,94vw);max-height:88dvh;overflow:auto;padding:26px;border-radius:7px;box-shadow:0 24px 80px #0007}
 #quest::backdrop{background:#06131998}
+#quest #caps{display:block;position:static;width:100%;height:auto;margin:12px 0;border-radius:6px;touch-action:none;cursor:crosshair}
 #quest small{letter-spacing:3px;color:#ffcd7c;font-weight:bold}
 #quest h2{margin:14px 0;font:italic bold 27px Georgia}
 .copy{line-height:1.55}.copy b,.skills{color:#ffd27c}.skills{margin-bottom:8px;font-weight:bold}

@@ -385,7 +385,18 @@ export function person(shirt:number,identity?:number){
       face.custom(new THREE.TorusGeometry(.033,.0035,5,16).translate(s*.047,.036,.139),ink)
       face.strip(ink,s*.096,.039,.074,.004,.006,.136)
     }
-    if(moustache)face.oval(hair,s*.022,-.025,.139,.028,.011,.011,0,-s*.23)
+    if(moustache){
+      const tuft=ovalShape(.028,.011,.011)
+      const p=tuft.getAttribute('position'),dye=new Float32Array(p.count)
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),t=.5+s*x/.056,y=p.getY(i)
+        p.setXYZ(i,s*.025+x,y*(.81-.27*t)-.023-.011*t*t,.138+p.getZ(i)-.012*t*t)
+        dye[i]=.79+.33*y/.011+.14*Math.sin(470*x)
+      }
+      tuft.userData.dye=dye
+      tuft.computeVertexNormals()
+      face.custom(tuft,hair)
+    }
     if(longHair)face.oval(hair,s*.105,-.017,-.057,.042,.157,.085)
     if(headphones){
       face.oval(ink,s*.143,.016,0,.035,.063,.055)
@@ -395,7 +406,23 @@ export function person(shirt:number,identity?:number){
     face.oval(shadowTone,s*.117,.009,.012,.008,.015,.005)
     face.oval(hair,s*.108,.077,-.021,.02,.061,.079)
   }
-  face.oval(hair,0,.108,-.023,.133,.107,.147)
+  // Sweep the crown away from a shallow side part, fading into the temples.
+  const crown=ovalShape(.133,.107,.147)
+  const cp=crown.getAttribute('position'),tone=new Float32Array(cp.count)
+  const comb=variant%2?1:-1
+  for(let i=0;i<cp.count;i++){
+    const x=cp.getX(i),y=cp.getY(i),z=cp.getZ(i)
+    const top=THREE.MathUtils.smoothstep(y,-.012,.107)
+    const front=THREE.MathUtils.smoothstep(z,-.067,.105)
+    const part=Math.max(0,1-Math.abs(comb*x-.054+.17*y)/.033)*front
+    const wave=Math.sin(91*x+34*comb*y)
+    cp.setXYZ(i,x-comb*.012*top,.108+y-.009*part+.004*wave*front,
+      -.023+z+.003*wave*front)
+    tone[i]=.77+.53*top+.17*wave*front-.39*part
+  }
+  crown.userData.dye=tone
+  // Keep the original continuous sphere normals across the UV seam and poles.
+  face.custom(crown,hair)
   face.oval(hair,0,.049,-.087,.114,.118,.059)
   if(!cap&&!older&&style%3!==2)face.oval(hair,.02,.129,.077,.113,.051,.068,0,.19)
   if(!cap&&!older){

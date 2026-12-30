@@ -249,9 +249,62 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(value&&!muted)void song.play().catch(()=>{})
   else song.pause()
  }
+ function caps(){
+  page('Kapsle · Wyścig Pokoju','Dotknij toru, żeby pstryknąć kapsel w to miejsce. Masz 6 prób. Za kredą wracasz na poprzednie pole.<canvas id="caps" width="640" height="420" aria-label="Tor kapsli z metą po prawej"></canvas><b id="capStatus" aria-live="polite">Start · 6 prób</b>',[
+   ['Od początku',caps],['Wróć na osiedle',close]
+  ])
+  const canvas=box.querySelector<HTMLCanvasElement>('#caps')!,c=canvas.getContext('2d')!
+  const status=box.querySelector<HTMLElement>('#capStatus')!
+  const track=(x:number)=>105+43*Math.cos((x-30)*Math.PI/130)
+  let x=30,y=track(30),shots=0,moving=false
+  c.scale(2,2)
+  function draw(){
+   c.fillStyle='#787469';c.fillRect(0,0,320,210)
+   c.beginPath()
+   for(let i=0;i<=320;i++)c.lineTo(i,track(i))
+   c.lineWidth=72;c.strokeStyle='#fff7da';c.stroke()
+   c.lineWidth=66;c.strokeStyle='#b38d62';c.stroke()
+   for(let i=0;i<620;i++){
+    c.fillStyle=i%2?'#ffffff24':'#24170836'
+    c.fillRect(i*73%320,i*i*7%211,1.3,1)
+   }
+   c.font='bold 12px Arial';c.fillStyle='#fff';c.fillText('START',9,98);c.fillText('META',266,94)
+   for(let i=0;i<8;i++)for(let j=0;j<2;j++){
+    c.fillStyle=(i+j)%2?'#fff':'#202928';c.fillRect(282+j*8,115+i*8,8,8)
+   }
+   for(const [radius,color] of [[11,'#483429'],[10,'#fff2c2'],[8,'#be3d26']] as const){
+    c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fillStyle=color;c.fill()
+   }
+   c.fillStyle='#fff';c.fillText('1',x-3,y+4)
+  }
+  draw()
+  canvas.onpointerdown=e=>{
+   if(moving||shots>=6||x>=282||e.button!==0)return
+   const r=canvas.getBoundingClientRect()
+   const dx=(e.clientX-r.left)*320/r.width-x,dy=(e.clientY-r.top)*210/r.height-y
+   if(Math.hypot(dx,dy)<4)return
+   const force=Math.min(1,85/Math.hypot(dx,dy)),sx=x,sy=y
+   const start=performance.now()
+   shots++;moving=true
+   timer=window.setInterval(()=>{
+    const t=Math.min(1,(performance.now()-start)/340),s=force*t*(2-t)
+    x=sx+dx*s;y=sy+dy*s
+    const foul=x<10||Math.abs(y-track(x))>28
+    if(foul){x=sx;y=sy}
+    draw()
+    if(!foul&&x<282&&t<1)return
+    clearInterval(timer);moving=false
+    if(x>=282){
+     status.textContent='Meta! Pstryknięcia: '+shots+'. Peleton jeszcze szuka kapsli.'
+    }else if(shots===6){
+     status.textContent='Koniec prób. Sąsiad wygrał kapslem po oranżadzie!'
+    }else status.textContent=(foul?'Poza torem! ':'')+'Pozostało prób: '+(6-shots)
+   },16)
+  }
+ }
  function gestures(select:(id:number)=>void){
   page('Na osiedlu','Wybierz gest lub zmień sposób wyświetlania gry. W sprincie przytrzymaj kucanie, żeby zrobić wślizg.',
-   ['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i)=>[name,()=>{close();select(i+1)}]))
+   [...['Pomachaj','Tańcz','Zakończ gest','Tryb filmowy'].map((name,i):[string,()=>void]=>[name,()=>{close();select(i+1)}]),['Kapsle',caps]])
  }
  function invitation(begin:()=>void){
   page('Sylwek · Przy boisku','Całe osiedle już czeka! Odliczamy do północy, a potem odpalamy rakiety. Dołączysz?',[

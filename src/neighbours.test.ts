@@ -11,6 +11,30 @@ vi.mock('./people',()=>({person(){
  return actor
 }}))
 
+it('Gigi carries a phone, patrols, shouts once nearby and accepts interactions',()=>{
+ vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
+ try{
+  const scene=new Scene(),feet=new Vector3(),say=vi.fn()
+  const yard=neighbours(scene,feet,say,vi.fn())
+  yard.update(.016,true,true)
+  const phone=scene.getObjectByName('Telefon Gigi')!
+  expect(phone.parent?.name).toBe('hand')
+  expect(phone.visible).toBe(false)
+  const goal=yard.goals.find(([label])=>label==='Gigi')!
+  const start=goal[2]
+  for(let i=0;i<60;i++)yard.update(1/60,true,true)
+  expect(goal[2]).toBeGreaterThan(start)
+  feet.set(goal[1],0,goal[2])
+  for(let i=0;i<60;i++)yard.update(1/60,true,true)
+  expect(phone.visible).toBe(true)
+  expect(say).toHaveBeenCalledTimes(1)
+  expect(say).toHaveBeenCalledWith('Gigi',expect.stringContaining('HALO'))
+  expect(yard.encounter()?.name).toBe('Gigi')
+  expect(yard.talk()).toBe(true)
+  expect(say).toHaveBeenLastCalledWith('Gigi',expect.stringContaining('KRZYCZĘ'))
+ }finally{vi.unstubAllGlobals()}
+})
+
 it('Kaczak rewards a single round trip to Mazanowa',()=>{
  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})})
  try{

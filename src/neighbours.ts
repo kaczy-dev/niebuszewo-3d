@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {person} from './people'
 import type {Goal} from './street'
 import type {Deed} from './social'
@@ -7,7 +8,30 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi']
+
+function handset(){
+ const parts:T.BoxGeometry[]=[]
+ function box(x:number,y:number,z:number,w:number,h:number,d:number,tint:number){
+  const shape=new T.BoxGeometry(w,h,d).translate(x,y,z)
+  const color=new T.Color(tint)
+  const attr=new T.Float32BufferAttribute(new Float32Array(shape.attributes.position.count*3),3)
+  for(let i=0;i<attr.count;i++)attr.setXYZ(i,color.r,color.g,color.b)
+  shape.setAttribute('color',attr)
+  parts.push(shape)
+ }
+ box(0,0,0,.068,.168,.042,0x262b35)
+ box(.023,.111,0,.012,.06,.012,0x181818)
+ box(0,.037,-.022,.052,.034,.004,0xabc879)
+ box(0,.067,-.022,.036,.008,.004,0x0b1214)
+ for(let row=0;row<4;row++)for(let col=-1;col<=1;col++)
+  box(col*.018,.004-row*.017,-.022,.013,.01,.004,0xb5b6b3)
+ const phone=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.48}))
+ phone.name='Telefon Gigi'
+ phone.position.set(-.03,-.324,.063)
+ phone.rotation.set(1.05,.46,0)
+ return phone
+}
 
 function stroll(actor:T.Group,points:Point[],pace:number){
  let next=1
@@ -33,7 +57,15 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
  const [maz,leon,matan,bruno]=residents
  const kids=[person(0x2887a0),person(0xe4c043)]
  const king=person(0x502956,3)
- residents.push(king)
+ const gigi=person(0x356fa2,1)
+ gigi.scale.set(1.1,.9,1.14)
+ // Reuse the bent-elbow grip for the chunky 1990s handset.
+ gigi.userData.beer=true
+ const phone=handset()
+ gigi.getObjectByName('hand')!.add(phone)
+ residents.push(king,gigi)
+ const callWalk=stroll(gigi,[[-17.6,24],[-17.6,47],[-18.4,47],[-18.4,13],[-17.6,13]],1.15)
+ let shout=0
  const patrol=stroll(king,[[18.35,29],[18.35,47],[17.55,47],[17.55,29]],.84)
  kids[0].scale.setScalar(.73);kids[1].scale.setScalar(.79)
  scene.add(...residents,...kids)
@@ -86,7 +118,8 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   [leonLine,'Czwarte piętro. Jak winda stoi, to mam trening.'],
   ['Nie stoję pod sklepem. Robię rundę honorową.','Z pubu na boisko i z powrotem. Taka moja liga.'],
   ['Piwo? To kieszeń tak odstaje.','Nie widziałeś zapalniczki? Moja też poszła na spacer.'],
-  ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!']
+  ['Król jest jeden. A klucze do pralni i tak ma Mazanowa.','Cisza nocna od dziesiątej. Dekret królewski!'],
+  ['JA NIE KRZYCZĘ! To ty masz cicho ustawione!','Mam jedną kreskę. Jak stanę na palcach, mam dwie!']
  ]
  const visits=names.map(()=>0)
  let truce=0
@@ -141,6 +174,14 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void)
   }else walkLeon(dt,near===1,feet)
   walkMatan(dt,near===2,feet);walkBruno(dt,near===3,feet)
   patrol(dt,near===4,feet)
+  callWalk(dt,near===5,feet)
+  const callDistance=gigi.position.distanceToSquared(feet)
+  phone.visible=callDistance<14**2
+  gigi.userData.lookPitch=near===5?0:.18+.1*Math.sin(clock*2)
+  if(free&&canSpeak&&clock>nextVoice&&callDistance<8**2){
+   say('Gigi',shout++%2?'MAMO, ROZŁĄCZ SIĘ! JA ZA TO PŁACĘ!':'HALO! SŁYCHAĆ MNIE?! BO NA OSIEDLU TAK!')
+   nextVoice=clock+19
+  }
   const d=bruno.position.distanceTo(feet)
   if(d<4)tucked=true
   if(d>6)tucked=false

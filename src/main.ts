@@ -58,6 +58,7 @@ async function init(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
  const world=new R.World({x:0,y:-9.81,z:0})
  const routes=new Routes()
+ routes.pitch()
  const shade=groundShade()
  function solid(x:number,y:number,z:number,w:number,h:number,d:number,tilt=0){
   shade.footprint(x,y,z,w,h,d)

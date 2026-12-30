@@ -427,6 +427,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     return panel[Math.abs(Math.round(x/3.2))%panel.length]
   }
   const panes=[0x627780,0x40525b,0x37484e,0x7d8988,0x4a585b,0x586365]
+  const skyTint=new THREE.Color(0xd5e1e4)
+  // Derive sash orientation and plaster wear without consuming the layout seed.
+  function flatStyle(x:number,y:number,z:number){
+    return Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))
+  }
   const pick=(a:number[])=>a[Math.floor(rand()*a.length)]
   // OSM 56447482: four stair bays ~5.2 m wide, projecting ~2.5 m.
   // The northern stair bays are generated on the adjoining OSM wing.
@@ -511,14 +516,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   box(0,H+.26,-6.5,64.55,.07,13.55,dark)
   for(let i=-3;i<=3;i++)box(i*8,H+.65,-8,2.6,.9,1.3,0x959385,render)
   function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false){
-    const frame=rand()<.18?0x857056:ivory
-    const pane=stair?(s>0?new THREE.Color(0xe4ebe2).multiplyScalar(.67+.33*age()).getHex():0x95afb2):new THREE.Color(pick(panes)).lerp(new THREE.Color(0xd5e1e4),.66).getHex()
+    const style=flatStyle(x,y,z)
+    const frame=rand()<.18?0x857056:(!stair&&(style&32)?0xd0c7ae:ivory)
+    const pane=stair?(s>0?new THREE.Color(0xe4ebe2).multiplyScalar(.67+.33*age()):0x95afb2):
+      new THREE.Color(pick(panes)).lerp(skyTint,.51+.02*((style>>6)&15))
     box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
-    const glazing=stair?(s>0?stairFront:frosted):windows[Math.floor(Math.abs(Math.sin(x*12.9898+y*78.233+z)*43758.5453))%4]
+    const glazing=stair?(s>0?stairFront:frosted):windows[style%4]
     box(x,y,z+s*.106,w-.04,h-.04,.022,pane,glazing)
-    box(x+w*.14,y,z+s*.133,.066,h,.063,frame)
-    box(x+w*.319,y+h*.22,z+s*.133,w*.36,.048,.045,frame)
+    const side=!stair&&(style&4)?-1:1
+    const transom=!stair&&(style&8) ? .16 : .22
+    box(x+side*w*.14,y,z+s*.133,.066,h,.063,frame)
+    box(x+side*w*.319,y+h*transom,z+s*.133,w*.36,.048,.045,frame)
     box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
     if(y<9&&!stair){
       box(x,y-h/2-.115,z+s*.305,w+.28,.045,.02,0x645f57)
@@ -589,7 +598,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         const x=(i-8.5)*3.2+(i<9?-3.2:3.2)
         if(s===1&&bays.some(b=>Math.abs(x-b)<2.6))continue
         const balcony=(i%5===2||i===8||i===9)&&f>0
-        box(x,y+1.44,z,3.17,2.85,.115,balcony?0xcbbd91:elevationColor(x,f),panels[+balcony])
+        // Slightly uneven weathering without breaking the vertical colour bands.
+        const plaster=new THREE.Color(balcony?0xcbbd91:elevationColor(x,f))
+        plaster.multiplyScalar(.94+.006*(flatStyle(x,y,z)%16))
+        box(x,y+1.44,z,3.17,2.85,.115,plaster,panels[+balcony])
         windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49)
         if(balcony){
           const fiszu=s===1&&f===7&&i===9

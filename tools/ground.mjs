@@ -24,6 +24,8 @@ for(const mobile of [true,false]){
   await shot(name)
  }
  await press('go')
+ await frame('benchWear',-17.5,29,1.04,-.48)
+ await frame('rackWear',23.5,35,-1.31,-.42)
  await frame('road',-119,57,0,-.076)
  await frame('drain',-119,57.6,0,-.52)
  await frame('walk',-31,3,-Math.PI/2,-.08)

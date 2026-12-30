@@ -92,12 +92,33 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   }
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
+  const benchRows=[14,27,37,48]
+  // Concentrate the existing ground grid around the footpaths. World UVs
+  // stay continuous, with no extra decal passes or coplanar surfaces.
+  const lawnX=[0,5,10,12,13,14,15,16,17,18,19,19.5,20,20.7,21.5,23,25,26,27,28,29,32,38,46,55,66,79,93,108,124,141,160,180]
+  const lawnZ=[-180,-150,-120,-95,-75,-58,-44,-32,-22,-13,-6,0,5,9,11,12,13,14,15,16,17,19,21,23,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,42,44,46,47,48,49,50,51,53,55,57,60,64,69,75,82,90,99,109,120,132,145,158,170,180]
+  function wearAt(x:number,z:number){
+    const u=Math.abs(x)
+    if(u<11||u>30||z<10||z>52)return 0
+    const jitter=.13*Math.sin(x*2+z*3)
+    const rack=Math.max(0,1-((u-27)/1.9)**2-((z-34)/2.8)**2)
+    let wear=rack
+    for(const row of benchRows){
+      const gap=z-row+jitter
+      if(Math.abs(gap)>3)continue
+      const seat=1-((u-19.5)/1.7)**2-(gap/1.65)**2
+      const trail=u>=11&&u<=18?1-Math.abs(gap+.42*Math.sin(u+row))*.9:0
+      wear=Math.max(wear,seat,trail*.73)
+    }
+    return wear
+  }
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
-    const divisions=material===grass?64:1
+    const divisions=material===grass?lawnX.length*2-2:1
     const walkway=material===paving
     const vertical=d>w
     const along=Math.min(48,Math.ceil(Math.max(w,d)/3))
-    const g=new THREE.PlaneGeometry(w,d,walkway?(vertical?4:along):divisions,walkway?(vertical?along:4):divisions),uv=g.attributes.uv
+    const rows=material===grass?lawnZ.length-1:1
+    const g=new THREE.PlaneGeometry(w,d,walkway?(vertical?4:along):divisions,walkway?(vertical?along:4):rows),uv=g.attributes.uv
     if(walkway){
       // A narrow weathered strip along both edges, with varying width and
       // staining. Preserve the world-space texture scale after moving vertices.
@@ -122,11 +143,15 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     if(material===grass){
       const tint=new THREE.BufferAttribute(new Float32Array(uv.count*3),3)
       for(let i=0;i<uv.count;i++){
-        const a=g.attributes.position.getX(i),b=g.attributes.position.getY(i)
+        const col=i%(divisions+1)-divisions/2
+        const a=Math.sign(col)*lawnX[Math.abs(col)],b=-lawnZ[Math.floor(i/(divisions+1))]
+        g.attributes.position.setXY(i,a,b)
+        uv.setXY(i,.5+a/w,.5+b/d)
         const meadow=Math.sin(a*.18+Math.cos(b*.31))*Math.cos(b*.24+a*.12)
         const patch=.5+.19*meadow+.18*Math.sin(a*.65+b*.31)+.13*Math.cos(b*.84-a*.16)
         const dry=Math.max(0,meadow)*.19
-        tint.setXYZ(i,.42+.36*patch+dry,.72+.22*patch,.39+.35*patch-dry)
+        const wear=wearAt(a,-b)
+        tint.setXYZ(i,.42+.36*patch+dry+.79*wear,.72+.22*patch-.12*wear,.39+.35*patch-dry-.17*wear)
       }
       g.setAttribute('color',tint)
       material.vertexColors=true
@@ -267,18 +292,35 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   })
   barkMap.repeat.set(1,3)
   const bark=new THREE.MeshStandardMaterial({map:barkMap,roughness:.96})
+  // The detailed trunk already has its own instance batch. Share the bark
+  // texture but bake damp ground and moss into its lowest two rings only.
+  const trunkBark=bark.clone()
+  trunkBark.vertexColors=true
   // Nonuniform ring spacing confines the root flare to the lowest 40 cm.
   const bole=new THREE.CylinderGeometry(.24,.54,1,9,4,true)
   {
     const p=bole.attributes.position
+    const color=new THREE.BufferAttribute(new Float32Array(p.count*3),3)
     for(let i=0;i<p.count;i++){
       const level=Math.floor(i/10),a=(i%10)*tau/9
-      const y=[1,.72,.35,.059,0][level]
-      const r=[.23,.355,.454,.504,.81][level]*(1+Math.cos(4*a+y)*[.06,.08,.08,.15,.31][level])
+      const ridge=.76*Math.cos(4*a)+.24*Math.sin(3*a+.6)
+      const y=[1,.72,.35,.057+.021*ridge,-.004][level]
+      const r=[.23,.355,.454,.52,.86][level]*(1+ridge*[.055,.071,.084,.19,.38][level])
       p.setXYZ(i,r*Math.sin(a)+y*y*.68,y-.5,r*Math.cos(a)+.11*Math.sin(y*5))
-      bole.attributes.uv.setY(i,y)
+      bole.attributes.uv.setXY(i,(i%10)/9+.035*Math.sin(y*5),y)
+      const moss=level>=3?.5+.5*Math.cos(a*2-.5):0
+      const light=level===4?.48+.15*ridge:level===3?.82+.11*ridge:1
+      color.setXYZ(i,light*(1-.23*moss),light*(1+.11*moss),light*(1-.14*moss))
     }
+    bole.setAttribute('color',color)
     bole.computeVertexNormals()
+    // Both sides of the UV seam share one smooth surface.
+    const normals=bole.attributes.normal,left=new THREE.Vector3(),right=new THREE.Vector3()
+    for(let i=0;i<p.count;i+=10){
+      left.fromBufferAttribute(normals,i).add(right.fromBufferAttribute(normals,i+9)).normalize()
+      normals.setXYZ(i,left.x,left.y,left.z)
+      normals.setXYZ(i+9,left.x,left.y,left.z)
+    }
   }
   // Three five-sided tapered sections per fork have fewer triangles than
   // the old single capped cylinder, with no end discs inside the joints.
@@ -319,12 +361,12 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const family=Math.cos(.72*x+2.31*z)
     const upright=family>.43
     const breadth=w*(upright?.7:1.04-.07*family)
-    const barkTint=family<-.45?0xb7ac98:family>.43?0x8c8274:0x95816c
+    const barkTint=family<-.45?0xb4afa3:family>.43?0x837d70:0x998473
     const distant=Math.hypot(x,z-20)>62
     const spin=lean*3.1
-    part(distant?pole:bole,bark,x,h*.31,z,trunk,h*.62,trunk,barkTint,spin)
+    part(distant?pole:bole,distant?bark:trunkBark,x,h*.31,z,trunk,h*.62,trunk*(1+.085*family),barkTint,spin)
     canopy(x,z,breadth,spin)
-    shadow(x,z,2.4,2.4)
+    shadow(x,z,1.12+trunk*2.7,1.08+trunk*2.45)
     if(distant){
       crown(x,h*.61,z,breadth,h*(upright?.84:.68),tint)
       crown(x+lean*.17*breadth,h*.78,z+.09*breadth,breadth*.74,h*.54,tint)
@@ -391,7 +433,6 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       if(rand()<.09){c.fillStyle='#efe4a4';c.fillRect(x+dx,y,2,9)}
     }
   }),alphaTest:.33})
-  const benchRows=[14,27,37,48]
   for(let i=0;i<2200;i++){
     const x=(rand()>.5?1:-1)*(2+rand()*32),z=4.4+rand()*50
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
@@ -405,7 +446,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     // Keep consuming the same random samples so parked cars do not move.
     const path=Math.abs(Math.abs(x)-18)-1.15
     const seat=Math.abs(Math.abs(x)-20)<.68&&benchRows.some(b=>Math.abs(z-b)<1.32)
-    if(seat||path<.32)continue
+    if(seat||path<.32||wearAt(x,z)>.48)continue
     const patch=Math.sin(x*.75+z*.21)*Math.cos(z*.81-x*.17)
     const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)
     const tint=patch>.36?0xc6bb88:h>.15?0x97ad81:0xb3bf97
