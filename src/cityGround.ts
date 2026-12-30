@@ -50,7 +50,12 @@ function crownShape(detail:number){
   // Evaluate in object space so shared triangle corners stay watertight.
   const lobe=Math.sin(x*6+z*2)*Math.cos(y*7-z*5)
   const r=1+.14*lobe
-  position.setXYZ(i,x*r,y*r,z*r)
+  // With only 12 unique corners the far crown otherwise has a flat,
+  // symmetric top. Break up its shoulders without splitting shared edges.
+  if(detail===0){
+   const shoulder=r*(1-.09*y)
+   position.setXYZ(i,x*shoulder+.096*y*y,y*r+.11*x-.07*z,z*shoulder)
+  }else position.setXYZ(i,x*r,y*r,z*r)
   normal.setXYZ(i,x,y,z)
   const value=.83+.36*y+.11*lobe
   shades.setXYZ(i,value*.96,value,value+.09-y*.08)
@@ -86,7 +91,14 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
   const near=trees===close,cardCount=mobile?9:14
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.085,.218,1,near?7:5,1,true),wood,trees.length*(near?4:1))
   const crowns=new T.InstancedMesh(crownShape(near?1:0),leaves,trees.length*(near?3:1))
-  const sprays=near?new T.InstancedMesh(new T.PlaneGeometry(),fronds,trees.length*cardCount):null
+  const spray=near?new T.PlaneGeometry(1,1,2,2):null
+  if(spray){
+   // Curve the perimeter into the crown so an edge-on cluster stays attached.
+   const p=spray.attributes.position
+   for(let i=0;i<p.count;i++)p.setZ(i,-.72*(p.getX(i)**2+p.getY(i)**2))
+   spray.computeVertexNormals()
+  }
+  const sprays=spray?new T.InstancedMesh(spray,fronds,trees.length*cardCount):null
   if(!near)trunks.userData.distant=crowns.userData.distant=true
   group.add(trunks,crowns)
   if(sprays)group.add(sprays)
@@ -100,7 +112,11 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
    transform.scale.set(h*.132,h*.54,h*.132);set(trunks,i)
    if(!near){
     transform.position.set(x,h*.665,z)
-    transform.scale.set(w*.32,h*.346,w*.317);transform.rotation.y=seed*6
+    // Keep the trunk anchored to OSM. Reuse the near tree's shape and
+    // colour seeds so eccentricity and lean survive sector reloads.
+    const lean=(hue-.224)*4
+    transform.scale.set(w*(.32+.018*shape),h*(.346-.018*shape),w*(.317-.022*shape))
+    transform.rotation.set(lean,seed*6,.19*shape,'YXZ')
     set(crowns,i);crowns.setColorAt(i,tint.setHSL(hue,.35,.326+.024*seed))
     continue
    }
@@ -113,18 +129,26 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
      transform.scale.set(.4,Math.hypot(r,rise),.4);set(trunks,trees.length+i*3+j)
     }
     transform.position.set(x+Math.sin(a)*r,y,z+Math.cos(a)*r)
-    transform.scale.set(w*.21,h*(.243+.025*Math.cos(a)),w*.194)
+    transform.scale.set(w*.195,h*(.226+.025*Math.cos(a)),w*.183)
     transform.rotation.set(shape*.26,a,.26*Math.cos(a),'YXZ')
     set(crowns,i*3+j)
     crowns.setColorAt(i*3+j,tint.setHSL(hue,.35,.29+j*.038+.024*seed))
    }
    if(!sprays)continue
    for(let j=0;j<cardCount;j++){
-    const a=2.4*j+seed*6,lobe=Math.sin(a*3),dy=(j+.5+.31*lobe)/cardCount-.5
-    const radius=w*(.257+.027*lobe)*Math.sqrt(1-4*dy*dy)
-    transform.position.set(x+Math.sin(a)*radius,h*(.665+.55*dy),z+Math.cos(a)*radius)
+    // Follow each main branch instead of burying the leaf cards inside a
+    // sphere around the trunk. Keep a low skirt visible from the pavement.
+    const branch=j%3,axis=branch*2.094+seed*8
+    const spread=w*(.147-.026*branch+.018*shape)
+    const level=Math.floor(j/3),layers=Math.ceil((cardCount-branch)/3)
+    const dy=(level+.5)/layers-.5
+    const a=axis+1.08*Math.sin(level*2.4+axis),lobe=Math.sin(a*3)
+    const radius=w*(.161+.009*lobe)*Math.sqrt(1-3*dy*dy)
+    transform.position.set(x+Math.sin(axis)*spread+Math.sin(a)*radius,
+     h*(.575+branch*.086+.029*shape*(branch-1)+.46*dy),
+     z+Math.cos(axis)*spread+Math.cos(a)*radius)
     transform.rotation.set(-dy*1.96,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
-    transform.scale.set(w*(.38+.069*Math.sin(a*4)),h*(.338+.024*lobe),1);set(sprays,i*cardCount+j)
+    transform.scale.set(w*(.35+.042*Math.sin(a*4)),h*(.317+.024*lobe),w*.32);set(sprays,i*cardCount+j)
     sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
    }
   }

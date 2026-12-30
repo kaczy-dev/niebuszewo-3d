@@ -64,6 +64,25 @@ function finger(side:number,digit:number){
   return mesh
 }
 
+// Flat tread, bevelled rubber edge and a toe that rolls upward.
+// Keep the contact points in animateActor aligned with these rings.
+function shoeSole(){
+  const rows=[[0,-.513,.42],[.94,-.513,.48],[1,-.507,.62],
+    [1,-.499,.92],[.975,-.476,1],[0,-.476,.82]]
+  const g=new THREE.LatheGeometry(rows.map(([r,y])=>new THREE.Vector2(r,y)),12)
+  const p=g.getAttribute('position'),dye=new Float32Array(p.count)
+  for(let i=0;i<p.count;i++){
+    const z=p.getZ(i),x=p.getX(i)
+    const width=.072+.009*z+.024*z*z
+    const lift=.022*Math.max(0,z-.5)+.028*Math.max(0,-z-.84)
+    p.setXYZ(i,x*width,p.getY(i)+lift,.05+.149*z)
+    dye[i]=rows[i%rows.length][2]
+  }
+  g.userData.dye=dye
+  smoothLathe(g,rows.length)
+  return g
+}
+
 // Shallow asymmetric creases on sleeves and trouser legs. Keep one surface per limb.
 function foldedFabric(top:number,bottom:number,height:number,depth:number,side:number){
   const rings=[[0,1,.76],[.055,1.04,1],[.12,.97,.79],[.23,1.035,1.04],[.61,1,.97],[1,1,.8]]
@@ -500,12 +519,12 @@ export function person(shirt:number,identity?:number){
       for(const y of [-.069,-.101])calf.taper(shirt,0,y,-.008,.066,.066,.017,1.11)
     }
     const sneaker=sport?0x191c21:denim?0x76452c:0x263344
-    calf.oval(sneaker,0,-.439,.042,.071,.061,.14,-.095)
+    calf.oval(sneaker,0,-.439,.042,.071,.061,.14,.12)
     calf.oval(sneaker,0,-.423,-.012,.07,.069,.083)
     calf.oval(sport?ink:0xd9d3be,0,-.46,.136,.065,.03,.063)
     calf.strip(sneaker,0,-.4,.071,.068,.018,.105,.39)
     if(jacket)calf.strip(accent,s*.071,-.18,0,.012,.35,.019,0,-s*.067)
-    calf.oval(sport?0x514f47:white,0,-.49,.05,.073,.023,.146)
+    calf.custom(shoeSole(),sport?0x514f47:white)
     for(const z of [.05,.068,.086,.104])calf.strip(white,0,-.358-z*.42,z,.078,.006,.008,.38)
     calf.strip(accent,0,-.416,-.095,.032,.06,.008)
     calf.strip(sport?shirt:accent,s*.069,-.444,.043,.007,.012,.084,.31)
@@ -644,8 +663,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       }
       if(!pose&&air<.2){
         const angle=legs[i].rotation.x+knees[i].rotation.x
-        const reach=.403*Math.cos(legs[i].rotation.x)+.49*Math.cos(angle)+.05*Math.sin(angle)
-        const sole=Math.hypot(.023*Math.cos(angle),.146*Math.sin(angle))
+        const c=Math.cos(angle),s=Math.sin(angle)
+        const reach=.403*Math.cos(legs[i].rotation.x)
+        const sole=Math.max(.513*c+(s>0?.12:-.071)*s,.503*c+(s>0?.199:-.099)*s)
         hips.position.y=Math.max(hips.position.y,reach+sole)
       }
       arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-side*swing*.38

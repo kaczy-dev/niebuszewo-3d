@@ -161,6 +161,28 @@ try{
  await p.evaluate(()=>qa.look(.46))
  await p.waitForTimeout(350)
  await shot('profile-block')
+ // Measure new builds separately from reversals between cached sectors.
+ const fresh=await p.evaluate(async()=>{
+  const samples=[]
+  for(const x of [165,330,495]){
+   const before=qa.stream().builds
+   let last=performance.now(),peak=0,slow=0,settled=0
+   qa.warp(x,0,9,0)
+   for(let i=0;i<240&&settled<20;i++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const now=performance.now(),ms=now-last
+    peak=Math.max(peak,ms);last=now
+    if(ms>50)slow++
+    const state=qa.stream()
+    if(!state.busy&&state.builds>before&&Math.abs(state.cz-x-.2)<4)settled++
+    else settled=0
+   }
+   samples.push({x,peak:Math.round(peak),slow,settled})
+  }
+  return samples
+ })
+ console.log('fresh sectors',fresh)
+ assert.ok(fresh.every(s=>s.settled===20),'New sectors did not settle')
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log('mobile render OK')
  }catch(e){await shot('estateIssue');console.log(await p.locator('body').innerText());throw e}

@@ -1,5 +1,11 @@
 # Testy lokalne
 
+## Pierwsze wejście w nowe sektory
+
+Po zmianach koron drzew skrypt `tools/mobileRender.mjs` mierzy także trzy przeskoki do kolejnych sektorów. Wymaga wzrostu licznika budowy geometrii oraz 20 klatek po ustabilizowaniu każdego sektora. W Chrome WebGL 2 przy emulacji 390 × 844 maksima wyniosły 22, 19 i 20 ms. Dane pobierano z lokalnego serwera. Test nie symuluje opóźnień sieci komórkowej.
+
+W tym samym przebiegu spacer osiągnął 21 ms w 95. percentylu i 24 ms maksymalnie. Powroty między sektorami osiągnęły odpowiednio 20 i 25 ms. Szczyt pierwszych 20 klatek przy drzewach wyniósł 38 ms. Przy uruchomieniu, przed właściwą trasą, wystąpił odstęp 133 ms. Obrót 360° wymagał średnio 202 wywołań rysowania i 312 351 trójkątów na klatkę.
+
 ## P0. Osiedle po przywróceniu boiska pod blokiem
 
 Pojedynczy przebieg `node tools/mobileRender.mjs` w Chrome z WebGL 2 i emulacją widoku 390 × 844. Skrypt mierzył odstępy między wywołaniami `requestAnimationFrame`. Pomiar na fizycznych telefonach pozostaje do wykonania.

@@ -145,21 +145,46 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  function paint(){
   const {p,canvas,map}=streetData.mural
   page('Graffiti','Przeciągnij palcem lub myszą. Możesz też wpisać podpis.<canvas id="spray" width="512" height="192"></canvas><input id="tag" placeholder="Twój napis" maxlength="24"><input type="color" aria-label="Kolor" id="ink" value="#ffbf3e">',[
-   ['Napisz',()=>{ctx.fillStyle=color.value;ctx.font='italic 900 78px Arial';ctx.textAlign='center';ctx.fillText(box.querySelector<HTMLInputElement>('#tag')!.value,256,122,485)}],
-   ['Wyczyść',clear],
+   ['Napisz',()=>{
+    const text=box.querySelector<HTMLInputElement>('#tag')!.value.trim()
+    if(!text)return
+    remember();ctx.save()
+    ctx.font='italic 900 78px Arial';ctx.textAlign='center';ctx.lineJoin='round'
+    ctx.lineWidth=9;ctx.strokeStyle='#20262b';ctx.strokeText(text,256,122,485)
+    ctx.fillStyle=color.value;ctx.fillText(text,256,122,485);ctx.restore()
+   }],
+   ['Cofnij',()=>{const image=undo.pop();if(image)ctx.putImageData(image,0,0);back.disabled=!undo.length}],
+   ['Wyczyść',()=>{remember();clear()}],
    ['Zapisz na ścianie',()=>{p.drawImage(c,0,0);map.needsUpdate=true;close();try{localStorage.setItem('mural96',canvas.toDataURL())}catch{toast('Napis pozostanie tylko w tej sesji.')}}]
   ])
   const c=box.querySelector<HTMLCanvasElement>('#spray')!,ctx=c.getContext('2d')!,color=box.querySelector<HTMLInputElement>('#ink')!
   function clear(){ctx.fillStyle='#414751';ctx.fillRect(0,0,512,192)}
-  if(localStorage.getItem('mural96'))ctx.drawImage(canvas,0,0)
-  else clear()
-  function spray(e:PointerEvent){
-   const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*512/r.width,y=(e.clientY-r.top)*192/r.height
-   const mist=ctx.createRadialGradient(x,y,0,x,y,15)
-   mist.addColorStop(0,color.value);mist.addColorStop(1,color.value+'00')
-   ctx.fillStyle=mist;ctx.fillRect(x-15,y-15,30,30)
+  ctx.drawImage(canvas,0,0)
+  const undo:ImageData[]=[]
+  const back=box.querySelectorAll<HTMLButtonElement>('nav button')[1]
+  back.disabled=true
+  function remember(){
+   if(undo.length>=6)undo.shift()
+   undo.push(ctx.getImageData(0,0,c.width,c.height));back.disabled=false
   }
-  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);spray(e)}
+  const tip=document.createElement('canvas');tip.width=tip.height=30
+  const pen=tip.getContext('2d')!
+  let lastX=0,lastY=0
+  function spray(e:PointerEvent){
+   const r=c.getBoundingClientRect()
+   const x=Math.min(512,Math.max(0,(e.clientX-r.left)*512/r.width))
+   const y=Math.min(192,Math.max(0,(e.clientY-r.top)*192/r.height))
+   if(e.type==='pointerdown'){
+    remember();lastX=x;lastY=y
+    const mist=pen.createRadialGradient(15,15,0,15,15,15)
+    mist.addColorStop(0,color.value);mist.addColorStop(1,color.value+'00')
+    pen.clearRect(0,0,30,30);pen.fillStyle=mist;pen.fillRect(0,0,30,30)
+   }
+   const dx=x-lastX,dy=y-lastY,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4))
+   for(let i=1;i<=n;i++)ctx.drawImage(tip,lastX+dx*i/n-15,lastY+dy*i/n-15)
+   lastX=x;lastY=y
+  }
+  c.onpointerdown=e=>{if(e.isPrimary&&e.button===0){c.setPointerCapture(e.pointerId);spray(e)}}
   c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))spray(e)}
  }
  function janek(){

@@ -1,5 +1,5 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {materialColor,mix,positionWorld,reflectVector,texture,vec2} from 'three/tsl'
+import {materialColor,mix,positionWorld,reflectVector,texture,uniform,vec2} from 'three/tsl'
 import * as THREE from 'three'
 
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
@@ -254,7 +254,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const ray=reflectVector,cosine=ray.z.abs().max(.18)
   const projected=positionWorld.add(ray.mul(cosine.reciprocal().mul(48)))
   const reflected=texture(skyline,vec2(projected.x.div(144).add(.5),projected.y.div(72).add(.27)))
-  const sheen=cosine.oneMinus().pow(3).mul(.61).add(.27)
+  // Keep the grazing reflection but dim the shared daytime panorama at dusk.
+  const reflectionStrength=uniform(1)
+  const sheen=cosine.oneMinus().pow(3).mul(.76).add(.22).mul(reflectionStrength)
   const windows=[0,1,2,3].map(variant=>{
     const map=canvasMap(256,192,c=>{
       const room=c.createLinearGradient(0,0,0,192)
@@ -262,7 +264,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       c.fillStyle=room;c.fillRect(0,0,256,192)
       // Warm lining and a pot behind the glass on selected sills.
       if(variant===1||variant===3){
-        c.fillStyle='#bcad8e';c.fillRect(0,0,256,192)
+        // The falloff is also visible in the emissive map after dark.
+        const lampX=variant===1?162:83
+        const lining=c.createRadialGradient(lampX,37,8,lampX,37,179)
+        lining.addColorStop(0,'#e2d4b8');lining.addColorStop(.52,'#b1a286')
+        lining.addColorStop(1,'#655747')
+        c.fillStyle=lining;c.fillRect(0,0,256,192)
         c.fillStyle='#847457';c.fillRect(95,50,53,68)
         c.fillStyle='#50483d';c.fillRect(101,56,41,56)
         const x=variant===1?73:153
@@ -321,6 +328,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       jamb.addColorStop(0,'#151616a6');jamb.addColorStop(.065,'#15161600')
       jamb.addColorStop(.935,'#15161600');jamb.addColorStop(1,'#151616a6')
       c.fillStyle=jamb;c.fillRect(0,0,256,192)
+      const ledge=c.createLinearGradient(0,168,0,192)
+      ledge.addColorStop(0,'#1e272700');ledge.addColorStop(1,'#121b1ca6')
+      c.fillStyle=ledge;c.fillRect(0,168,256,24)
+      c.strokeStyle='#282d30ba';c.lineWidth=5;c.strokeRect(0,0,256,192)
     })
     const pane=new MeshStandardNodeMaterial({map,roughness:.29,metalness:.06,emissive:0x101719})
     pane.colorNode=mix(materialColor,reflected,sheen)
@@ -328,9 +339,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   })
   // Window variants share geometry and retain the curtain pattern at night.
   windows.forEach((m,i)=>{
-    if(i===0||i===2)return
+    if(i===0||i===2){
+      m.userData.day=0x101719
+      m.userData.evening=0x040608
+      return
+    }
     m.emissiveMap=m.map
-    m.userData.evening=i===1?0xffb76e:0xffdcab
+    m.userData.evening=i===1?0xf9b36b:0xe9cea5
     m.userData.day=0x101719
   })
   const frosted=new THREE.MeshBasicMaterial({map:canvasMap(256,256,c=>{
@@ -682,6 +697,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   // From within the footprint's width, the solid shell hides the opposite
   // elevation. Keep both at corners, above the roof and inside the building.
   function updateFacade(eye:THREE.Vector3){
+    // world.ts switches stairwell lighting at the same time as the street lamps.
+    reflectionStrength.value=stairFront.emissive.r<.5 ? 1 : (stairFront.emissiveIntensity>1 ? .16 : .53)
     const sheltered=Math.abs(eye.x)<31&&eye.y>=0&&eye.y<H-.2
     const inFlat=eye.x< -3.4&&eye.x> -16&&eye.y>8.8*floorHeight&&eye.y<10.2*floorHeight
     const inCore=(Math.abs(eye.x)<3.5||inFlat)&&eye.z<.5&&eye.z> -9.8
