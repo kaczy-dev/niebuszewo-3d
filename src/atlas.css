@@ -1,0 +1,17 @@
+#hud.withAtlas #map{display:none}
+#hud #atlas{top:17px;right:18px;width:clamp(119px,12vw,180px);z-index:3;pointer-events:auto}
+#atlas #mini{width:100%;aspect-ratio:1}
+.atlasBar{display:flex;position:absolute;gap:4px;right:0;top:calc(100% + 40px)}
+#atlas button,#atlasSearch button{background:#122c2deb;color:#fff4d6;border:1px solid #fff4d653;min-height:40px;padding:7px 10px;font-size:13px;border-radius:7px}
+#atlas button:hover,#atlas #tune[data-on-air=true],#atlasSearch button:hover{background:#ffbf59;color:#132930}
+#atlasSearch{padding:18px;border:1px solid #617773;border-top:4px solid #ffbf59;max-height:85dvh;width:min(410px,94vw);background:#143135;color:#fff4d6;border-radius:13px;overflow:auto;touch-action:pan-y}
+#atlasSearch::backdrop{background:#011718b0}
+#atlasSearch h2{line-height:42px}
+#atlasSearch .dismiss{float:right;font-size:22px;width:42px}
+#atlasSearch input{display:block;width:100%;padding:12px;border:0;border-radius:6px;background:#fff7e6;font-size:16px;margin:12px 0}
+#atlasSearch #places{display:grid;gap:5px}
+#atlasSearch #places button{text-align:left;min-height:44px}
+.mobile #hud #atlas{width:92px;top:8px;right:10px}
+.mobile #atlas button{min-width:44px;min-height:44px;font-size:12px;padding:5px}
+@media(max-width:360px){.mobile #hud #atlas{width:75px}}
+@media(orientation:landscape) and (max-height:540px){.mobile .atlasBar{right:calc(100% + 6px);top:0;flex-direction:column}}

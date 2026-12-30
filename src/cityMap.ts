@@ -21,6 +21,7 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`
  document.body.append(dialog)
  const sheet=dialog.querySelector('canvas')!
+ let target:readonly [number,number]|undefined
  let x=0,z=0,yaw=0,cx=0,cz=0,zoom=1,last=-Infinity,queued=false
  // Rows are immutable. Let the cached extent disappear with an unloaded tile.
  const boxes=new WeakMap<Row,number[]>()
@@ -106,6 +107,13 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
     }
    }
   }
+  if(target){
+   const dx=(target[0]-x)*scale,dz=(target[1]-z)*scale
+   const k=full?1:Math.min(1,(w/2-9)/Math.max(1,Math.hypot(dx,dz)))
+   c.save();c.translate(px+k*dx,py+k*dz)
+   c.fillStyle='#ffae36';c.strokeStyle='#4b351c';c.lineWidth=2
+   c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.strokeRect(-5,-5,10,10);c.restore()
+  }
   c.save();c.translate(px,py);c.rotate(-yaw)
   c.fillStyle='#143d42';c.strokeStyle='#fff4d3';c.lineWidth=2
   c.beginPath();c.arc(0,0,full?14:9,0,Math.PI*2);c.fill();c.stroke()
@@ -186,7 +194,8 @@ export function cityMap(host:HTMLElement,getRows:()=>Row[],jump:(x:number,z:numb
   btn.onclick=()=>{zoom=clamp(zoom*(i?.55:1.82));refresh()}
  })
  window.addEventListener('resize',refresh)
- return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number){
+ return {toggle,get open(){return dialog.open},update(u:number,v:number,angle:number,goal?:readonly [number,number]){
+  target=goal
   x=u;z=v;yaw=angle
   const now=performance.now()
   if(now-last<(dialog.open?300:115))return

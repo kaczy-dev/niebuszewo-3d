@@ -1,10 +1,12 @@
 # Niebuszewo 3D
 
-[Zwiedzaj Szczecin](https://niebuszewo-3d.vercel.app/) · [Zagraj w klasyczne Niebuszewo](https://niebuszewo-3d.vercel.app/?classic=1)
+[Zagraj w Szczecin](https://niebuszewo-3d.vercel.app/)
 
-## Szczecin w trybie miejskim
+## Jeden świat
 
-Pod adresem `/` możesz zwiedzać miasto pieszo lub samochodem. **WASD** steruje ruchem, **Shift** pozwala biec, a **F** przełącza między spacerem a jazdą. Naciśnij **M** lub dotknij minimapy, aby otworzyć plan miasta. Przeciągnij mapę i wskaż punkt, do którego chcesz się przenieść.
+Niebuszewo i reszta miasta korzystają ze wspólnej sceny, fizyki i postaci. **WASD** steruje ruchem, **Shift** pozwala biec, **E** obsługuje interakcje i pobliskie pojazdy. **N** otwiera mapę, **J** wyszukuje adres. Dotknij minimapy i wybierz miejsce podróży. Złoty romb oznacza kierunek celu.
+
+Przy Łuczniczej zachowano autorskie modele klatki 43 i otoczenia z zadaniami. Część przecinających je obrysów OSM i odcinków ulic jest pomijana. Położenie drzwi jest szacowane na podstawie adresów, ścian i chodników. Pozostałe wejścia korzystają ze wspólnego modelu wnętrza.
 
 Klawisz **T** otwiera fikcyjne radio Szczecin 96. Serwis podaje miejsce i czas. Jeśli na urządzeniu jest zainstalowany polski głos, odczyta też komunikaty. Przycisk **Moje pliki** pozwala odtwarzać własne nagrania z urządzenia.
 
@@ -26,7 +28,7 @@ Wynikiem są indeks `public/szczecin/index.json` i kafle o boku 640 m. Kolejne w
 
 ## Klasyczne Niebuszewo
 
-Otwórz `/?classic=1`, aby wrócić do osiedla z zadaniami i interakcjami opisanymi poniżej.
+
 
 Grywalny prototyp osiedla przy ul. Łuczniczej 43 w Szczecinie. Cztery pory roku w 1996 roku. Wejdź do bloku, przejdź na ostatnie piętro albo odwróć się i podejdź do boiska za plecami. Gra solo lub online dla maksymalnie pięciu osób na komputerze i telefonie.
 

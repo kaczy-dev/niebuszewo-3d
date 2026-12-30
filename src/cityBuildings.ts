@@ -34,6 +34,19 @@ function buildingMaterials(){
         c.fillStyle='#5448390b';c.fillRect(random()*250,0,1+random()*5,random()*200)
       }
       const balcony=col===1
+      // Discolouration from patched render, leaky joints and sill brackets.
+      for(let j=0;j<68;j++){
+        const x=random()*256,y=random()*256,r=4+random()**3*38
+        const patch=c.createRadialGradient(x,y,0,x,y,r)
+        patch.addColorStop(0,j%3?'#3c2a1516':'#fff4d334')
+        patch.addColorStop(1,'#65594000')
+        c.fillStyle=patch;c.fillRect(x-r,y-r,2*r,2*r)
+      }
+      for(const edge of [45,208])for(let i=0;i<11;i++){
+        const trail=c.createLinearGradient(0,193,0,200+random()*54)
+        trail.addColorStop(0,'#46281244');trail.addColorStop(1,'#40392700')
+        c.fillStyle=trail;c.fillRect(edge+random()*18-9,193,random()*2+1,60)
+      }
       const lintel=c.createLinearGradient(0,0,0,96)
       lintel.addColorStop(0,balcony?'#302413a9':'#49362321');lintel.addColorStop(1,'#44291700')
       c.fillStyle=lintel;c.fillRect(0,0,256,96)
@@ -46,6 +59,10 @@ function buildingMaterials(){
         const sky=c.createLinearGradient(0,56,0,181)
         sky.addColorStop(0,'#8fa6b6');sky.addColorStop(.61,'#526169');sky.addColorStop(.62,'#38423f');sky.addColorStop(1,'#2c3030')
         c.fillStyle=sky;c.fillRect(x,56,w,125)
+        c.fillStyle='#18252c69'
+        for(let i=0;i<w-8;i+=8)c.fillRect(x+i,124+7*Math.sin(i*.11+row),8,48)
+        c.fillStyle='#f6ead239'
+        for(let i=0;i<w-6;i+=9)for(let y=137;y<176;y+=10)c.fillRect(x+i,y,4,5)
         const curtain=random()
         if(curtain<.65){
           const end=curtain<.32?178:100
@@ -55,6 +72,11 @@ function buildingMaterials(){
           }
         }
         c.fillStyle='#141e2455';c.fillRect(x,56,w,10);c.fillRect(x,56,4,125)
+        if(col===3&&row!==1){
+          c.fillStyle='#d2c9b9';c.fillRect(x,56,w,45+row*12)
+          c.fillStyle='#34271977'
+          for(let y=60;y<101+row*12;y+=5)c.fillRect(x,y,w,1.3)
+        }
       }
       c.fillStyle='#605c52';c.fillRect(43,187,172,6)
       c.fillStyle='#f8f2e1';c.fillRect(43,184,172,5)
@@ -65,6 +87,13 @@ function buildingMaterials(){
         for(let i=15;i<240;i+=6){c.fillStyle='#2928273a';c.fillRect(i,174,1.7,69)}
         c.fillStyle='#cecabd';c.fillRect(9,240,238,11)
         c.fillStyle='#514c46';c.fillRect(9,251,238,5)
+        if(row!==1){
+          c.fillStyle='#844632';c.fillRect(24,151,84,17)
+          for(let j=0;j<80;j++){
+            c.fillStyle=j%4?'#485a34':row===3?'#f0d7b6':'#b33143'
+            c.beginPath();c.arc(28+random()*75,140+random()*13,random()*4+2,0,Math.PI*2);c.fill()
+          }
+        }
       }
       c.restore()
     }
@@ -91,22 +120,37 @@ function batch(){
     point(b,top,u+w,v+h,tint,hi);point(b,base,u+w,v,tint,lo)
     index.push(n,n+1,n+2,n,n+2,n+3)
   }
-  function add(group:THREE.Group,material:THREE.Material){
+  function add(group:THREE.Group,material:THREE.Material,local=false){
     if(!index.length)return
     const geometry=new THREE.BufferGeometry()
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3))
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3))
-    geometry.setIndex(index);geometry.computeVertexNormals();geometry.computeBoundingSphere()
+    geometry.setIndex(index);geometry.computeVertexNormals()
+    const pivot=new THREE.Vector3()
+    if(local){
+      new THREE.Box3().setFromArray(p).getCenter(pivot)
+      geometry.translate(-pivot.x,-pivot.y,-pivot.z)
+    }
+    geometry.computeBoundingSphere()
     const mesh=new THREE.Mesh(geometry,material)
     mesh.receiveShadow=mesh.castShadow=true;mesh.matrixAutoUpdate=false
-    group.add(mesh)
+    if(local){
+      const lod=new THREE.LOD()
+      lod.position.copy(pivot)
+      lod.addLevel(mesh,0)
+      lod.addLevel(new THREE.Group(),135,.13)
+      group.add(lod)
+    }else group.add(mesh)
   }
   return {point,strip,index,count:()=>p.length/3,add}
 }
 
 export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Group{
   const group=new THREE.Group(),wall=batch(),roof=batch()
+  const cells=new Map<string,ReturnType<typeof batch>>()
+  const enamel=new THREE.Color(0x355450),glass=new THREE.Color(0x486573)
+  const concrete=new THREE.Color(0xb7b4a9),steel=new THREE.Color(0x505751)
   const palette=[0xfff8e6,0xe6e1d8,0xf4ddbf,0xe3e6dc,0xf2e5d6,0xdbdfdb,0xf2d5bf]
   const plinth=new THREE.Color(0x736c62),trim=new THREE.Color(0x77736a)
   for(const [kind,polygon,height,shape] of rows){
@@ -138,6 +182,41 @@ export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Gr
       wall.strip(a,b,base,top,blank?.01:((key+i)%4)*.25,(key%4)*.25,
         blank?.021:Math.max(1,Math.round(span/3.3))*.25,levels*.25,tint,.67,1)
       wall.strip(a,b,top,eave,.012,.2,.022,.033,trim)
+      if(span>=6&&!blank){
+        // One detail draw per visible 64 m cell. The façade remains intact
+        // when the shallow relief and projecting canopies leave view.
+        const dx=(b.x-a.x)/span,dz=(b.y-a.y)/span
+        const at=(s:number,d:number)=>new THREE.Vector2(a.x+dx*s+dz*d,a.y+dz*s-dx*d)
+        const cell=Math.floor((a.x+b.x)/128)+','+Math.floor((a.y+b.y)/128)
+        let detail=cells.get(cell)
+        if(!detail){detail=batch();cells.set(cell,detail)}
+        const slab=(s:number,w:number,y:number,h:number,d:number,t:THREE.Color)=>{
+          const l=at(s-w/2,d),r=at(s+w/2,d),u=at(s-w/2,0),v=at(s+w/2,0)
+          for(const [p,q] of [[u,l],[l,r],[r,v]])detail.strip(p,q,y,y+h,.012,.2,.02,.025,t,.58,1)
+          const n=detail.count()
+          for(const p of [u,l,r,v])detail.point(p,y+h,.021,.205,t)
+          detail.index.push(n,n+2,n+1,n,n+3,n+2)
+          if(d>.5){
+            for(const p of [u,l,r,v])detail.point(p,y,.021,.205,t,.54)
+            detail.index.push(n+4,n+5,n+6,n+4,n+6,n+7)
+          }
+        }
+        const bays=Math.round(span/3.3),step=span/bays
+        slab(.24,.105,0,top,.14,steel)
+        slab(span*.5,span,top,.125,.19,trim)
+        for(let j=0;j<bays;j++){
+          const s=(j+.5)*step
+          if(j%5===1){
+            slab(s,2.1,0,2.4,.11,enamel)
+            for(const sign of [-1,1])detail.strip(at(s+sign*.49-.4,.135),at(s+sign*.49+.4,.135),.57,2.24,.012,.2,.022,.035,glass,.3,1)
+            slab(s,2.7,2.43,.17,1.07,concrete)
+          }
+          for(let k=j%5===1?1:0;k<Math.min(levels,3);k++){
+            const sill=base+(k+.25)*(top-base)/levels
+            slab(s,step*.68,sill-.067,.079,.13,concrete)
+          }
+        }
+      }
       if(ridge===i%2){
         const n=wall.count()
         wall.point(a,eave,.01,.09,tint);wall.point(a.clone().lerp(b,.5),height,.02,.22,tint)
@@ -162,6 +241,7 @@ export function cityBuildings(rows:[number,number[][],number,string][]):THREE.Gr
   if(wall.index.length){
     const [walls,caps]=buildingMaterials()
     wall.add(group,walls);roof.add(group,caps)
+    for(const detail of cells.values())detail.add(group,walls,true)
   }
   return group
 }

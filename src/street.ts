@@ -34,15 +34,7 @@ export function street(scene:T.Scene,solid:Solid){
   put(.13,1.08,.16,.05,.41,.06,0xffbc5b)
   sign(name,x+(side?.19:0),2.13,z+(side?0:.19),1.52,.34,side?Math.PI/2:0)
  }
- for(const [i,x] of [-25.6,-12.8,12.8].entries())entrance('Łucznicza '+(37+2*i),x,.29)
- let n=13
- for(const x of [-82,0,82])for(const u of [-24,-8,8,24]){entrance('Łucznicza '+n,x+u,-36.32);n+=2}
- let id=1
- for(const x of [-82,0,82])for(const z of [-93,84,115]){
-  if(x===82&&z===84)continue
-  for(const u of [-24,-8,8,24])entrance('Osiedle '+id++,(z===115?Math.sign(x)*85:x)+u,z+6.68)
- }
- for(const x of [-135,-80,80,135])for(const u of [-24,-8,8,24])entrance('Osiedle '+id++,x+6.68,21-u,true)
+ for(const [name,x] of [['Łucznicza 41',-22],['Łucznicza 39',-30]] as const)entrance(name,x,.29)
  // Corner shop with a recessed open doorway and a counter.
  const cream=0xf0dbaf,red=0x962c27
  box(27,1.7,50,10,3.4,.22,cream,true)

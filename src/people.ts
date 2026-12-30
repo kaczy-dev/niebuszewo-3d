@@ -192,12 +192,21 @@ export function person(shirt:number,identity?:number){
   const vertices=skull.getAttribute('position')
   for(let i=0;i<vertices.count;i++){
     const [y,r,d]=contour[i%contour.length]
-    if(y<0)vertices.setX(i,vertices.getX(i)*jaw)
+    const cheek=Math.exp(-((y-.009)**2)/.0012)
+    const temple=1+.026*Math.sin(variant*5.7)*cheek
+    vertices.setX(i,vertices.getX(i)*(y<0?jaw:temple))
     vertices.setZ(i,vertices.getZ(i)*d/r+Math.max(0,.01-y)*.34)
   }
   skull.userData.skin=true
   skull.computeVertexNormals()
   face.custom(skull,skin)
+  const shadowTone=new THREE.Color(skin).multiplyScalar(older?.64:.78).getHex()
+  const browTone=new THREE.Color(hair).multiplyScalar(.78).getHex()
+  for(const s of [-1,1]){
+    face.oval(shadowTone,s*.046,.028,.118,.021,.002,.003,0,-s*.055)
+    face.oval(browTone,s*.066,.055,.111,.014,.0035,.005,0,-s*.22)
+    if(older)face.oval(shadowTone,s*.036,-.02,.124,.002,.016,.004,0,s*.49)
+  }
   const lip=older?0x8c4e42:0xa75e50
   face.oval(skin,0,-.054,.097,.06,.04,.038)
   face.oval(lip,0,-.041,.136,.03,.006,.004)

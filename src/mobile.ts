@@ -118,6 +118,7 @@ export function mapView(hud:HTMLElement,routes:Routes){
   const d=Math.hypot(gx-pos.x,gz-pos.z)
   const search=['Gorąco!','Ciepło…','Szukaj Darka'].includes(name)
   tag.textContent=search?name:name+' · '+Math.round(d)+' m'
+  if(hud.classList.contains('withAtlas'))return
   c.fillStyle='#213e37';c.fillRect(0,0,320,320)
   c.save();c.translate(160,160)
   const scale=Math.min(5,134/Math.max(1,d))
