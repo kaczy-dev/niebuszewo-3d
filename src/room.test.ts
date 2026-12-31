@@ -42,9 +42,12 @@ it('keeps wire IDs and navigates to landmarks independently of sender location',
  const remote:Pose=[215,6,-75,0,0,0,0,0,0,41*32,-1]
  expect(signals.slice(0,3)).toEqual(['Chodź tu','Pomocy','Podaj'])
  expect(signalTarget(0,remote)).toBe(remote)
- for(const index of [1,2,6,-1])expect(signalTarget(index,remote)).toBeUndefined()
+ for(const index of [1,2,signals.length,-1])expect(signalTarget(index,remote)).toBeUndefined()
+ expect(signalTarget(6)!.slice(0,3)).toEqual([0,20.16,-1.7])
+ expect(signalTarget(7)!.slice(0,3)).toEqual([22,0,15.5])
+ expect(signalTarget(8)!.slice(0,3)).toEqual([-27,0,14])
  const pin=rendezvous()
- for(const index of [3,4,5]){
+ for(const index of [3,4,5,6,7,8]){
   const target=signalTarget(index,remote)!
   expect(target).toEqual(signalTarget(index))
   pin.mark(2,target,100,index)

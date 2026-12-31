@@ -4,6 +4,20 @@ import {landing} from './landing'
 
 vi.mock('./people',()=>({person:()=>new Group()}))
 
+it('joins a dance on the seventh landing and stops on departure',()=>{
+ const scene=new Scene(),feet=new Vector3(0,20.16,-1.7),say=vi.fn()
+ const hall=landing(scene,feet,say)
+ for(let i=0;i<24;i++)hall.update(.1,true,false,false,false,0,true)
+ expect(scene.getObjectByName('Witek')!.userData.dance).toBe(true)
+ expect(say).not.toHaveBeenCalled()
+ hall.update(.1,true,true,false,false,0,true)
+ hall.update(.1,true,true,false,false,0,true)
+ expect(say).toHaveBeenCalledTimes(1)
+ expect(say).toHaveBeenCalledWith('Pani Halina',expect.stringContaining('kawałek'))
+ hall.update(.1,true,true)
+ expect(scene.getObjectByName('Witek')!.userData.dance).toBe(false)
+})
+
 it('reacts once per loud landing and remembers the second jump',()=>{
  const say=vi.fn()
  const hall=landing(new Scene(),new Vector3(0,7*2.88,-1),say)

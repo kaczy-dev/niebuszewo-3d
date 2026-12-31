@@ -650,7 +650,7 @@ async function init(){
  addEventListener('keydown',e=>{
   if(playing&&lobby.active&&!el('#teamChoices').hidden){
    if(e.code==='Escape'){lobby.closeChoices();return}
-   if(/^Digit[1-3]$/.test(e.code)){
+   if(/^Digit[1-9]$/.test(e.code)){
     if(!e.repeat){lobby.signal(Number(e.code.slice(-1))-1);lobby.closeChoices()}
     return
    }
@@ -873,7 +873,7 @@ async function init(){
    fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
   }
   yard.neighbours96.waitFor(walkingTarget.resident)
-  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land)
+  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   if(bike){

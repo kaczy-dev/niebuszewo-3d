@@ -43,9 +43,27 @@ try{
  })
  const bootProfile=process.env.TRACE_GL?await p.context().newCDPSession(p):null
  if(bootProfile){await bootProfile.send('Profiler.enable');await bootProfile.send('Profiler.start')}
+ const timeline=process.env.TRACE_START?await p.context().newCDPSession(p):null
+ const events=[]
+ if(timeline){
+  timeline.on('Tracing.dataCollected',({value})=>events.push(...value))
+  await timeline.send('Tracing.start',{categories:'devtools.timeline,gpu,v8,blink.user_timing,renderer.scheduler,cc,toplevel'})
+ }
  if(process.env.AUTO_START)await p.evaluate(()=>qa.run())
  else await p.locator('#go').tap()
  await p.waitForFunction(()=>qa.state().frames.length>=12)
+ if(timeline){
+  const done=new Promise(resolve=>timeline.once('Tracing.tracingComplete',resolve))
+  await timeline.send('Tracing.end')
+  await done
+  const threads=new Map(events.filter(e=>e.name==='thread_name').map(e=>[e.tid,e.args.name]))
+  const longest=new Map()
+  for(const e of events)if(e.dur>8000){
+   const key=(threads.get(e.tid)||e.tid)+' '+e.name
+   longest.set(key,Math.max(longest.get(key)||0,Math.round(e.dur/1000)))
+  }
+  console.log([...longest].sort((a,b)=>b[1]-a[1]).slice(0,22))
+ }
  if(bootProfile){
   const {profile}=await bootProfile.send('Profiler.stop')
   console.log(profile.nodes.sort((a,b)=>b.hitCount-a.hitCount).slice(0,10).map(n=>[n.callFrame.functionName,n.hitCount,n.callFrame.lineNumber,n.callFrame.columnNumber]))

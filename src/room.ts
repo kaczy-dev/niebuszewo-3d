@@ -12,7 +12,7 @@ const valid=(a:unknown,size:number):a is number[]=>Array.isArray(a)&&a.length===
 function pose(a:unknown):a is Pose{
  return valid(a,11)&&[-1,0,1,2,3,4,5].includes(a[10])&&Number.isInteger(a[9])&&a[9]>=0&&[0,1,2].includes(a[8])&&[0,1,2,3].includes(a[7])&&a[5]>=0&&a[5]<=1&&a[6]>=0&&a[6]<=1&&Math.abs(a[0])<=13500&&a[2]>=-18000&&a[2]<=9200&&a[1]>=-5&&a[1]<40
 }
-export const signals=['Chodź tu','Pomocy','Podaj','Winda 43','Dach 43','Boisko'] as const
+export const signals=['Chodź tu','Pomocy','Podaj','Winda 43','Dach 43','Boisko','7. piętro 43','ANKA','Pod Sumem'] as const
 // Both peers resolve landmarks locally. The first three wire IDs stay unchanged.
 export function signalTarget(index:number,caller?:Pose):Pose|undefined{
  switch(signals[index]){
@@ -20,6 +20,9 @@ export function signalTarget(index:number,caller?:Pose):Pose|undefined{
   case 'Winda 43':return [2.22,0,-2.03,0,0,0,0,0,0,0,-1]
   case 'Dach 43':return [8.5,deckHeight(8.5,-3.8),-3.8,0,0,0,0,0,0,0,-1]
   case 'Boisko':return [field.x,field.y,field.z,0,0,0,0,0,0,0,-1]
+  case '7. piętro 43':return [0,7*2.88,-1.7,0,0,0,0,0,0,0,-1]
+  case 'ANKA':return [22,0,15.5,0,0,0,0,0,0,0,-1]
+  case 'Pod Sumem':return [-27,0,14,0,0,0,0,0,0,0,-1]
  }
 }
 const signalDuration=3000

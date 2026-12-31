@@ -245,7 +245,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     else {replies.add(n);say(name,first)}
   }
   let heavy=false,lastThump=-Infinity
-  function update(dt:number,active:boolean,canSpeak:boolean,wave=false,crouched=false,landingWeight=0){
+  let danceTime=0,danceComment=false
+  function update(dt:number,active:boolean,canSpeak:boolean,wave=false,crouched=false,landingWeight=0,dancing=false){
     time+=dt
     const thump=!heavy&&landingWeight>.52
     heavy=landingWeight>.52
@@ -256,6 +257,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
       ? Math.floor((feet.y+1)/2.88) : 0
     const changed=next!==floor
+    danceTime=dancing&&next===7&&Math.abs(feet.y-20.16)<.3&&feet.z> -3.4?danceTime+dt:0
+    if(!danceTime)danceComment=false
     if(pegs)pegs.visible=next===3&&laundry==='dropped'
     if(changed){
       for(const {model} of pool)if(model)model.visible=false
@@ -294,6 +297,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const same=Math.abs(feet.y-model.position.y)<.48
       if(same&&distance<best){nearest=n;best=distance}
       const attentive=same&&distance<1.85
+      const joining=danceTime>.45+i*.23&&i>=1&&i<=4&&distance<3.6
+      model.userData.dance=joining
       const searching=name==='Paweł'&&laundry==='dropped'
       if(name==='Paweł')model.userData.squat=T.MathUtils.damp(model.userData.squat,searching?1:0,9,dt)
       // Visit the window or look towards the lift, staying in a personal lane.
@@ -304,7 +309,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const targetX=yielding?x+(dx>0?-.31:.31):x
       const step=Math.min(.09,dt)*.76
       const mx=T.MathUtils.clamp(targetX-model.position.x,-step,step)
-      const mz=attentive||searching?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
+      const mz=attentive||searching||joining?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
       model.position.x+=mx;model.position.z+=mz
       model.userData.speed=T.MathUtils.damp(model.userData.speed,dt>0?Math.hypot(mx,mz)/dt:0,10,dt)
       const partner=n===group[0]?group[1]:group[0]
@@ -323,6 +328,13 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       laundry='found'
       greeted=true;reply=false;focusUntil=time+3.8;nextChat=time+12
       say('Paweł','Wszystkie trzy! Daj je pani Zofii po lewej.')
+      return
+    }
+    if(!danceComment&&danceTime>=2&&canSpeak&&pool[0].model?.visible){
+      danceComment=true
+      pool[0].explainUntil=time+2.5
+      say('Pani Halina','Miała być cisza nocna! Dobra, jeszcze jeden kawałek i zbieramy podpisy.')
+      greeted=true;nextChat=time+12
       return
     }
     if(thump&&nearest&&!door&&canSpeak&&time>=nextReaction){

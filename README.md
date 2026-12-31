@@ -235,3 +235,9 @@ Otwórz menu sygnałów podczas zbiórki. Zarówno gospodarz, jak i goście widz
 Przy dołączeniu do pokoju lub ponownym połączeniu otrzymujesz punkt aktywnej zbiórki z czasem pozostałym u gospodarza. Jeśli autor znacznika opuścił pokój, znacznik znika.
 
 W klatce 43 sąsiedzi reagują na głośne lądowania. Spróbuj podskoczyć niedaleko sąsiada na siódmym piętrze i po kilku sekundach powtórzyć skok.
+
+### Potancówka na siódmym
+
+W klatce 43 wyjdź z windy na siódmym piętrze i otwórz gesty (Z). Wybierz „Tańcz” obok sąsiadów. Dołączają kolejno, a pani Halina komentuje taniec po zakończeniu bieżącej rozmowy.
+
+Menu sygnałów drużyny ma dodatkowe miejsca zbiórki — siódme piętro klatki 43, sklep ANKA i pub Pod Sumem. Przy otwartym menu sygnałów działają także klawisze 1–9.

@@ -82,6 +82,10 @@
 
 .mobile{--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
 .mobile #hud,.mobile #touch{inset:var(--top) var(--right) var(--bottom) var(--left);width:auto;height:auto}
+/* Keep the initial mobile HUD on the simple raster path. */
+.mobile #hud,.mobile #hud *{text-shadow:none;box-shadow:none}
+.mobile #hud #aim{outline:1px solid #142124b3}
+.mobile #hud #stick i{border:1px solid #fff4d2}
 .mobile #map,.mobile canvas#radar{position:absolute}
 .mobile #menu{padding:max(3dvh,var(--top)) max(4vw,var(--right)) max(3dvh,var(--bottom)) max(4vw,var(--left));overflow:auto;gap:12px}
 .mobile #menu aside{max-height:68dvh;padding:14px}

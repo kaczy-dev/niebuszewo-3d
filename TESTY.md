@@ -164,3 +164,9 @@ Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5928, 568
 Chrome WebGL 2 w emulacji 390 × 844 na komputerze, ostatnia seria trzech procesów 4912, 4780, 4631 ms. Marsz p95 20 ms, doczytywanie p95 19 ms, pierwszy widok drzew 26 ms. Maksimum z pierwszych 12 klatek 50 ms w ostatniej próbie, do 150 ms we wcześniejszych próbach tego wariantu. Nie potwierdzono trwałego usunięcia przycięcia. Ograniczenie kompilacji do widocznych obiektów powodowało 295 ms przy graczach na boisku, więc przywrócono pełną kompilację.
 
 W tools/mobileRender.mjs BOOT_ONLY=1 kończy pomiar po starcie, MENU_DELAY ustawia opóźnienie kliknięcia w ms, AUTO_START=1 pomija dotyk, TRACE_GL=1 dodaje profilowanie i raport długich klatek. Profilowanie może zmieniać czasy.
+
+### Rysowanie interfejsu i potańcówka
+
+116 testów jednostkowych. W Chrome WebGL 2 w emulacji 390 × 844 na komputerze TRACE_START=1 w tools/mobileRender.mjs zbiera ślad z wątków przeglądarki. Przed zmianą cieni interfejsu RendererRasterWorker zajmował do 102 ms, w próbie po zmianie 9 ms. Osobny skok BrowserRasterWorker zniknął przy diagnostycznym odłączeniu audio. W wersji publicznej dźwięk jest aktywny.
+
+Trzy osobne starty z BOOT_ONLY=1 zajęły 5102, 4936 i 4962 ms, najdłuższe klatki po kliknięciu odpowiednio 67, 83 i 67 ms. Pełny przebieg dał 4894 ms i 67 ms. Marsz p95 20 ms, doczytywanie p95 19 ms, pierwszy widok drzew 23 ms. Test online potwierdził powrót do zbiórki. Po zmianie kolejki wypowiedzi tools/touch.mjs potwierdził reakcję Haliny i sterowanie.
