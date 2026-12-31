@@ -1,3 +1,4 @@
+import {plantBounds} from './plantBounds'
 import {addGrain} from './yardPaint'
 import {yardPainter} from './yardPainter'
 import {elevation} from './panels'
@@ -978,14 +979,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.castShadow=mat!==chalkMat&&mat!==ao&&mat!==blades&&mat!==foliage&&geo!==blossom&&geo!==bloom
       mesh.receiveShadow=mat!==ao
       mesh.matrixAutoUpdate=false
-      mesh.computeBoundingSphere()
       if(mat===blades||geo===volume||geo===spray||geo===twig){
-        mesh.computeBoundingBox()
         // Wind can displace the highest spray by 14 cm in a storm.
-        const margin=geo===spray?.15:mat===blades?.26:0
-        mesh.boundingBox!.expandByScalar(margin)
-        mesh.boundingSphere!.radius+=margin
-      }
+        plantBounds(mesh,geo===spray?.15:mat===blades?.26:0)
+      }else mesh.computeBoundingSphere()
       if(mat===blades)patches.push(mesh)
       if(geo===volume)crowns.push(mesh)
       if(geo===spray||geo===twig)sprigs.push(mesh)
@@ -1008,6 +1005,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.visible=!low||withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,range)
     }
     if(previousLow!==low){
+      // The solid canopy still casts and receives shadows. Avoid PCF on
+      // overlapping, double-sided leaf cards in the mobile profile.
+      for(const mesh of sprigs)if(mesh.geometry===spray)mesh.receiveShadow=!low
       for(const mesh of detailShadows)mesh.castShadow=!low
       previousLow=low
     }

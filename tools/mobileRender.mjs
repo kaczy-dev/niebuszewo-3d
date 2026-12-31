@@ -58,10 +58,22 @@ async function benchmark(){
 }
 try{
  if(process.env.BOOT_BENCH==='1')await benchmark()
- else await mobileRender()
+ else if(process.env.TREE_BENCH==='1'){
+  // One fresh browser context per trial. Keep the same route as the full test.
+  const peaks={trees:[],returnTrees:[]}
+  for(let i=1;i<=5;i++){
+   console.log('trial',i)
+   await mobileRender(peaks)
+  }
+  for(const [view,values] of Object.entries(peaks)){
+   assert.equal(values.length,5)
+   const median=[...values].sort((a,b)=>a-b)[2]
+   console.log('tree summary',JSON.stringify({view,values,median,withinBudget:median<=33.3&&Math.max(...values)<=50}))
+  }
+ }else await mobileRender()
 }finally{await browser.close();await server?.close()}
 
-async function mobileRender(){
+async function mobileRender(peaks){
  const p=await browser.newPage(device)
  p.setDefaultTimeout(13000)
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
@@ -152,7 +164,7 @@ async function mobileRender(){
     if(now-last>peak){peak=now-last;peakFrame=i}
     last=now
    }
-   return {firstPeak:Math.round(peak),peakFrame}
+   return {firstPeak:Math.round(peak*100)/100,peakFrame}
   },[x,z,yaw,pitch])
   const result=await p.evaluate(async pitch=>{
    qa.look(pitch)
@@ -168,6 +180,17 @@ async function mobileRender(){
    return {ms:Math.round((performance.now()-start)/18),calls:Math.round(calls/18),triangles:Math.round(triangles/18)}
   },pitch)
   console.log(name,{firstPeak,peakFrame,...result})
+  if(peaks){
+   peaks[name]?.push(firstPeak)
+   assert.ok(result.calls>0&&result.triangles>0)
+   if(name==='returnTrees'){
+    assert.deepEqual(errors,[])
+    assert.deepEqual(shaderErrors,[])
+    await p.close()
+    return
+   }
+   continue
+  }
   if(['trees','neighbour','players'].includes(name)){
    await p.evaluate(()=>document.querySelector('#hud').hidden=true)
    await shot('profile-'+name)

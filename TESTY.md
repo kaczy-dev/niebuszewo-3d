@@ -208,3 +208,15 @@ Zmiana ogranicza częstotliwość przeliczania cieni przy nieruchomej kamerze. W
 ## Podparcie na schodach i zboczu
 
 167 testów jednostkowych. Chrome w tools/ground.mjs rejestruje na odcinku 2 m zejścia z górki około 20,5 cm spadku i 0 klatek bez podparcia w obu profilach. tools/touch.mjs sprawdza skok drugim palcem podczas podejścia, lądowanie na pierwszym biegu i dojście do półpiętra. Po wyjściu z meczu test czeka na potwierdzenie zapisu przed odświeżeniem. Natychmiastowe zamknięcie karty przed końcem zapisu może przywrócić poprzedni stan. Próby wykonano w emulacji.
+
+## Drzewa przy boisku · pięć prób WebGL 2
+
+TREE_BENCH=1 node tools/mobileRender.mjs wykonuje pięć przejazdów w nowych kontekstach Chrome 390 × 844. W każdym widoku mierzymy maksimum z pierwszych 20 odstępów między klatkami, w ms. Podsumowanie porównuje medianę z 33,3 ms i maksimum z 50 ms.
+
+| Etap | Przed | Po |
+|---|---|---|
+| Pierwszy widok drzew | 32, 28, 26, 28, 27 | 23, 22, 32, 25, 24 |
+| Powrót | 19, 20, 21, 20, 20 | 22, 20, 21, 21, 20 |
+| Gotowość lokalna | 5624, 3608, 3597, 3583, 3668 | 4636, 3251, 3379, 3278, 3372 |
+
+Pomiar przed zmianą i po niej zaokrąglono do ms. Kolejne uruchomienia podają setne ms. Limit dotyczy przejścia do widoku drzew. Profil płynny zachowuje cienie koron, pomija odbiór dynamicznych cieni na drobnych liściach. Sprawdzenie na fizycznym Androidzie oraz iOS pozostaje otwarte.

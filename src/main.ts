@@ -1336,8 +1336,8 @@ async function init(){
   const fov=camera.fov,aspect=camera.aspect
   const position=camera.position.clone(),orientation=camera.quaternion.clone()
   try{
-   camera.position.set(-18,1.65,28)
-   camera.lookAt(-44,5,26)
+   camera.position.set(-19,1.65,30)
+   camera.lookAt(-44,9,30)
    camera.aspect=2;camera.fov=78;camera.updateProjectionMatrix()
    updateDetail(camera.position,true,camera.fov)
    env(0,camera,feet,false,0,climate.rain,climate.period,true)
