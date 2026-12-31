@@ -460,5 +460,54 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
       const [x,z,a,v]=others[i];p.set(x,0,z);group.rotation.y=a;group.userData.speed=v
     })
   }
-  return {step,sync,start,stop,kick,tackle,reset,ball:body,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
+  function capture(){
+    if(!playing)return null
+    const xyz=(v:RAPIER.Vector)=>[v.x,v.y,v.z]
+    const q=body.rotation()
+    return {
+      version:1,blue,red,cool,lock,slide,clock,lastTouch,passWait,pace,
+      taker:taker?bots.indexOf(taker):-1,hero:hero.toArray(),aim:aim.toArray(),
+      ball:{p:xyz(body.translation()),q:[...xyz(q),q.w],v:xyz(body.linvel()),w:xyz(body.angvel()),sleep:body.isSleeping()},
+      bots:bots.map(({p,velocity,group})=>({
+        p:p.toArray(),v:velocity.toArray(),yaw:group.rotation.y,
+        speed:group.userData.speed??0,kick:group.userData.kick??0
+      }))
+    }
+  }
+  function restore(raw:unknown):boolean{
+    const s=raw as ReturnType<typeof capture>
+    const int=(x:number,max:number)=>Number.isSafeInteger(x)&&x>=0&&x<=max
+    const vec=(a:number[],max:number,length=3)=>Array.isArray(a)&&a.length===length&&a.every(n=>Number.isFinite(n)&&Math.abs(n)<=max)
+    if(!s||s.version!==1||!int(s.blue,2)||!int(s.red,2)||!int(s.cool,13)||!int(s.lock,85)||
+       !int(s.slide,56)||!int(s.clock,Number.MAX_SAFE_INTEGER)||!int(s.passWait,90)||
+       ![-1,1].includes(s.lastTouch)||!(s.taker===-1||int(s.taker,bots.length-1))||
+       !Number.isFinite(s.pace)||s.pace<0||s.pace>7.2||!vec(s.hero,1000)||!vec(s.aim,2))return false
+    const b=s.ball
+    if(!b||!vec(b.p,1000)||!vec(b.v,500)||!vec(b.w,5000)||!vec(b.q,1.001,4)||
+       Math.abs(Math.hypot(...b.q)-1)>.001||typeof b.sleep!=='boolean')return false
+    if(!Array.isArray(s.bots)||s.bots.length!==bots.length||!s.bots.every(t=>t&&
+       vec(t.p,100)&&vec(t.v,20)&&Number.isFinite(t.yaw)&&Number.isFinite(t.speed)&&
+       Number.isFinite(t.kick)&&t.kick>=0&&t.kick<=.3))return false
+    // Restore directly: start() would reset possession, formation and score.
+    playing=true
+    blue=s.blue;red=s.red;cool=s.cool;lock=s.lock;slide=s.slide;clock=s.clock
+    lastTouch=s.lastTouch;passWait=s.passWait;pace=s.pace
+    hero.fromArray(s.hero);aim.fromArray(s.aim)
+    seats([])
+    bots.forEach(({p,velocity,group},i)=>{
+      const state=s.bots[i]
+      p.fromArray(state.p);velocity.fromArray(state.v)
+      group.rotation.y=state.yaw;group.userData.speed=state.speed;group.userData.kick=state.kick
+    })
+    taker=bots[s.taker]
+    body.setTranslation(new THREE.Vector3().fromArray(b.p),true)
+    body.setRotation(new THREE.Quaternion().fromArray(b.q),true)
+    body.setLinvel(new THREE.Vector3().fromArray(b.v),true)
+    body.setAngvel(new THREE.Vector3().fromArray(b.w),true)
+    if(b.sleep)body.sleep()
+    remember()
+    mesh.position.copy(previous);mesh.quaternion.copy(rotation)
+    return true
+  }
+  return {capture,restore,step,sync,start,stop,kick,tackle,reset,ball:body,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
 }

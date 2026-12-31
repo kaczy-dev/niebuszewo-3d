@@ -44,9 +44,9 @@ export function shoot(start:Ball[],angle:number,power:number){
 }
 export class Match{
  chess=new Chess()
- deck=shuffle(Array.from({length:52},(_,i)=>i))
- hands=[this.deck.splice(0,5),this.deck.splice(0,5)]
- pile=[this.deck.pop()!]
+ deck=Array.from({length:52},(_,i)=>i)
+ hands:number[][]=[]
+ pile:number[]=[]
  balls:Ball[]=[{x:86,y:100,n:0}]
  score=[0,0]
  turn=0
@@ -57,6 +57,9 @@ export class Match{
  passes=0
  shot?:{angle:number,power:number,start:Ball[]}
  constructor(public kind:Kind){
+  if(kind==='Karty')shuffle(this.deck)
+  this.hands=[this.deck.splice(0,5),this.deck.splice(0,5)]
+  this.pile=[this.deck.pop()!]
   for(let i=0;i<4;i++)for(let j=0;j<=i;j++)this.balls.push({x:262+i*12.6,y:100+(j-i/2)*14.4,n:this.balls.length})
  }
  get top(){return this.pile[this.pile.length-1]}

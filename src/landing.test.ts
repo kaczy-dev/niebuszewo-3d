@@ -295,3 +295,13 @@ it('remembers Janek after reopening the stairwell without a second payout',()=>{
  expect(reward).toHaveBeenCalledTimes(1)
  expect(state.antenna).toBe('done')
 })
+
+it('keeps hallway errands and the remaining rewind time through a reload',()=>{
+ const make=()=>landing(new Scene(),new Vector3(0,8.64,-1.7),vi.fn())
+ const hall=make()
+ const state={...hall.capture(),delivery:2,laundry:'dropped',tape:'return',delay:2.5,call:'report',secretKnown:true} as const
+ hall.restore(state)
+ const copy=make()
+ copy.restore(hall.capture())
+ expect(copy.capture()).toMatchObject({delivery:2,laundry:'dropped',tape:'return',delay:2.5,call:'report',secretKnown:true})
+})

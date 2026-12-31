@@ -16,7 +16,7 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
  let search:ReturnType<typeof detour>|undefined,path:Point[]=[],index=0
  let best=Infinity,stall=0,base=0
  const clear=(a:Point,b:Point)=>{
-  origin.set(a.x,Math.max(base,hillSurface(a.x,a.z))+.94,a.z)
+  origin.set(a.x,(base<0?base:Math.max(base,hillSurface(a.x,a.z)))+.94,a.z)
   offset.set(b.x-a.x,0,b.z-a.z)
   if(offset.lengthSq()<.0001)return true
   return !world.castShape(origin,rot,offset,probe,0,1,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
@@ -95,16 +95,32 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   if(distance>55){notice('Wybierz bliższe miejsce');return}
   const slope=hillSurface(dest.x,dest.z)||hillSurface(feet.x,feet.z)
   const stairs=stairRoute(feet,dest)
-  if(!stairs&&!slope&&Math.abs(dest.y-feet.y)>1.55){notice('Wskaż miejsce na tym piętrze');return}
+  // The basement is under the outdoor streets. Probe its own floor and
+  // cross the ramp at the centre, clear of the handrails and flanking crates.
+  const cellar=feet.y< -4&&dest.y< -4
+  const onRamp=(p:{x:number,z:number})=>Math.abs(p.x)<1&&p.z> -19.56
+  const descend=cellar&&onRamp(feet),ascend=cellar&&onRamp(dest)
+  if(!stairs&&!slope&&!descend&&!ascend&&Math.abs(dest.y-feet.y)>1.55){notice('Wskaż miejsce na tym piętrze');return}
   stop()
   marker.quaternion.setFromUnitVectors(up,new T.Vector3().copy(hit.normal))
   marker.position.copy(dest).addScaledVector(hit.normal,.066)
   marker.visible=true
-  base=feet.y<.2||slope?0:feet.y
+  base=cellar?-8:feet.y<.2||slope?0:feet.y
   const end={x:dest.x,z:dest.z}
-  if(stairs)path=stairs
+  if(descend||ascend){
+   const landing={x:0,z:-20.06}
+   if(descend&&ascend)path=[end]
+   else if(descend)search=viaRamp(landing,end,true)
+   else search=viaRamp(landing,end,false)
+  }
+  else if(stairs)path=stairs
   else if(slope||Math.abs(dest.y-feet.y)>.24)path=[end]
   else search=detour({x:feet.x,z:feet.z},end,clear)
+ }
+ function* viaRamp(landing:Point,end:Point,down:boolean):Generator<void,Point[]>{
+  const floor=yield* detour(down?landing:{x:feet.x,z:feet.z},down?end:landing,clear)
+  if(!floor.length)return []
+  return down?[landing,...floor]:[...floor,end]
  }
  function drive(dt:number,wish:T.Vector3,speed:number,grip:number){
   if(!marker.visible)return

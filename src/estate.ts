@@ -236,12 +236,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const foliage=new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.34,alphaToCoverage:true,side:THREE.DoubleSide})
   const coreMap=texture(256,(c,s)=>{
     c.fillStyle='#43572f';c.fillRect(0,0,s,s)
-    const palette=['#93a256a0','#849954ab','#2e412cb8','#475f36ac','#afbe70a4']
-    for(let i=0;i<7400;i++){
-      c.fillStyle=pick(palette)
-      c.beginPath();c.ellipse(rand()*s,rand()*s,rand()*5+2,rand()*3+1,rand()*tau,0,tau);c.fill()
+    // Group the interior into shaded boughs and warm shoots. Broader
+    // underpainting replaces the first 2400 overdrawn leaves. Advance the
+    // same six samples per skipped leaf to keep the layout reproducible.
+    for(let i=0;i<2400*6;i++)seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const shade=['#617943b6','#526f42ad','#273f32b6','#40583cac','#879858b1']
+    const sun=['#9fac60ae','#80954eab','#395230be','#546a39b4','#b1bc6fa4']
+    for(let i=0;i<5000;i++){
+      const tone=Math.floor(rand()*5),x=rand()*s,y=rand()*s
+      const phase=tau*(x*3+y*2)/s
+      const exposed=Math.sin(phase)+.63*Math.cos(tau*(y*5-x)/s)>-.35
+      c.fillStyle=(exposed?sun:shade)[tone]
+      const scale=i<2300?1.44:1
+      c.beginPath()
+      c.ellipse(x,y,(rand()*5+2)*scale,(rand()*3+1)*scale,rand()*tau,0,tau)
+      c.fill()
     }
-    grit(c,s,28)
+    grit(c,s,26)
     // Break the solid silhouette into groups of leaves without extra triangles.
     c.globalCompositeOperation='destination-out'
     for(let i=0;i<420;i++){

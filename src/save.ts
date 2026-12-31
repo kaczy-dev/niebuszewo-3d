@@ -129,7 +129,9 @@ async function load(){
   status='error'
  }
 }
+let progressChanged:(()=>void)|undefined
 export const gameStorage={
+ onProgress(fn:()=>void){progressChanged=fn},
  getItem(key:string):string|null{
   return world?readValue(data,world,key):legacy.getItem(key)
  },
@@ -138,6 +140,7 @@ export const gameStorage={
   if(readValue(data,world,key)===value)return
   writeValue(data,world,key,value)
   if(!readOnly&&mirrorKeys.includes(key))legacy.setItem(key,value)
+  if(key==='osiedle96'&&!readOnly)progressChanged?.()
   schedule()
  }
 }

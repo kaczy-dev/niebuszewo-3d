@@ -151,6 +151,18 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
   if(audible&&time>until&&stage==='return')subtitle.textContent='Pan Józek · '+Math.round(feet.distanceTo(senior.position))+' m · Oddaj portfel'
   if(audible&&time>until&&stage==='chase'&&feet.distanceTo(runner.position)<20)subtitle.textContent='Dogonisz Kubę? · '+Math.round(feet.distanceTo(runner.position))+' m'
  }
- return {say,halls,neighbours96,action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
+ function capture(){
+  return {stage,elapsed,round,delay:Math.max(0,next-time),runner:runner.position.toArray(),senior:senior.position.toArray()}
+ }
+ function restore(v:ReturnType<typeof capture>,seconds:number){
+  if(!v||!['waiting','chase','return','done'].includes(v.stage)||!Number.isFinite(v.elapsed))return
+  if(![v.runner,v.senior].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))return
+  stage=v.stage;elapsed=v.elapsed;round=v.round
+  if(stage!=='return'&&seconds>60){stage='waiting';elapsed=0}
+  next=time+Math.max(2,v.delay-seconds)
+  runner.position.fromArray(v.runner);senior.position.fromArray(v.senior)
+  purse.visible=stage==='chase'
+ }
+ return {capture,restore,say,halls,neighbours96,action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
   get state(){return {locals:neighbours96.state,stage,runner:runner.position.toArray(),senior:senior.position.toArray()}}}
 }

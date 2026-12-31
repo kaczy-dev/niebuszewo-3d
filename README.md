@@ -10,7 +10,7 @@ Niebuszewo i reszta miasta korzystają ze wspólnej sceny, fizyki i postaci. **W
 
 Przy Łuczniczej zachowano autorskie modele klatki 43 i otoczenia z zadaniami. Część przecinających je obrysów OSM i odcinków ulic jest pomijana. Położenie drzwi jest szacowane na podstawie adresów, ścian i chodników. Pozostałe wejścia korzystają ze wspólnego modelu wnętrza.
 
-Klawisz **T** otwiera fikcyjne radio Szczecin 96. Serwis podaje miejsce i czas. Odczyt komunikatów wymaga włączenia głosów w ustawieniach i polskiego syntezatora na urządzeniu. Przycisk **Moje pliki** pozwala odtwarzać własne nagrania z urządzenia.
+Klawisz **T** otwiera fikcyjne radio Szczecin 96. Serwis podaje miejsce i czas. Odczyt komunikatów wymaga aktywnych głosów i polskiego syntezatora na urządzeniu. Przycisk **Moje pliki** pozwala odtwarzać własne nagrania z urządzenia.
 
 ### Zasięg i dokładność
 
@@ -43,7 +43,7 @@ Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palce
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 
 - **Pub Pod Sumem** znajdziesz w pobliżu klatki 43. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
-- **Pierzyna · 7 piętro** w wyszukiwarce ustawia widok z boiska na okno obok baneru Fiszu. Domyślnie słychać odgłosy osiedla i wieżę. Głosy mieszkańców oraz prezentera pozostają wyciszone. W menu „Sterowanie i kamera” można ustawić głosy i tło osobno. Przeglądarka zapamiętuje wybór. Napisy i animacje są dostępne również bez dźwięku. W pubie i na dachu muzyka działa niezależnie od ustawienia tła. Wieża i klub korzystają z tego samego nagrania. Dźwięk z okna słabnie wraz z odległością, za ścianą traci wysokie tony. Przycisk ♫ lub M wycisza dźwięk gry.
+- **Pierzyna · 7 piętro** w wyszukiwarce ustawia widok z boiska na okno obok baneru Fiszu. Domyślnie słychać odgłosy osiedla i wieżę. Głosy mieszkańców i prezentera są domyślnie włączone, jeśli przeglądarka udostępnia lokalny polski głos. W menu „Sterowanie i kamera” można ustawić głosy i tło osobno. Przeglądarka zapamiętuje wybór. Napisy i animacje są dostępne również bez dźwięku. W pubie i na dachu muzyka działa niezależnie od ustawienia tła. Wieża i klub korzystają z tego samego nagrania. Dźwięk z okna słabnie wraz z odległością, za ścianą traci wysokie tony. Przycisk ♫ lub M wycisza dźwięk gry.
 - **Dach 43 · impreza** kieruje pod blok z widokiem na gospodarza. Woła do graczy ze środka boiska najwyżej raz na 55 sekund. Do odczytania kwestii potrzebny jest lokalny polski głos systemowy. Tekst pojawia się też na ekranie.
 - **Podwórko**. Darek organizuje chowanego, Krysia zaprasza do gry w klasy, Mirek gra w papier, kamień i nożyce, Ola mierzy refleks, a Romek zadaje zagadkę.
 - **Umiejętności**. Sprint przyspiesza bieg, celność i rytm zwiększają pole trafienia w wyzwaniach w pubie. Poziomy i ukończone zadania zapisują się w tej przeglądarce.
@@ -241,3 +241,11 @@ W klatce 43 sąsiedzi reagują na głośne lądowania. Spróbuj podskoczyć nied
 W klatce 43 wyjdź z windy na siódmym piętrze i otwórz gesty (Z). Wybierz „Tańcz” obok sąsiadów. Dołączają kolejno, a pani Halina komentuje taniec po zakończeniu bieżącej rozmowy.
 
 Menu sygnałów drużyny ma dodatkowe miejsca zbiórki — siódme piętro klatki 43, sklep ANKA i pub Pod Sumem. Przy otwartym menu sygnałów działają także klawisze 1–9.
+
+## Powrót do gry solo
+
+Po wybraniu „Kontynuuj grę” postać wraca do zapisanego miejsca. Zapis należy do bieżącego profilu przeglądarki. Wyczyszczenie danych witryny może go usunąć. W czasie aktywnej rozgrywki system zleca zapis co około 750 ms, podczas zwykłego spaceru co 3,5 s oraz przy pauzie i przejściu karty w tło. Nagłe zamknięcie procesu może przerwać ostatni zapis.
+
+- Aby wrócić do tej samej partii z NPC, zamknij kartę przy stole. „Wstań” świadomie kończy partię.
+- Poza aktywną rozgrywką pora dnia i pogoda mogą się zmienić. Przyjęta dostawa zachowuje limit czasu. Niewykorzystana krótka oferta może wygasnąć.
+- Zapis obejmuje również mecz, nocną obronę, sezonową trasę i pokaz noworoczny. Rozgrywki sieciowe nie podlegają temu mechanizmowi.

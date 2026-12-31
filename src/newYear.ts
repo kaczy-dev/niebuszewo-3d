@@ -133,7 +133,13 @@ export function newYear(scene:T.Scene,feet:T.Vector3){
    attr.clearUpdateRanges();attr.addUpdateRange(0,sparks.count*attr.itemSize);attr.needsUpdate=true
   }
  }
- return {begin,stop,update,fire,get active(){return active()},get near(){return host.position.distanceTo(feet)<2.35},
+ function capture(){return active()?{elapsed,next,cursor,turn,cooldown,shots,shells:shells.map(s=>({...s,color:s.color.getHex()}))}:null}
+ function restore(v:NonNullable<ReturnType<typeof capture>>){
+  if(!v||![v.elapsed,v.next,v.cursor,v.turn,v.cooldown,v.shots].every(Number.isFinite)||v.shells?.length!==shells.length)return
+  begin();({elapsed,next,cursor,turn,cooldown,shots}=v)
+  v.shells.forEach((s,i)=>Object.assign(shells[i],s,{color:new T.Color(s.color)}))
+ }
+ return {capture,restore,begin,stop,update,fire,get active(){return active()},get near(){return host.position.distanceTo(feet)<2.35},
   get done(){return elapsed>=duration||host.position.distanceTo(feet)>34},
   get status(){return elapsed<5?'Północ za '+Math.ceil(5-elapsed)+'…':elapsed<9?'Szczęśliwego 1997!':elapsed>=27?'Wielki finał!':'Twoje rakiety · '+shots},
   get action(){return elapsed<5?'Odliczanie':elapsed>=duration-3?'Finał':elapsed<cooldown?'Chwila…':'Odpal'},

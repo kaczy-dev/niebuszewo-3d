@@ -816,7 +816,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     // Walking follows distance; pedalling and idle breathing have their own clocks.
     actor.phase+=pose==='ride'?dt*Math.min(2.05,.48+speed*.26):
       gaitAdvance(speed*dt,speed,squat>.5)*(actor.older?1.06:1)
-    actor.pace=THREE.MathUtils.damp(actor.pace,speed,13,dt)
+    // Release the walking pose a little faster when braking to a stop,
+    // keeping the distance-driven foot phase intact.
+    actor.pace=THREE.MathUtils.damp(actor.pace,speed,speed<.15?19:13,dt)
     const kick=Math.min(1,Math.max(0,root.userData.kick/.3))
     root.userData.kick=Math.max(0,root.userData.kick-dt)
     // Let the shoulder lead the salute. The forearm follows once the
@@ -928,7 +930,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     upper.rotation.y-=teach*(.09+.055*stress)
     // Lift the forearm first. Tip the can and head only near the lips.
     if(root.userData.sip||actor.sip){
-      const drink=root.userData.sip&&root.userData.beer&&!pose&&!root.userData.hide
+      const drink=root.userData.sip&&root.userData.beer&&pose!=='ride'&&!root.userData.hide
       actor.sip=THREE.MathUtils.damp(actor.sip,drink?1:0,drink?5:6,dt)
       if(!drink&&actor.sip<.001)actor.sip=0
     }
@@ -1130,11 +1132,11 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
     a.casting=casting
    }
    const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+maxParts<=batch.instanceMatrix.count
-   // The flat outdoor surfaces range from y=0 to y=.03. Exclude stairs,
-   // raised interiors, riders and airborne players.
+   // Keep contact shading on stable, flat surfaces.
    const pos=root.position
    hips.visible=!far
-   if(low&&far){
+   // Off-camera non-casters need clocks only, even before reaching far LOD.
+   if(low&&(far||!casting)){
     body.center.copy(pos);body.center.y+=1
     if(!view.intersectsSphere(body)){
      animateActor(a,dt,hero,firstPerson,true)
@@ -1143,8 +1145,10 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
    }
    animateActor(a,dt,hero,firstPerson,false,!low||distance<limit*limit*.32)
    if(root===hero)fitStairs(a,dt)
-   if(shadows.count<=381&&distance<38**2&&((pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
-    const surface=pos.y>1?deckHeight(pos.x,pos.z):streetHeight(pos.x,pos.z)
+   const cellarFloor=pos.y>=-8.025&&pos.y< -7.91&&pos.z< -19.56
+   const partyFloor=pos.y>=20.14&&pos.y<20.25&&pos.x< -3.4&&pos.x> -16&&pos.z<0&&pos.z> -9.7
+   if(shadows.count<=381&&distance<38**2&&(cellarFloor||partyFloor||(pos.y>=-.025&&pos.y<.09)||(onRoof(pos)&&pos.y<deckHeight(pos.x,pos.z)+.1))&&!root.userData.pose&&!root.userData.window){
+    const surface=cellarFloor?-8:partyFloor?20.16:pos.y>1?deckHeight(pos.x,pos.z):streetHeight(pos.x,pos.z)
     contact(pos.x,pos.z,1.08,surface)
     if(distance<12**2)for(const knee of a.knees){
      knee.localToWorld(foot.set(0,-.485,.045))

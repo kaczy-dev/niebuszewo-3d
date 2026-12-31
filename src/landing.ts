@@ -410,8 +410,25 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       reply=!reply
     }
   }
+  function capture(){
+    return {delivery,tape,delay:Math.max(0,readyAt-time),call,laundry,secretKnown,secretBeat,
+     knockAge:time-(lastKnock.get(13)??time-5)}
+  }
+  function restore(v:ReturnType<typeof capture>){
+    if(!v)return
+    if(Number.isInteger(v.delivery)&&v.delivery>=0&&v.delivery<=3)delivery=v.delivery
+    if(['idle','borrow','rewind','return','done'].includes(v.tape))tape=v.tape
+    if(Number.isFinite(v.delay))readyAt=time+Math.min(3,Math.max(0,v.delay))
+    if(['idle','find','report','done'].includes(v.call))call=v.call
+    if(v.laundry==='dropped'&&!pegs){laundry='waiting';laundryLine('Paweł',true)}
+    if(['waiting','dropped','found','done'].includes(v.laundry))laundry=v.laundry
+    secretKnown=v.secretKnown===true
+    if(Number.isInteger(v.secretBeat)&&Number.isFinite(v.knockAge)){
+     secretBeat=v.secretBeat;lastKnock.set(13,time-v.knockAge)
+    }
+  }
   return {
-    update,
+    capture,restore,update,
     bindSociety(value:Society){
       community=value
       aerial=value.antennaStage;steady=0

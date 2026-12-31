@@ -54,3 +54,44 @@ it('cancels the approach when a pooled rig changes floor',()=>{
  expect(walk.focus).toBeUndefined()
  expect(walk.active).toBe(false)
 })
+it('sweeps the basement capsule below street level and goes around the pool table',()=>{
+ const {walk,feet,camera}=cellar()
+ const end=new Vector3(0,-8,-25.5)
+ camera.position.set(0,-4,-22.6)
+ camera.lookAt(end)
+ walk.select(195,422)
+ expect(walk.active).toBe(true)
+ const wish=new Vector3()
+ let widest=0
+ for(let n=0;n<340&&walk.active;n++){
+  walk.drive(1/60,wish.setScalar(0),3,1)
+  feet.addScaledVector(wish,1/60)
+  if(Math.abs(feet.z+22.6)<1.55)widest=Math.max(widest,Math.abs(feet.x))
+ }
+ expect(widest).toBeGreaterThan(1.1)
+ expect(feet.distanceTo(end)).toBeLessThan(.2)
+})
+
+function cellar(){
+ vi.stubGlobal('innerWidth',390)
+ vi.stubGlobal('innerHeight',844)
+ const feet=new Vector3(0,-8,-20.1),camera=new PerspectiveCamera(65,390/844,.05,60)
+ world=new R.World({x:0,y:-9.81,z:0})
+ const collider=world.createCollider(R.ColliderDesc.capsule(.57,.29).setTranslation(0,-7.14,-20.1))
+ world.createCollider(R.ColliderDesc.cuboid(7,.1,6).setTranslation(0,-8.1,-22))
+ world.createCollider(R.ColliderDesc.cuboid(.825,.43,1.575).setTranslation(0,-7.57,-22.6))
+ world.step()
+ return {feet,camera,walk:tapWalk(new Scene(),camera,world,collider,feet,vi.fn())}
+}
+
+it('routes from the cellar stairhead through the lower landing before turning',()=>{
+ const {walk,feet,camera}=cellar()
+ feet.set(0,-6.27,-16.55)
+ camera.position.set(0,-5,-16.55)
+ camera.lookAt(3,-8,-20.1)
+ walk.select(195,422)
+ const wish=new Vector3()
+ walk.drive(1/60,wish,3,1)
+ expect(wish.z).toBeLessThan(-2)
+ expect(wish.x).toBeCloseTo(0)
+})

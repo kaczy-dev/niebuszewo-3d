@@ -190,7 +190,12 @@ export function weather(scene:T.Scene,solid:Solid,lawn:T.MeshStandardMaterial){
    g.position.set(x!,.9+Math.sin(t*3)*.14,z!);g.rotation.y=t*2
   })
  }
- return {collect,follow,get checkpoint(){return index},get elapsed(){return seconds},get period(){return period},timeOfDay(n:number){period=n;lighting()},get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
+ function capture(){return run?{index,passed,seconds,slide,velocity}:null}
+ function restore(v:NonNullable<ReturnType<typeof capture>>){
+  if(!v||!Number.isInteger(v.index)||!route()[v.index]||![v.passed,v.seconds,v.slide,v.velocity].every(Number.isFinite))return
+  start();({index,passed,seconds,slide,velocity}=v)
+ }
+ return {capture,restore,collect,follow,get checkpoint(){return index},get elapsed(){return seconds},get period(){return period},timeOfDay(n:number){period=n;lighting()},get rain(){return rain},toggleRain(){rain=!rain;lighting()},profile,update,step,set,start,get season(){return season},get active(){return run},get sledding(){return run&&season===2},
   get progress(){return season===2?'Bramki '+passed+'/5':events[season]+' · '+index+'/'+route().length+' · '+seconds.toFixed(1)+' s'},
   get goal():[string,number,number]{const [x,z]=route()[index]??route()[0]!;return [season===2?'Brama':events[season]!,x!,z!]}}
 }

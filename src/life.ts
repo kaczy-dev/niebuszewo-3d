@@ -433,7 +433,15 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ function capture(){return {target,tracking,hidden,seat}}
+ function restore(v:ReturnType<typeof capture>){
+  if(!v)return
+  seat=v.seat===true
+  tracking=v.tracking===true
+  if(Number.isInteger(v.target)&&goals[v.target])target=v.target
+  if(Number.isInteger(v.hidden)&&spots[v.hidden]){hidden=v.hidden;job=2}
+ }
+ return {capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

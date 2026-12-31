@@ -117,5 +117,38 @@ export function nightDefense(scene:T.Scene,hud:HTMLElement){
    if(rest>=2){rest=0;hp=Math.min(100,hp+20);spawn()}
   }
  }
- return {get active(){return active},start,stop,attack,update,get state(){return {hp,wave,kills,cooldown}}}
+ function capture(){
+  if(!active)return null
+  return {
+   version:1,hp,wave,kills,cooldown,flash,rest,
+   enemies:enemies.slice(0,wave+2).map(({model,hp,delay,wind,stun})=>({
+    hp,delay,wind,stun,x:model!.position.x,z:model!.position.z,yaw:model!.rotation.y
+   }))
+  }
+ }
+ function restore(raw:unknown):boolean{
+  const s=raw as ReturnType<typeof capture>
+  const between=(v:number,min:number,max:number)=>Number.isFinite(v)&&v>=min&&v<=max
+  if(!s||s.version!==1||!Number.isInteger(s.hp)||!between(s.hp,1,100)||![1,2,3].includes(s.wave)||
+     !Number.isInteger(s.kills)||!between(s.kills,0,12)||!between(s.cooldown,0,.49)||
+     !between(s.flash,0,.64)||!between(s.rest,0,2)||!Array.isArray(s.enemies)||
+     s.enemies.length!==s.wave+2)return false
+  if(!s.enemies.every((e,i)=>e&&Number.isInteger(e.hp)&&between(e.hp,0,enemies[i].zombie?2:1)&&
+     between(e.delay,0,2.5)&&between(e.wind,0,.63)&&between(e.stun,0,.38)&&
+     between(e.x,-10,10)&&between(e.z,16,44)&&Number.isFinite(e.yaw)))return false
+  if(s.kills!==[0,0,3,7][s.wave]+s.enemies.filter(e=>!e.hp).length)return false
+  stop()
+  active=true;panel.hidden=false;wave=s.wave-1
+  spawn()
+  hp=s.hp;kills=s.kills;cooldown=s.cooldown;flash=s.flash;rest=s.rest
+  s.enemies.forEach((state,i)=>{
+   const e=enemies[i],m=e.model!
+   e.hp=state.hp;e.delay=state.delay;e.wind=state.wind;e.stun=state.stun
+   m.position.set(state.x,.04,state.z);m.rotation.y=state.yaw
+   m.visible=e.hp>0;m.userData.teach=e.wind>0
+   m.rotation.x=e.stun?-.23:e.wind?.22:e.zombie?.13:0
+  })
+  return true
+ }
+ return {capture,restore,get active(){return active},start,stop,attack,update,get state(){return {hp,wave,kills,cooldown}}}
 }

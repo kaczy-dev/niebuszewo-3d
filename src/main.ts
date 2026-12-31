@@ -1,3 +1,4 @@
+import {away,inCellar} from './continuity'
 import {disco29} from './disco29'
 import {basement} from './basement'
 import {nightDefense} from './night'
@@ -91,7 +92,12 @@ async function init(){
  // Fetch OSM in parallel with synchronous estate geometry and materials.
  const district=street(scene,solid)
  const town=metropolis(scene,world,district.doors)
- const firstSector=town.load(0,0)
+ let sector:[number,number]=[0,0]
+ try{
+  const p=JSON.parse(gameStorage.getItem('resume96')||'null')?.pos
+  if(Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)&&Math.hypot(p[0],p[2])>130&&Math.max(Math.abs(p[0]),Math.abs(p[2]))<=2000)sector=toOSM(p[0],p[2])
+ }catch{/* Leave the initial sector at the estate. */}
+ const firstSector=town.load(...sector)
  const {lawn,wind,updateDetail,paths,yardReady}=estate(scene,solid,shade.canopy)
  const {door,floorHeight,upperFloors,updateFacade}=block(scene,solid)
  const panel=world.createCollider(R.ColliderDesc.cuboid(.9,1.2,.045).setTranslation(0,1.2,.026))
@@ -161,7 +167,7 @@ async function init(){
  const cellarExit:Goal=['Schody na parter',0,-16.55]
  const discoExit:Goal=['Wyjście na klatkę',-3.55,-1.85]
  const cellar=basement(scene,world)
- const below=()=>feet.y< -4&&feet.y> -9&&Math.abs(feet.x)<7.2&&feet.z< -15.8&&feet.z> -28.2
+ const below=()=>inCellar(feet.x,feet.y,feet.z)
  const insideFlat=()=>feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0&&feet.y>9*floorHeight-.5&&feet.y<10*floorHeight
  const onRoof=()=>aboveBlock(feet)
  const inside=()=>inDisco()||below()||insideFlat()||!onRoof()&&Math.abs(feet.x)<3.5 && feet.z<0 && feet.z>-13
@@ -356,13 +362,25 @@ async function init(){
   saveGame.selectWorld(id);city.refresh();yard.halls.bindSociety(city.community)
   tv.visible=city.antenna===2
  }
- let savingAt=0
+ let resumeCaption=''
+ let savingAt=0,resuming=false,resumePower=-1,previousActivity=false
  function checkpoint(){
-  if(!started||night.active||party.active||sport.playing||climate.active)return
-  if(!lobby.guest)gameStorage.setItem('world96',JSON.stringify({
-   season:climate.season,period:climate.period,rain:climate.rain,vehicles:fleet.states.map(([,x,y,z,a])=>[-1,x,y,z,a])
-  }))
-  if(ground&&!below()&&!entry&&!city.riding&&!fleet.moving&&!city.sitting&&Math.abs(feet.x)<130&&Math.abs(feet.z)<130)
+  if(!started||travelling||lobby.guest)return
+  const solo=!lobby.active
+  const active=night.active||party.active||sport.playing||climate.active
+  if(!solo&&active)return
+  const currentVehicle=city.riding?2:fleet.index
+  const vehicles=fleet.states.map(([,x,y,z,a],i)=>i===currentVehicle?[-1,feet.x,feet.y,feet.z,yaw]:[-1,x,y,z,a])
+  gameStorage.setItem('world96',JSON.stringify({season:climate.season,period:climate.period,rain:climate.rain,vehicles}))
+  if(solo){
+   const state={v:2,savedAt:Date.now(),pos:[feet.x,feet.y,feet.z,yaw],pitch,vy,ground,mode:rig.mode,
+    entry:entry?.[0],currentVehicle,open,torch,oldPeriod,oldView,charge:charge>=0?charge:resumePower,
+    night:night.capture(),beforeNight,match:sport.capture(),route:climate.capture(),party:party.capture(),
+    courtyard:yard.capture(),neighbours:yard.neighbours96.capture(),city:city.capture(),halls:yard.halls.capture(),drive:fleet.capture(),doorAngle:door.rotation.y}
+   gameStorage.setItem('resume96',JSON.stringify(state))
+   previousActivity=active
+  }
+  if(ground&&!active&&!entry&&!city.riding&&!fleet.moving&&!city.sitting)
    gameStorage.setItem('position96',JSON.stringify([feet.x,feet.y,feet.z,yaw]))
   if(saveGame.status==='error')notify('Zapis niedostępny · sprawdź wolne miejsce')
  }
@@ -370,23 +388,60 @@ async function init(){
   tv.visible=city.antenna===2
   try{
    const w=JSON.parse(gameStorage.getItem('world96')||'null')
+   const raw=JSON.parse(gameStorage.getItem('resume96')||'null')
+   const r=raw?.v===2?raw:null
+   const active=!!(r?.match||r?.night||r?.route||r?.party||gameStorage.getItem('table96'))
+   const time=away(r?.savedAt,Date.now(),w?.period??0,w?.rain===true,active)
    if(w){
-    if([0,1,2,3].includes(w.season))climate.set(w.season)
-    if([0,1,2].includes(w.period))climate.timeOfDay(w.period)
-    if(typeof w.rain==='boolean'&&w.rain!==climate.rain)climate.toggleRain()
+    if([0,1,2,3].includes(w.season)&&w.season!==climate.season)climate.set(w.season)
+    if([0,1,2].includes(time.period))climate.timeOfDay(time.period)
+    if(time.rain!==climate.rain)climate.toggleRain()
     if(Array.isArray(w.vehicles)&&w.vehicles.length===fleet.states.length&&w.vehicles.every((v:number[])=>Array.isArray(v)&&v.length===5&&v[0]===-1&&v.every(Number.isFinite)))fleet.mirror(w.vehicles,-2)
-    seasonUI()
    }
-   const pos=JSON.parse(gameStorage.getItem('position96')||'null')
+   const pos=r?.pos??JSON.parse(gameStorage.getItem('position96')||'null')
    if(!Array.isArray(pos)||pos.length!==4||!pos.every(Number.isFinite))return
    const [x,y,z,a]=pos
-   if(Math.abs(x)>130||Math.abs(z)>130||y<-.1||y>35)return
-   const hit=world.castRay(new R.Ray({x,y:y+.42,z},{x:0,y:-1,z:0}),.95,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)
-   if(!hit||world.intersectionWithShape({x,y:y+.93,z},new T.Quaternion(),new R.Capsule(.52,.28),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)){warp(0,0,6);return}
-   warp(x,y,z,a)
+   const basement=inCellar(x,y,z)
+   if(Math.abs(x)>2000||Math.abs(z)>2000||!basement&&y<-.1||y>38)return
+   if(basement){cellar.update(true,0);world.step()}
+   if(!r){
+    const hit=world.castRay(new R.Ray({x,y:y+.42,z},{x:0,y:-1,z:0}),.95,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)
+    if(!hit||world.intersectionWithShape({x,y:y+.93,z},new T.Quaternion(),new R.Capsule(.52,.28),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)){warp(0,0,6);return}
+   }
+   warp(x,r?y-.018:y,z,a)
+   if(!r)return
+   resuming=true
+   entry=district.doors.find(d=>d[0]===r.entry)
+   open=r.open===true;torch=r.torch===true
+   if(Number.isFinite(r.pitch))pitch=T.MathUtils.clamp(r.pitch,-1.45,1.45)
+   if(Number.isFinite(r.vy))vy=T.MathUtils.clamp(r.vy,-20,6)
+   if([0,1,2,3,4].includes(r.mode))rig.select(r.mode)
+   if(Number.isFinite(r.doorAngle))door.rotation.y=T.MathUtils.clamp(r.doorAngle,-Math.PI/2,0)
+   city.restore(r.city)
+   yard.halls.restore(r.halls)
+   yard.restore(r.courtyard,time.seconds)
+   yard.neighbours96.restore(r.neighbours,time.seconds)
+   if(r.night&&Array.isArray(r.beforeNight)&&r.beforeNight.length===7&&r.beforeNight.every(Number.isFinite)&&night.restore(r.night)){
+    beforeNight=r.beforeNight;document.body.classList.add('defense')
+    el('#keyKeyX').hidden=false;msg('#keyKeyX','Wyjdź')
+   }else if(r.match&&sport.restore(r.match)){
+    if(r.charge>=0&&r.charge<=1)resumePower=r.charge
+   }else if(r.route)climate.restore(r.route)
+   else if(r.party){
+    oldView=r.oldView;oldPeriod=r.oldPeriod;party.restore(r.party)
+    el('#keyKeyX').hidden=false
+   }else if([0,1,2].includes(r.currentVehicle)){mount(r.currentVehicle);fleet.restore(r.drive)}
+   previousActivity=active
+   const place=night.active?'Nocna obrona · fala '+night.state.wave:sport.playing?'Mecz · '+sport.score:
+    party.active?'Sylwester':climate.active?events[climate.season]:basement?'Piwnica 43':
+    inDisco()?'Domówka 29':insideFlat()?'Mieszkanie 37':entry?.[0]??(inside()?'Klatka 43':'Osiedle')
+   resumeCaption=place+' · '+new Date(r.savedAt).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+   seasonUI()
   }catch{notify('Nie udało się odczytać miejsca powrotu')}
  }
  window.addEventListener('pagehide',()=>{checkpoint();void saveGame.flush()})
+ // Include the quest that triggered a reward in the same IndexedDB revision.
+ gameStorage.onProgress(()=>{if(started&&!lobby.active)checkpoint()})
 
  function syncPeers(delta:number){
   fleet.smooth(delta)
@@ -786,7 +841,7 @@ async function init(){
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
  function menu(on:boolean){
-  if(on){checkpoint();lobby.closeChoices()}
+  if(on){if(charge>=0&&sport.playing)resumePower=charge;checkpoint();lobby.closeChoices()}
   if(on){
    seasonUI()
    ;(el('#room') as HTMLButtonElement).disabled=night.active||!lobby.active&&(sport.playing||climate.active||party.active||fleet.moving||city.riding)
@@ -798,12 +853,13 @@ async function init(){
   msg('#subtitle',leaving?'Opuszczasz boisko. Zakończyć mecz?':sport.playing?'Mecz do trzech goli · '+sport.score:'Łucznicza 43')
   el('#menu').hidden=!on;el('#hud').hidden=on
   el('#quit').hidden=!sport.playing||lobby.guest
-  if(on){msg('#go','Wróć do gry');if(document.pointerLockElement)document.exitPointerLock()}
+  if(on){msg('#go',resuming&&!started?'Kontynuuj grę':'Wróć do gry');if(document.pointerLockElement)document.exitPointerLock()}
   else started=true
  }
  function run(){
   if(leaving){const p=toLocal(feet);pitchWarp(T.MathUtils.clamp(p.x,-10,10),T.MathUtils.clamp(p.z,15,45),yaw-rotation);leaving=false}
   unlock();menu(false)
+  if(resumePower>=0&&sport.playing){strikeBall(resumePower,false);resumePower=-1}
  }
  function lockMouse(){
   if(touch||document.pointerLockElement)return
@@ -833,7 +889,7 @@ async function init(){
   switch(e.code){
    case 'KeyL':lockMouse();break
    case 'KeyQ':if(!sport.playing&&!climate.active)city.journal();else notify('Zakończ rozgrywkę, aby wybrać zadanie.');break
-   case 'KeyE':interact();break
+   case 'KeyE':interact();checkpoint();break
    case 'KeyY':{
     const npc=socialAllowed()&&yard.neighbours96.encounter()
     if(npc)city.social(npc)
@@ -1182,8 +1238,9 @@ async function init(){
   elapsed=0;last.copy(feet);lastYaw=yaw;lastGait=gait
   sec=count=missedFrames=0
   if(document.hidden){
-   tap=undefined;keys.clear();charge=-1;walkingTarget.stop()
+   tap=undefined;keys.clear();walkingTarget.stop()
    if(playing)menu(true)
+   void saveGame.flush()
   }
  })
  function frame(now:number){
@@ -1200,7 +1257,11 @@ async function init(){
    return
   }
   if(!playing)return
-  if(now>savingAt){savingAt=now+8000;checkpoint()}
+  const activeNow=sport.playing||night.active||party.active||climate.active
+  if(now>savingAt||activeNow!==previousActivity){
+   savingAt=now+(activeNow?750:3500);checkpoint()
+   previousActivity=activeNow
+  }
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
   if(diff>500){count=sec=missedFrames=0}
   else{sec+=diff;count++;if(low&&diff>42)missedFrames++}
@@ -1282,7 +1343,8 @@ async function init(){
  // Keep its shadow map and full-size render target when the player taps Go.
  started=true
  try{
-  tick();draw(0)
+  if(!resuming)tick()
+  draw(0)
  }finally{
   started=false
  }
@@ -1294,7 +1356,25 @@ async function init(){
  el('#room').removeAttribute('disabled')
  el('#dress').removeAttribute('disabled')
  msg('#status',backend+'    /    '+ 'Łucznicza 43 · Szczecin')
- msg('#go','Wejdź na osiedle');el('#go').removeAttribute('disabled');el('#go').onclick=run
+ msg('#go',resuming?'Kontynuuj grę':'Wejdź na osiedle')
+ el('#go').removeAttribute('disabled')
+ el('#go').onclick=()=>{
+  run()
+  if(!lobby.active&&below()&&gameStorage.getItem('table96')){
+   menu(true);el('#menu').hidden=true
+   import('./tables').then(({pendingTable,tables})=>{
+    const kind=pendingTable()
+    if(kind)tables(kind,lobby,run)
+    else run()
+   }).catch(()=>{run();notify('Nie udało się wznowić partii')})
+  }
+ }
+ if(resuming){
+  menu(true)
+  msg('#subtitle',resumeCaption)
+ }
+ if(saveGame.status==='recovered')msg('#status','Przywrócono poprzedni zapis')
+ if(saveGame.status==='error')msg('#status','Nie można zapisać gry na tym urządzeniu')
  if(params.get('entrance')==='43'){warp(0,0,-1.7);menu(false)}
  const probe=params.has('qa')?soleProbe():undefined
  function contactHeight(x:number,z:number){

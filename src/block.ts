@@ -234,6 +234,22 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         runoff.addColorStop(0,'#49352121');runoff.addColorStop(1,'#49352100')
         c.fillStyle=runoff;c.fillRect(x,377,1+chip()*4,135)
       }
+      // Mineral salts gather at the lower end of panel joints. Broken
+      // edges expose pale aggregate below a slightly darker damp band.
+      for(const side of [-1,1]){
+        const left=side<0?0:512
+        const reach=recessed?42:68
+        const halo=c.createRadialGradient(left,512,0,left,512,reach)
+        halo.addColorStop(0,'#49392848');halo.addColorStop(.52,'#806d531f')
+        halo.addColorStop(1,'#b5a99000')
+        c.fillStyle=halo;c.fillRect(left,512,-side*reach,-reach)
+        for(let i=0;i<32;i++){
+          const dx=chip()*reach*.85
+          const y=504-(reach-dx)*(.3+.23*chip())
+          const x=left-side*(dx+3)
+          c.fillStyle='#efe5cd5b';c.fillRect(x,y,2+chip()*5,1.2+chip()*2)
+        }
+      }
       const shade=c.createLinearGradient(0,0,0,512)
       shade.addColorStop(0,recessed?'#241813bc':'#271d1959')
       shade.addColorStop(recessed?.65:.11,'#211b1800')

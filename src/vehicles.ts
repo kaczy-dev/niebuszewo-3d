@@ -140,5 +140,11 @@ export function vehicles(scene:T.Scene,parkingAngle=0){
   if(actual<Math.abs(speed)*.55)speed=Math.sign(speed)*actual
  }
  function cycle(pos:T.Vector3,yaw:number){place(2,pos.x,pos.y,pos.z,yaw)}
- return {states,claim,release,remote,mirror,cycle,smooth,contact,goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
+ function capture(){return {speed,steer,heading}}
+ function restore(v:ReturnType<typeof capture>){
+  if(v&&index>=0&&[v.speed,v.steer,v.heading].every(Number.isFinite)){
+   speed=T.MathUtils.clamp(v.speed,-4,16);steer=T.MathUtils.clamp(v.steer,-1,1);heading=v.heading
+  }
+ }
+ return {capture,restore,states,claim,release,remote,mirror,cycle,smooth,contact,goals,mount,near,drive,sync,get index(){return index},get moving(){return index>=0},get kmh(){return Math.round(Math.abs(speed)*3.6)}}
 }

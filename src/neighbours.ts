@@ -462,7 +462,36 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {train,eventGoal,goals,update,talk,encounter,
+ function capture(){
+  return {event,recipient,remaining,rest,lesson,homework,won,visits,trainerTime,score,lastLine,
+   positions:locals.map(({actor})=>[actor.position.x,actor.position.z])}
+ }
+ function restore(v:ReturnType<typeof capture>,seconds:number){
+  if(!v)return
+  if(v.lesson>=0&&v.lesson<=4)lesson=v.lesson
+  if(v.homework>=0&&v.homework<=2){homework=v.homework;chalk.visible=homework===1}
+  won=v.won===true
+  visits.forEach((_,i)=>{if(Number.isSafeInteger(v.visits?.[i]))visits[i]=v.visits[i]})
+  if(v.trainerTime>0&&Number.isFinite(v.trainerTime)){
+   trainerTime=0;train(.001,true,v.score,true)
+   trainerTime=v.trainerTime;lastLine=v.lastLine;train(0,false,v.score,false)
+  }
+  locals.forEach(({actor,walk},j)=>{
+   const p=v.positions?.[j]
+   if(p?.length===2&&p.every(Number.isFinite))actor.position.set(p[0],.023,p[1])
+   // Bound offline catch-up even after a long absence.
+   for(let i=0;i<Math.floor(seconds%90);i++)walk(1,false,feet)
+  })
+  finishEvent()
+  if(Number.isInteger(v.event)&&errands[v.event]&&(v.recipient===v.event||v.recipient===errands[v.event][3])){
+   const time=v.remaining-(v.recipient===v.event?seconds:0)
+   if(time>0&&time<=100){
+    event=v.event;recipient=v.recipient;remaining=time;announced=false;pointEvent();return
+   }
+  }
+  rest=Math.max(2,Math.min(32,(v.rest||6)-seconds))
+ }
+ return {capture,restore,train,eventGoal,goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
   get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},

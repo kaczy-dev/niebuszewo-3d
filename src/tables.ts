@@ -3,6 +3,13 @@ import {Match,shoot,holes,fits,type Kind,type Move,type View} from './tableRules
 import type {Reply,TableRequest} from './tableHost'
 import {sound} from './sound'
 import './tables.css'
+import {decodeTable,encodeTable,type TableClock} from './tableResume'
+import {gameStorage} from './save'
+
+const saveKey='table96'
+export function pendingTable():Kind|undefined{
+ return decodeTable(gameStorage.getItem(saveKey))?.game.kind
+}
 
 type Link={active:boolean,listenTables:(f?: (r:Reply)=>void)=>void,table:(r:TableRequest)=>void}
 const npc={Karty:'Ela',Szachy:'Hanka',Bilard:'Iza'}
@@ -28,13 +35,31 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
   const p=document.createElement('p');p.textContent=label;main.append(p);return p
  }
  let local:Match|undefined,online=false,timer=0,frame=0,last=-1
+ let save:()=>void=()=>{},pause:()=>void=()=>{},restart:()=>void=()=>{}
+ function visibility(){
+  if(!local)return
+  if(document.hidden)pause()
+  else restart()
+ }
+ const pagehide=()=>{if(local)pause()}
+ const pageshow=()=>{if(local&&!document.hidden)restart()}
+ document.addEventListener('visibilitychange',visibility)
+ window.addEventListener('pagehide',pagehide)
+ window.addEventListener('pageshow',pageshow)
  function stop(){
+  if(local)gameStorage.setItem(saveKey,'')
+  save=pause=restart=()=>{}
   clearTimeout(timer);cancelAnimationFrame(frame)
   if(online){link.listenTables();link.table({leave:true})}
   online=false;local=undefined;last=-1
  }
  btn(heading,'Wstań',()=>d.close())
- d.onclose=()=>{stop();d.remove();resume()}
+ d.onclose=()=>{
+  document.removeEventListener('visibilitychange',visibility)
+  window.removeEventListener('pagehide',pagehide)
+  window.removeEventListener('pageshow',pageshow)
+  stop();d.remove();resume()
+ }
  d.onkeydown=e=>e.stopPropagation()
  function menu(){
   stop();main.replaceChildren()
@@ -50,9 +75,28 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
   if(typeof r!=='string'){render(r);return}
   cancelAnimationFrame(frame);main.replaceChildren();text(r);btn(main,'Wybór gry',menu)
  }
- function render(v:View){
+ function render(v:View,clock:TableClock={elapsed:0,angle:0,power:92}){
   if(!d.open||v.kind!==kind)return
   cancelAnimationFrame(frame);clearTimeout(timer)
+  let started=performance.now()-clock.elapsed,paused=false
+  const elapsed=()=>Math.min(1900,Math.max(0,performance.now()-started))
+  let drawShot:(()=>void)|undefined
+  if(local){
+   save=()=>{
+    if(!local||paused)return
+    clock.elapsed=elapsed()
+    gameStorage.setItem(saveKey,encodeTable(local,v.side,clock))
+   }
+   pause=()=>{
+    if(paused)return
+    clearTimeout(timer);cancelAnimationFrame(frame);save();paused=true
+   }
+   restart=()=>{
+    if(!paused)return
+    started=performance.now()-clock.elapsed;paused=false
+    drawShot?.();scheduleBot()
+   }
+  }
   const mine=!v.result&&v.turn===v.side
   const label=online?'Gracz '+(2-v.side):npc[kind]
   const animate=!!v.shot&&last!==v.version
@@ -103,7 +147,7 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
    text('Wynik   '+v.score.join(' : '))
    const c=document.createElement('canvas'),ctx=c.getContext('2d')!
    c.width=800;c.height=400;main.append(c);ctx.scale(2,2)
-   let angle=0
+   let angle=clock.angle
    const cue=v.balls[0]
    function paint(balls:View['balls'],guide=false){
     ctx.fillStyle='#653725';ctx.fillRect(0,0,400,200)
@@ -122,29 +166,36 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
     }
    }
    const power=document.createElement('input')
-   power.type='range';power.min='10';power.max='100';power.value='92';power.ariaLabel='Siła uderzenia'
+   power.type='range';power.min='10';power.max='100';power.value=String(clock.power);power.ariaLabel='Siła uderzenia'
+   power.onchange=()=>{clock.power=+power.value;save()}
    main.append('Siła ',power)
    const hit=btn(main,'Uderz',()=>move({angle,power:+power.value/100}),!mine||animate)
    c.onpointerdown=e=>{
     const rect=c.getBoundingClientRect()
     if(hit.disabled)return
     angle=Math.atan2((e.clientY-rect.top)*200/rect.height-cue.y,(e.clientX-rect.left)*400/rect.width-cue.x)
+    clock.angle=angle;save()
     paint(v.balls,true)
    }
    if(animate&&v.shot){
-    sound('billiard',true)
-    const frames=shoot(v.shot.start,v.shot.angle,v.shot.power).frames,start=performance.now()
+    if(!clock.elapsed)sound('billiard',true)
+    const frames=shoot(v.shot.start,v.shot.angle,v.shot.power).frames
+    let nextSave=clock.elapsed+220
     const tick=()=>{
-     const i=Math.floor((performance.now()-start)/16)
+     const i=Math.floor(elapsed()/16)
+     if(local&&elapsed()>=nextSave){save();nextSave=elapsed()+220}
      if(i<frames.length){paint(frames[i]);frame=requestAnimationFrame(tick)}
      else{paint(v.balls,true);hit.disabled=!mine}
     }
-    tick()
+    drawShot=tick;tick()
    }else paint(v.balls,true)
   }
-  if(local&&!mine&&!v.result)timer=window.setTimeout(()=>{
+  function scheduleBot(){
+   if(local&&!mine&&!v.result)timer=window.setTimeout(()=>{
    if(local&&local.play(1-v.side,local.bot()))render(local.view(v.side))
-  },kind==='Bilard'?1900:650)
+   },Math.max(0,(kind==='Bilard'?1900:650)-elapsed()))
+  }
+  if(local){save();if(document.hidden)pause();else scheduleBot()}
   if(v.result){
    if(local)btn(main,'Rewanż · zamień strony',()=>{last=-1;local=new Match(kind);render(local.view(1-v.side))})
    else{
@@ -161,5 +212,10 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
    fold.className='fold43'
   }
  }
- menu();d.showModal()
+ const pending=!link.active?decodeTable(gameStorage.getItem(saveKey)):undefined
+ d.showModal()
+ if(pending&&pending.game.kind===kind){
+  local=pending.game
+  render(local.view(pending.side),pending.clock)
+ }else menu()
 }

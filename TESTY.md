@@ -170,3 +170,24 @@ W tools/mobileRender.mjs BOOT_ONLY=1 kończy pomiar po starcie, MENU_DELAY ustaw
 116 testów jednostkowych. W Chrome WebGL 2 w emulacji 390 × 844 na komputerze TRACE_START=1 w tools/mobileRender.mjs zbiera ślad z wątków przeglądarki. Przed zmianą cieni interfejsu RendererRasterWorker zajmował do 102 ms, w próbie po zmianie 9 ms. Osobny skok BrowserRasterWorker zniknął przy diagnostycznym odłączeniu audio. W wersji publicznej dźwięk jest aktywny.
 
 Trzy osobne starty z BOOT_ONLY=1 zajęły 5102, 4936 i 4962 ms, najdłuższe klatki po kliknięciu odpowiednio 67, 83 i 67 ms. Pełny przebieg dał 4894 ms i 67 ms. Marsz p95 20 ms, doczytywanie p95 19 ms, pierwszy widok drzew 23 ms. Test online potwierdził powrót do zbiórki. Po zmianie kolejki wypowiedzi tools/touch.mjs potwierdził reakcję Haliny i sterowanie.
+
+## Singleplayer po e2ba26b
+
+Wyniki z lokalnej kompilacji produkcyjnej. Chrome, WebGL 2, ekran 390 × 844 i emulacja dotyku. Próby nie zastępują fizycznego Androida ani iPhone’a.
+
+| Próba | Pomiar |
+|---|---|
+| Start przed zmianami, jedna para | 5762 ms z pustą pamięcią HTTP, 3933 ms ponownie |
+| Start po zmianach, jedna para | 5323 ms z pustą pamięcią HTTP, 4143 ms ponownie |
+| Spacer i doczytywanie w mobileRender.mjs | p95 odpowiednio 21 i 20 ms, 0 klatek powyżej 50 ms w tych próbach |
+| Pierwszy widok drzew i elewacji | maksymalnie 28 ms i 52 ms |
+
+Zbyt mała próba do ustalenia trwałej poprawy startu. Testy z katalogu tools wymagają ustawienia EDGE_PATH na przeglądarkę Chromium i wcześniejszego npm run build.
+
+- npm test — 163 testy w 32 plikach. Obejmują odtwarzanie ruchu bil, historii szachowej, talii kart, ataku, lotu piłki i zadań na piętrach.
+- node tools/resume.mjs — po przeładowaniu porównuje planszę z NPC, piwnicę, zdrowie gracza i położenie piłki.
+- node tools/overnight.mjs — symuluje 12 godzin nieobecności i sprawdza czas dostawy oraz wypłatę. Opcjonalny argument to ścieżka do testowego zrzutu IndexedDB z wcześniejszej wersji. Próbę wykonano ze zrzutem e2ba26b.
+- node tools/ground.mjs i node tools/basement.mjs — sprawdzono podłoże, przejście po schodach w obie strony i interakcje.
+- node tools/tablesOnline.mjs — dwa konteksty przeglądarki połączyły się przez PeerJS, wymieniły ruchy przy trzech stołach i rozegrały początek rewanżów.
+
+Do weryfikacji pozostają fizyczne telefony, nagłe zakończenie procesu aplikacji, pełne przejście pieszo bez skrótów i porównanie architektury z materiałami historycznymi. Testy używają też przenoszenia postaci do wybranych punktów.
