@@ -1083,6 +1083,7 @@ async function init(){
  }
  const frames:number[]=[]
  let fps=0,prev=performance.now(),sec=0,count=0
+ let nextGuardCall=0
  function draw(delta:number,prepareOnly=false){
   const level=Math.max(0,Math.round(feet.y/floorHeight))
   const hero=sport.playing?(red(lobby.slot)?redHero:blueHero):clothes.model(-1,clothes.selected)
@@ -1120,7 +1121,16 @@ async function init(){
    avatar.rotation.y=heading+Math.PI
    fleet.cycle(avatar.position,heading)
   }
-  updateClub(feet,clock,city.hidden,yaw,delta)
+  const guard=city.guard.state
+  const wasChasing=guard.chasing
+  if(playing&&!prepareOnly)city.guard.update(routes,delta,feet.x,feet.z,city.late,
+   !entry&&!inside()&&!fleet.moving&&!city.riding&&!sport.playing&&!night.active&&!party.active&&!climate.active&&Math.abs(feet.y)<1.2)
+  if(guard.chasing&&!wasChasing)notify('Gienek szuka cię za dług u Fisza!')
+  if(guard.near&&clock>=nextGuardCall){
+   nextGuardCall=clock+12
+   notify('Gienek: „Stój! Fisz czeka na kasę!” · Porozmawiaj')
+  }
+  updateClub(feet,clock,city.hidden,yaw,delta,guard)
   updateShop(feet,delta)
   city.update(rig.heading)
   updateFlat(feet,city.antenna===2,clock)
@@ -1400,7 +1410,7 @@ async function init(){
   phase:avatar.userData.gait??gait,ground,feet:feet.toArray(),capsule:body.translation().y,
   shoes:probe(avatar,contactHeight)
  })})
- if(params.has('qa'))Object.assign(window,{qa:{flushSave:()=>saveGame.flush(),project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({night:night.active?night.state:null,meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{flushSave:()=>saveGame.flush(),project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({guard:{...city.guard.state},night:night.active?night.state:null,meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

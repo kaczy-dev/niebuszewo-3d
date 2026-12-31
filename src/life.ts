@@ -1,3 +1,4 @@
+import {receiptMystery} from './ankaReceipt'
 import {creditLimit,products,payTab,purchase,readAnka,type Product} from './ankaCredit'
 import {collectFee} from './entrance43'
 import {onRoof} from './roofSpace'
@@ -7,7 +8,8 @@ import {broadcast} from './television'
 import type {street,Goal} from './street'
 import type {Vector3} from 'three'
 import {cabinets,station} from './arcade'
-import {lineUp,pubDesk} from './ankaQueue'
+import {guardPatrol} from './guardPatrol'
+import {repay,lineUp,pubDesk} from './ankaQueue'
 import {locals,spots,pubGuests} from './pub'
 import {resolveDeed,type Relations,type Deed} from './social'
 import {gameStorage} from './save'
@@ -46,9 +48,11 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const fresh=()=>({loan:0,due:0,collection:0,queue:0,anka:readAnka(),goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const fresh=()=>({loan:0,due:0,collection:0,queue:0,anka:readAnka(),receiptClues:0,goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const guard=guardPatrol()
  let progress=fresh()
  function refresh(){
+  guard.reset()
   progress=fresh()
   hidden=job=-1;target=0
   try{
@@ -268,6 +272,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const payment=Math.min(progress.cash,progress.anka.balance)
   if(payment>1)options.push(['Spłać 1 zł',()=>repay(1)])
   if(payment>0)options.push([(payment===progress.anka.balance?'Spłać całość · ':'Spłać · ')+payment+' zł',()=>repay(payment)])
+  options.push([progress.receiptClues===8?'✓ Paragon Haliny':'Podejrzany paragon',()=>receiptMystery(progress,page,save,()=>shop())])
   page('ANKA · Pani Basia',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b><br>'+receipt()+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
  }
  function paint(){
@@ -360,7 +365,8 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(dist(-9,.4)<2.05)return 'Graffiti'
   const machine=station(feet.x,feet.y,feet.z)
   if(machine)return machine
-  for(const [name,x,z] of pubGuests)if(dist(x,z)<1.55)return 'uFISZA · '+name
+  if(dist(guard.state.x,guard.state.z)<1.95)return 'uFISZA · Gienek'
+  for(const [name,x,z] of pubGuests)if(name!=='Gienek'&&dist(x,z)<1.55)return 'uFISZA · '+name
   const n=nearby()
   if(n===1&&progress.tape===1)return 'Oddaj kasetę'
   if(n>=0&&!(n===2&&hidden>=0)&&closer<dist(locals[n][1],locals[n][2]))return ''
@@ -374,6 +380,15 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(ride){ride=false;if(!sharedBike){goals[4]![1]=feet.x;goals[4]![2]=feet.z}}
   else if(seat)seat=false
   else if(s.startsWith('Wsiądź'))ride=true
+  else if(s==='uFISZA · Gienek'&&!(feet.x>-33&&feet.x< -21&&feet.z>12&&feet.z<22)){
+   const choices:[string,()=>void][]=[]
+   if(progress.loan&&progress.cash>0)choices.push(['Oddaj · '+Math.min(progress.loan,progress.cash)+' zł',()=>{
+    const paid=repay(progress);save();close()
+    toast(progress.loan?'Gienek: Zostało '+progress.loan+' zł.':'Gienek: '+paid+' zł, kwita! Wracam do pubu.')
+   }])
+   choices.push(['Do zobaczenia',close])
+   page('Gienek · Ochrona',progress.loan?'„Fisz wysłał mnie po '+progress.loan+' zł. Wolałbym po pączki.”<br>Masz '+progress.cash+' zł.':'„Spokojnie, tylko obchodzę teren. Ktoś musi pilnować trzepaka.”',choices)
+  }
   else if(s.startsWith('uFISZA · '))fisz(s.endsWith('Gienek')?'Gienek: „Pilnuję drzwi i rachunków. W tej kolejności.”':'Wybierz taniec w parze.')
   else if(s==='Irena'){
    const choices:[string,()=>void][]=[]
@@ -480,15 +495,16 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- function capture(){return {target,tracking,hidden,seat}}
+ function capture(){return {target,tracking,hidden,seat,guard:[guard.state.x,guard.state.z]}}
  function restore(v:ReturnType<typeof capture>){
   if(!v)return
+  if(Array.isArray(v.guard)&&v.guard.length===2&&v.guard.every(n=>Number.isFinite(n)&&Math.abs(n)<151))guard.reset(v.guard[0],v.guard[1])
   seat=v.seat===true
   tracking=v.tracking===true
   if(Number.isInteger(v.target)&&goals[v.target])target=v.target
   if(Number.isInteger(v.hidden)&&spots[v.hidden]){hidden=v.hidden;job=2}
  }
- return {capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {guard,get late(){return progress.loan>0&&Date.now()>=progress.due},capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

@@ -99,9 +99,10 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const guests:T.Group[]=[],names:T.Mesh[]=[]
  const outfits=[0x346080,0x794ab2,0x863353] as const
  const color=new T.Color()
- return (feet:T.Vector3,t:number,hidden:number,yaw:number,dt:number)=>{
+ return (feet:T.Vector3,t:number,hidden:number,yaw:number,dt:number,guard:ReturnType<typeof import('./guardPatrol').guardPatrol>['state'])=>{
   const atDoor=Math.abs(feet.x+27)<6.1&&feet.z>8&&feet.z<22&&Math.abs(feet.y)<3
-  if(atDoor&&guests.length<pubGuests.length){
+  const guardVisible=Math.hypot(feet.x-guard.x,feet.z-guard.z)<38
+  if((atDoor||!guests.length&&guardVisible)&&guests.length<pubGuests.length){
    const i=guests.length,[name,x,z]=pubGuests[i]!
    const p=person(outfits[i]!)
    p.position.set(x,i?.12:.074,z)
@@ -114,9 +115,10 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
   }
   guests.forEach((p,i)=>{
    const title=names[i]!
-   p.visible=atDoor
-   title.visible=atDoor&&p.position.distanceToSquared(feet)<5.5**2
-   if(!atDoor)return
+   if(!i){p.position.set(guard.x,guard.z>=12&&guard.x< -21&&guard.x> -33 ? .1 : .02,guard.z);title.position.set(guard.x,2.16,guard.z);if(title.parent===club)scene.add(title)}
+   p.visible=i?atDoor:guardVisible
+   title.visible=p.visible&&p.position.distanceToSquared(feet)<5.5**2
+   if(!p.visible)return
    title.rotation.y=yaw
    if(i){
     const beat=t*3.1+i*2.2
@@ -126,12 +128,13 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
    }else{
     const dx=feet.x-p.position.x,dz=feet.z-p.position.z
     const close=dx*dx+dz*dz<3.2**2
-    const aim=close?Math.atan2(dx,dz):2.45
+    p.userData.speed=guard.speed
+    const aim=close&&!guard.speed?Math.atan2(dx,dz):guard.facing
     const turn=aim-p.rotation.y
     const off=Math.atan2(Math.sin(turn),Math.cos(turn))
     p.rotation.y+=T.MathUtils.clamp(off,-dt*2.4,dt*2.4)
     p.userData.lookYaw=off
-    p.userData.collect=close
+    p.userData.collect=close&&!guard.speed
    }
   })
   const near=feet.distanceToSquared(ball.position)<70*70

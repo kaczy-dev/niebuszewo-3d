@@ -224,3 +224,7 @@ Pomiar przed zmianą i po niej zaokrąglono do ms. Kolejne uruchomienia podają 
 ## ANKA i uFISZA
 
 174 testy. node tools/anka.mjs sprawdza kolejkę, dwa zakupy na zeszyt, spłatę przed i po odświeżeniu, pożyczkę, kopertę Mirka, upływ terminu, ochronę, kości, automat i rozpoczęcie tańca. Opcjonalnym argumentem jest URL wdrożenia. Czas na potrzeby terminu przesuwany jest wyłącznie w kontekście testowym.
+
+## Patrol i zadania klientów
+
+179 testów. tools/anka.mjs obejmuje również rozwiązanie zagadki paragonu, ratowanie kasety, drugą pożyczkę, pościg od pubu do punktu (-12, 8), spłatę na ulicy oraz kontrolę zapisu po przeładowaniu. Testy guardPatrol.test.ts sprawdzają także patrol bez długu, przeszkodę, zmianę celu oraz przerwanie pościgu.

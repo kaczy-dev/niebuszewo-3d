@@ -35,17 +35,24 @@ export class Routes{
    }
   }
  }
- path(x:number,z:number,gx:number,gz:number){
+ // Share obstacles, never invalidate the player's navigation field.
+ pedestrian(){
+  const worker=new Routes()
+  worker.walls=this.walls
+  return worker
+ }
+ path(x:number,z:number,gx:number,gz:number,oneTrip=false){
   const goal=cell(gx,gz)
   let at=cell(x,z)
   if(at<0||goal<0)return []
-  if(this.target!==goal){
-   this.target=goal;this.next.fill(-1);this.next[goal]=goal
+  if(oneTrip||this.target!==goal){
+   this.target=oneTrip?-1:goal;this.next.fill(-1);this.next[goal]=goal
    this.queue[0]=goal
    let end=1
    const offsets=[1,-1,width,-width,width+1,width-1,-width+1,-width-1]
    for(let i=0;i<end;i++){
     const c=this.queue[i]!
+    if(oneTrip&&c===at)break
     for(const delta of offsets){
      const n=c+delta
      if(this.walls[n]||this.next[n]!==-1)continue

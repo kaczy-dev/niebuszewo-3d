@@ -257,3 +257,9 @@ W klatce 43 porozmawiaj z Ulą na 10. piętrze. Podejdź do pana Władka, wybier
 ## ANKA i pub uFISZA
 
 Podejdź do Basi. W kolejce omiń koszyk z wolnej strony lub poczekaj. Zakupy za gotówkę i na zeszyt są zapisywane. Limit zeszytu wynosi 15 zł. U Fisza w pubie można pożyczyć 10 zł i oddać 12 zł w ciągu 15 minut czasu rzeczywistego. Po terminie Gienek blokuje gry w pubie do spłaty. Zadanie z kopertą prowadzi do Mirka przy boisku. Kości i Siódemki używają wyłącznie żetonów bez wartości pieniężnej. Rita i Iza pomagają w grze rytmicznej za 2 zł za rundę.
+
+## Gienek na patrolu
+
+Po terminie pożyczki u Fisza Gienek rusza za graczem na osiedlu. Gdy podejdzie, porozmawiaj z nim i oddaj pieniądze, w razie potrzeby w ratach. Po pełnej spłacie wraca do pubu. Za zakupy na zeszyt w ANCE odpowiada wyłącznie Basia.
+
+W ANCE przy kasie wybierz „Podejrzany paragon”. W pubie porozmawiaj z Fiszem i wybierz „Zlecenie · Rita i Iza”. Oba zadania pamiętają postęp.

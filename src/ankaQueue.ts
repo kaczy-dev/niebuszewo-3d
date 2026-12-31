@@ -1,5 +1,5 @@
 type Page=(title:string,body:string,options:[string,()=>void][])=>void
-type Wallet={cash:number,rep:number,queue:number,loan:number,due:number,collection:number}
+type Wallet={cash:number,rep:number,queue:number,loan:number,due:number,collection:number,tapeRescue?:'rita'|'iza'|'paid'}
 const crowd=[
  ['Mietek','Trzy złote za piwo? Wczoraj za tyle kupiłem dwa!','Wczoraj kupił pan dwie puste butelki.'],
  ['Halina','Przecież na półce było 1,50!','Za musztardę, pani Halino. To jest szampon.'],
@@ -56,7 +56,28 @@ export function pubDesk(w:Wallet,page:Page,save:()=>void,challenge:()=>void,danc
   ])])
   if(w.collection===2)items.push(['Oddaj kopertę',()=>{if(collect(w))save();desk('Fisz: „Wreszcie! A już miałem wysłać Gienka na rowerze.” +4 zł · reputacja +1')}])
   if(!late)items.push(['Siódemki',slots],['Kości',dice],['Neon 96',neon],['Taniec w parze',partners],['Przepij Fisza',challenge])
+  if(w.tapeRescue!=='paid')items.push([w.tapeRescue?'Ratuj kasetę':'Zlecenie · Rita i Iza',()=>rescue()])
   page('uFISZA · Pan Fisz',`<b>${w.cash} zł · Dług ${w.loan} zł</b><br>${late?'Gienek z ochrony: „Najpierw rachunek, potem parkiet!”':w.loan?'Do spłaty zostało '+Math.ceil((w.due-Date.now())/60000)+' min.':'„Co podać?”'}<br>${w.collection===1?'Mirek przy boisku · odbierz kopertę.<br>':''}${note}`,items)
+ }
+ function rescue(hint=''):void{
+  const back:[string,()=>void]=['Wróć',()=>desk()]
+  if(w.tapeRescue==='paid')return desk()
+  if(!w.tapeRescue)return page('Taśma w opałach','Rita: „Magnetofon zjadł nam pół metra taśmy! Za pięć minut pokaz. Pomożesz? Fisz daje 3 zł.”',[
+   ['Pomogę',()=>{w.tapeRescue='rita';save();rescue()}],back
+  ])
+  if(w.tapeRescue==='rita')return page('Rita · Luźna taśma',hint+'Rita: „Musimy nawinąć taśmę na szpulkę. W szufladzie mam ołówek, widelec i rachunek za prąd.”',[
+   ['Użyj widelca',()=>rescue('„To kaseta, nie spaghetti!”<br>')],
+   ['Obróć szpulkę ołówkiem',()=>{w.tapeRescue='iza';save();rescue()}],
+   ['Pokaż rachunek',()=>rescue('„Mnie też zwinęło, jak zobaczyłam kwotę.”<br>')],back
+  ])
+  page('Iza · Próba dźwięku',hint+'Iza: „Na stronie A mam twist, na B Rita ma disco. Najpierw tańczy Rita, potem ja. Co puszczamy?”',[
+   ['A, potem B',()=>rescue('„Rita już drugi raz wykręciła kolano. Odwrotnie!”<br>')],
+   ['B, potem A',()=>{
+    if(w.tapeRescue!=='iza')return
+    w.tapeRescue='paid';w.cash+=3;w.rep++;save()
+    desk('Iza: „Parkiet uratowany! Ołówek oddaj, bo Fisz nie ma czym zapisywać długów.”<br><b>+3 zł · Reputacja +1</b>')
+   }],back
+  ])
  }
  function partners(){
   page('Parkiet · uFISZA','Profesjonalne tancerki · jedna runda za 2 zł. Rita uczy disco, Iza woli twist. W parze łatwiej trafić w rytm.',[
