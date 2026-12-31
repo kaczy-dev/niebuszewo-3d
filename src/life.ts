@@ -32,7 +32,8 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const roof=onRoof(feet)
   roofLevel=roof?.82/(1+.012*Math.hypot(feet.x-13,feet.z+3.8)**2):0
   const inPub=feet.y<3&&feet.z>12&&feet.z<22&&feet.x< -21&&feet.x> -33
-  const club=roof?roofLevel:!backgroundAudio&&!inPub?0:Math.min(.48,Math.max(0,(22-dist(-24,17))*.028))
+  const danceFloor=feet.y< -4||Math.abs(feet.y-20.16)<1.55&&feet.x< -3.4&&feet.x> -16&&feet.z<0&&feet.z> -10
+  const club=danceFloor&&backgroundAudio?.54:roof?roofLevel:!backgroundAudio&&!inPub?0:Math.min(.48,Math.max(0,(22-dist(-24,17))*.028))
   const wall=feet.z<.3
   windowLevel=roof||!backgroundAudio?0:Math.max(0,Math.min(1,(54-range)/40))**2*(wall?.24:1)
   requestMusic(!muted&&(roof||inPub||backgroundAudio))

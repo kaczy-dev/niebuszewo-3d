@@ -264,7 +264,7 @@ async function mobileRender(){
  assert.ok(await p.evaluate(()=>!qa.music().paused&&qa.music().windowLevel>.9))
  await p.keyboard.press('Escape')
  await p.locator('#help').tap()
- assert.equal(await p.locator('#voiceAudio').isChecked(),false)
+ assert.equal(await p.locator('#voiceAudio').isChecked(),true)
  await p.locator('#backgroundAudio').uncheck()
  await p.locator('#back').tap()
  await p.locator('#go').tap()

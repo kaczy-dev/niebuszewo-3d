@@ -151,6 +151,6 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
   if(audible&&time>until&&stage==='return')subtitle.textContent='Pan Józek · '+Math.round(feet.distanceTo(senior.position))+' m · Oddaj portfel'
   if(audible&&time>until&&stage==='chase'&&feet.distanceTo(runner.position)<20)subtitle.textContent='Dogonisz Kubę? · '+Math.round(feet.distanceTo(runner.position))+' m'
  }
- return {halls,neighbours96,action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
+ return {say,halls,neighbours96,action,interact,update,silence,get speaking(){return !!subtitle.textContent},mute(value:boolean){muted=value;if(value)silence()},
   get state(){return {locals:neighbours96.state,stage,runner:runner.position.toArray(),senior:senior.position.toArray()}}}
 }

@@ -662,7 +662,11 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     else{
       // Leave the actual ninth-floor volume for flat 37.
       const y=9*floorHeight
-      box(-17.69,y/2,-6.5,28.62,y,12.76,0x696861,render,true)
+      const base=7*floorHeight
+      box(-17.69,base/2,-6.5,28.62,base,12.76,0x696861,render,true)
+      box(-17.69,8.5*floorHeight,-6.5,28.62,floorHeight,12.76,0x696861,render,true)
+      box(-23.9,base+1.44,-6.5,16.2,2.88,12.76,0x696861,render,true)
+      box(-9.59,base+1.44,-11.24,12.42,2.88,3.28,0x696861,render,true)
       box(-17.69,11*floorHeight,-6.5,28.62,2*floorHeight,12.76,0x696861,render,true)
       box(-23.9,y+1.44,-6.5,16.2,2.88,12.76,0x696861,render,true)
       box(-9.59,y+1.44,-11.24,12.42,2.88,3.28,0x696861,render,true)

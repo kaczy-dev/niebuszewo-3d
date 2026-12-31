@@ -1,0 +1,58 @@
+import {chromium} from 'playwright-core'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const server=await preview({preview:{port:4227,strictPort:true,host:'127.0.0.1'}})
+const browser=await chromium.launch({executablePath:process.env.EDGE_PATH,headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+ const errors=[]
+ page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ await page.goto('http://127.0.0.1:4227/?qa=1&gl=1',{waitUntil:'domcontentloaded'})
+ await page.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+
+ await page.locator('#go').tap()
+
+ const action=page.locator('#keyKeyE')
+ const step=async(x,y,z)=>{
+  await page.evaluate(([x,y,z])=>qa.warp(x,y,z,0),[x,y,z])
+  await page.waitForTimeout(800)
+  console.log(await action.innerText(),await page.evaluate(()=>qa.state().y))
+ }
+ await step(-2.2,20.16,-1.85)
+ assert.match(await action.innerText(),/29/)
+ await action.tap()
+ await page.waitForTimeout(1000)
+ await page.screenshot({path:'../../work/domowka.png'})
+ assert.match(await action.innerText(),/klatkę/)
+ await step(-8,20.16,-4)
+ assert.match(await action.innerText(),/Tańcz/)
+ await action.tap()
+ await page.waitForTimeout(500)
+ assert.equal(await page.evaluate(()=>qa.state().gesture),2)
+ await step(-4.65,20.16,-1.85)
+ await action.tap()
+ await step(.3,0,-1.7)
+ await action.tap()
+ await page.waitForTimeout(1000)
+ assert.ok(await page.evaluate(()=>qa.state().y< -6))
+ await page.keyboard.down('w')
+ await page.waitForTimeout(2000)
+ await page.keyboard.up('w')
+ await page.waitForTimeout(500)
+ await page.screenshot({path:'../../work/basement.png'})
+ console.log(await page.evaluate(()=>[qa.state().y,qa.state().z]))
+ await step(0,-8,-20)
+ await action.tap()
+ await step(-4.6,-8,-18.6)
+ assert.match(await action.innerText(),/Karty/)
+ await page.screenshot({path:'../../work/cards.png'})
+ await step(4.6,-8,-18.6)
+ assert.match(await action.innerText(),/Szachy/)
+ await step(0,-8,-26)
+ assert.match(await action.innerText(),/Tańcz/)
+ await step(0,-8,-18.95)
+ await action.tap()
+ await page.waitForTimeout(600)
+ assert.ok(await page.evaluate(()=>Math.abs(qa.state().y)<.2))
+ assert.deepEqual(errors,[])
+}finally{await browser.close();await server.close()}
