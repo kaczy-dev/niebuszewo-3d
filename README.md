@@ -42,7 +42,7 @@ Na telefonie wychylaj lewy drążek od lekkiego chodu po sprint. Przesuwaj palce
 
 Wybierz **Cele** lub naciśnij **Q**. Minimapa prowadzi do postaci i miejsc po siatce tras na poziomie ulicy. Żółte koło w chowanym oznacza obszar poszukiwań. Na schodach najpierw zejdź na parter.
 
-- **Pub Pod Sumem** znajdziesz w pobliżu klatki 43. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
+- **Pub uFISZA** znajdziesz w pobliżu klatki 43. Pan Fisz proponuje pojedynek na refleks przy piwie 0,0%. DJ Kaseta zaprasza na parkiet. Klub ma oryginalny instrumentalny podkład wygenerowany w Sound.
 - **Pierzyna · 7 piętro** w wyszukiwarce ustawia widok z boiska na okno obok baneru Fiszu. Domyślnie słychać odgłosy osiedla i wieżę. Głosy mieszkańców i prezentera są domyślnie włączone, jeśli przeglądarka udostępnia lokalny polski głos. W menu „Sterowanie i kamera” można ustawić głosy i tło osobno. Przeglądarka zapamiętuje wybór. Napisy i animacje są dostępne również bez dźwięku. W pubie i na dachu muzyka działa niezależnie od ustawienia tła. Wieża i klub korzystają z tego samego nagrania. Dźwięk z okna słabnie wraz z odległością, za ścianą traci wysokie tony. Przycisk ♫ lub M wycisza dźwięk gry.
 - **Dach 43 · impreza** kieruje pod blok z widokiem na gospodarza. Woła do graczy ze środka boiska najwyżej raz na 55 sekund. Do odczytania kwestii potrzebny jest lokalny polski głos systemowy. Tekst pojawia się też na ekranie.
 - **Podwórko**. Darek organizuje chowanego, Krysia zaprasza do gry w klasy, Mirek gra w papier, kamień i nożyce, Ola mierzy refleks, a Romek zadaje zagadkę.
@@ -240,7 +240,7 @@ W klatce 43 sąsiedzi reagują na głośne lądowania. Spróbuj podskoczyć nied
 
 W klatce 43 wyjdź z windy na siódmym piętrze i otwórz gesty (Z). Wybierz „Tańcz” obok sąsiadów. Dołączają kolejno, a pani Halina komentuje taniec po zakończeniu bieżącej rozmowy.
 
-Menu sygnałów drużyny ma dodatkowe miejsca zbiórki — siódme piętro klatki 43, sklep ANKA i pub Pod Sumem. Przy otwartym menu sygnałów działają także klawisze 1–9.
+Menu sygnałów drużyny ma dodatkowe miejsca zbiórki — siódme piętro klatki 43, sklep ANKA i pub uFISZA. Przy otwartym menu sygnałów działają także klawisze 1–9.
 
 ## Powrót do gry solo
 
@@ -253,3 +253,7 @@ Po wybraniu „Kontynuuj grę” postać wraca do zapisanego miejsca. Zapis nale
 ## 10. piętro · Pokrywka satelitarna
 
 W klatce 43 porozmawiaj z Ulą na 10. piętrze. Podejdź do pana Władka, wybierz „Pomachaj” i wróć do Uli po 5 zł. Zadanie zapamiętuje etap w lokalnym zapisie.
+
+## ANKA i pub uFISZA
+
+Podejdź do Basi. W kolejce omiń koszyk z wolnej strony lub poczekaj. Zakupy za gotówkę i na zeszyt są zapisywane. Limit zeszytu wynosi 15 zł. U Fisza w pubie można pożyczyć 10 zł i oddać 12 zł w ciągu 15 minut czasu rzeczywistego. Po terminie Gienek blokuje gry w pubie do spłaty. Zadanie z kopertą prowadzi do Mirka przy boisku. Kości i Siódemki używają wyłącznie żetonów bez wartości pieniężnej. Rita i Iza pomagają w grze rytmicznej za 2 zł za rundę.

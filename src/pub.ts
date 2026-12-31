@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {person} from './people'
 
+export const pubGuests=[['Gienek',-28.3,13.1],['Rita',-25.4,15.25],['Iza',-22.9,15.25]] as const
+
 export const locals=[
  ['Pan Fisz',-30,19,0x345869,'Fisz'],
  ['DJ Kaseta',-24,20.6,0xa34b89,'Taniec'],
@@ -49,9 +51,9 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  }
  box(-27,3.08,12,2.3,.86,.3,cream,true)
  box(-27,2.76,11.36,5,.12,1.75,0x94332b)
- sign('PUB   •   POD SUMEM',-27,3.34,11.68,6,.94,Math.PI)
+ sign('PUB   •   uFISZA',-27,3.34,11.68,6,.94,Math.PI)
  sign('TĘDY DO PUBU  →',-24,2.75,6.12,2.1,.56,Math.PI)
- sign('←  PUB POD SUMEM',-24,2.75,6.18,2.1,.56)
+ sign('←  PUB uFISZA',-24,2.75,6.18,2.1,.56)
  box(-24,1.37,6.15,.08,2.74,.055,metal)
 
  box(-30,.58,20.3,4,1,.7,wood,true);box(-30,1.14,20.3,4.25,.13,.86,0xb48149)
@@ -94,8 +96,44 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,i===7?2.67:2.12,crowd[i].position.z,1.52,.38))
  const dancers=[person(0x487990),person(0xb72d4b)]
  dancers.forEach(p=>{p.userData.dance=true;club.add(p)})
+ const guests:T.Group[]=[],names:T.Mesh[]=[]
+ const outfits=[0x346080,0x794ab2,0x863353] as const
  const color=new T.Color()
  return (feet:T.Vector3,t:number,hidden:number,yaw:number,dt:number)=>{
+  const atDoor=Math.abs(feet.x+27)<6.1&&feet.z>8&&feet.z<22&&Math.abs(feet.y)<3
+  if(atDoor&&guests.length<pubGuests.length){
+   const i=guests.length,[name,x,z]=pubGuests[i]!
+   const p=person(outfits[i]!)
+   p.position.set(x,i?.12:.074,z)
+   p.rotation.y=i?Math.PI:2.45
+   p.userData.dance=i>0
+   p.name=name
+   guests.push(p)
+   scene.add(p)
+   names.push(sign(name,x,2.16,z,1.12,.32,0,'#2d1939','#ffe7bd'))
+  }
+  guests.forEach((p,i)=>{
+   const title=names[i]!
+   p.visible=atDoor
+   title.visible=atDoor&&p.position.distanceToSquared(feet)<5.5**2
+   if(!atDoor)return
+   title.rotation.y=yaw
+   if(i){
+    const beat=t*3.1+i*2.2
+    p.rotation.y=Math.PI+(i===1?-.7:.7)+.46*Math.sin(beat*.5)
+    p.userData.lookYaw=.23*Math.cos(beat)
+    p.userData.speed=1.5
+   }else{
+    const dx=feet.x-p.position.x,dz=feet.z-p.position.z
+    const close=dx*dx+dz*dz<3.2**2
+    const aim=close?Math.atan2(dx,dz):2.45
+    const turn=aim-p.rotation.y
+    const off=Math.atan2(Math.sin(turn),Math.cos(turn))
+    p.rotation.y+=T.MathUtils.clamp(off,-dt*2.4,dt*2.4)
+    p.userData.lookYaw=off
+    p.userData.collect=close
+   }
+  })
   const near=feet.distanceToSquared(ball.position)<70*70
   club.visible=near||feet.distanceToSquared(ball.position)<130*130
   if(near){

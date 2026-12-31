@@ -1,3 +1,4 @@
+import {creditLimit,products,payTab,purchase,readAnka,type Product} from './ankaCredit'
 import {collectFee} from './entrance43'
 import {onRoof} from './roofSpace'
 import {field} from './pitchFrame'
@@ -6,7 +7,8 @@ import {broadcast} from './television'
 import type {street,Goal} from './street'
 import type {Vector3} from 'three'
 import {cabinets,station} from './arcade'
-import {locals,spots} from './pub'
+import {lineUp,pubDesk} from './ankaQueue'
+import {locals,spots,pubGuests} from './pub'
 import {resolveDeed,type Relations,type Deed} from './social'
 import {gameStorage} from './save'
 import {createSociety,society} from './society'
@@ -44,21 +46,21 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const fresh=()=>({goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const fresh=()=>({loan:0,due:0,collection:0,queue:0,anka:readAnka(),goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
  let progress=fresh()
  function refresh(){
   progress=fresh()
   hidden=job=-1;target=0
   try{
    const data=JSON.parse(gameStorage.getItem('osiedle96')||'{}')
-   progress={...progress,...data}
+   progress={...progress,...data,anka:readAnka(data?.anka)}
    // Older visits tracked only the shop debt and Darek's favour.
    // The old antenna value belongs to the TV in flat 37, not the landing.
    progress.society={...createSociety(),darek:progress.galazka,debt:progress.debt,...data?.society}
   }catch{progress=fresh()}
  }
  refresh()
- const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
+ const goals:[string,number,number][]=[['Pub uFISZA',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
  goals.push(['Oddaj kasetę DJ-owi',-24,18.75],['U Fisza · Irena',-100,45.45],['Neon 96',-104,44.5],['Siódemki',-96,44.5],...vehicles,['Tarczowa',57.1,59.5],['Sosnowa',93.8,194.9],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
  const intro=[
@@ -128,6 +130,10 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   }
   page(title,'Sąsiedzie, poratujesz piwem albo złotówką? Zbieram na otwarcie własnego lokalu. Na razie mam próg.<br><b>Portfel '+progress.cash+' zł</b>',[
    ['Daj złotówkę · 1 zł',()=>offer(1,'Pierwszy inwestor! Masz udział w progu. Lewa połowa twoja.')],
+   ...(progress.anka.beer>0?[[ 'Daj piwo z ANKI',()=>{
+    if(progress.galazka||!progress.anka.beer)return
+    progress.anka.beer--;offer(0,'O, z ANKI! Jak na zeszyt, to wpisz mnie w podziękowaniach.')
+   }] as [string,()=>void]]:[]),
    ['Postaw piwo · 3 zł',()=>offer(3,'Za zdrowie wspólnoty! Tylko cicho, bo zaraz doliczą do czynszu.')],
    ['A ty masz złotówkę?',()=>reply('Miałem. Pożyczyłem sobie wczoraj i teraz unikam kontaktu.')],
    ['Dziś pas',()=>reply('Rozumiem. Wróć po wypłacie, ja tu mam stałe godziny otwarcia.')]
@@ -154,7 +160,12 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(win){progress.xp[skill]=Math.min(5,progress.xp[skill]!+1);if(!progress.done.includes(job))progress.done.push(job);save()}
   page(win?'Brawo!':'Jeszcze raz?',line+(win?'<br><b>'+titles[skill]+' · '+progress.xp[skill]+'/5</b>':''),[[win?'Dalej':'Spróbuj ponownie',win?close:begin],['Zadania',journal]])
  }
+ let partner=''
+ function fisz(note=''){
+  pubDesk(progress,page,save,()=>{job=0;begin()},name=>{job=1;partner=name;begin();partner=''},machines.slots,()=>machines.neon(()=>fisz('Neon zaliczony!')),()=>machines.dice(),note)
+ }
  function begin(){
+  if((job===1||job===0)&&progress.loan&&Date.now()>=progress.due)return fisz()
   if(job===7||job===8){
    const answers=job===7?['Palma','Czynsz','Trawa']:['SP 53','SP 35','W szkole tańca']
    page(job===7?'Radio Balkon':'Długa przerwa',intro[job]!,answers.map((a,i)=>[a,()=>finish(i===1,i===1?(job===7?'Dokładnie. Nawet podlewać nie trzeba!':'Dzięki! Dzieciaki proszą, żebyś jutro zapomniał.'): 'Prawie!')]))
@@ -197,9 +208,9 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const dance=job===1
   let score=0,locked=0
   const start=performance.now(),seconds=dance?16:12
-  const hitWidth=.16+.016*progress.xp[dance?2:1]!
+  const hitWidth=(partner ? .22 : .16)+.016*progress.xp[dance?2:1]!
   const pos=()=>.5+.47*Math.sin((performance.now()-start)*Math.PI/500-Math.PI/2)
-  page(dance?'Król parkietu':'Przepij Pana Fisza · 0,0%','<b id="time"></b><div class="meter"><div></div><i></i></div><span id="feedback">Traf 6 razy w złote pole.</span>',[[dance?'Krok!':'Łyk 0,0%',()=>{
+  page(dance?(partner?'Taniec · '+partner:'Król parkietu'):'Przepij Pana Fisza · 0,0%','<b id="time"></b><div class="meter"><div></div><i></i></div><span id="feedback">Traf 6 razy w złote pole.</span>',[[dance?'Krok!':'Łyk 0,0%',()=>{
    if(performance.now()-start>=seconds*1000||performance.now()<locked)return
    locked=performance.now()+340
    const good=Math.abs(pos()-.5)<=hitWidth
@@ -217,17 +228,47 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ;(box.querySelector('.meter i') as HTMLElement).style.left=pos()*100+'%'
   },20)
  }
+ function receipt(){
+  const {beer,packs,balance}=progress.anka
+  return 'Piwo × '+beer+' · Paczki × '+packs+'<br>Zeszyt Basi · '+balance+' / '+creditLimit+' zł'
+ }
+ function choosePayment(item:Product){
+  const {name,price}=products[item]
+  const options:[string,()=>void][]=[]
+  const buy=(credit:boolean)=>{
+   if(!purchase(progress,item,credit))return shop('Zerknij jeszcze raz na rachunek.')
+   save()
+   shop(name+' · '+price+' zł '+(credit?'na zeszyt. Mam twoje nazwisko długopisem, gumka nic nie da!':'gotówką. Paragon do siatki?'))
+  }
+  const available=Math.max(0,creditLimit-progress.anka.balance)
+  if(progress.cash>=price)options.push(['Zapłać · '+price+' zł',()=>buy(false)])
+  if(available>=price)options.push(['Na zeszyt · '+price+' zł',()=>buy(true)])
+  options.push(['Wróć do kasy',()=>shop()])
+  page('ANKA · '+name+' · '+price+' zł','Portfel · '+progress.cash+' zł<br>'+receipt()+'<br>Do wykorzystania · '+available+' zł'+(available<price?'<br>Limit nie wystarczy. Spłać część zeszytu.':''),options)
+ }
  function shop(line=community.line('Pani Basia')??'Batonik kosztuje 2 zł.'){
   const options:[string,()=>void][]=[]
   if(progress.debt){
    if(progress.goods>0)options.push(['Oddaj batonik',()=>{progress.goods--;progress.rep++;progress.debt=false;community.record('shop-repaid');save();shop('Towar wrócił na półkę. Zaufanie powoli wraca.')}])
    if(progress.cash>=2)options.push(['Spłać dług',()=>{progress.cash-=2;progress.rep+=2;progress.debt=false;community.record('shop-repaid');save();shop('Rachunek wyrównany.')}])
   }else{
+   for(const item of ['beer','packs'] as const){
+    const {name,price}=products[item]
+    options.push([name+' · '+price+' zł',()=>choosePayment(item)])
+   }
    if(progress.cash>=2)options.push(['Kup · 2 zł',()=>{progress.cash-=2;progress.goods++;save();shop('Smacznego!')}])
    options.push(['Ukradnij',()=>{progress.goods++;progress.rep-=2;progress.debt=true;community.record('shop-theft');save();shop('Basia zauważyła kradzież. Reputacja −2. Oddaj towar lub zapłać.')}])
    if(progress.goods)options.push(['Zjedz batonik',()=>{progress.goods--;save();shop('Został tylko papierek.')}])
   }
-  page('ANKA · Pani Basia',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b>'+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
+  const repay=(amount:number)=>{
+   if(!payTab(progress,amount))return shop('Sprawdź kwotę.')
+   save()
+   shop(progress.anka.balance?'Skreślam '+amount+' zł. Reszta czeka do wypłaty.':'Czyste konto! Aż kartkę przewrócę.')
+  }
+  const payment=Math.min(progress.cash,progress.anka.balance)
+  if(payment>1)options.push(['Spłać 1 zł',()=>repay(1)])
+  if(payment>0)options.push([(payment===progress.anka.balance?'Spłać całość · ':'Spłać · ')+payment+' zł',()=>repay(payment)])
+  page('ANKA · Pani Basia',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b><br>'+receipt()+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
  }
  function paint(){
   const {p,canvas,map}=streetData.mural
@@ -309,7 +350,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(streetEvent?.[0])quick.push([streetEvent[0]+' · Prowadź',()=>{tracking=true;close();toast('Śledzisz wydarzenie') }])
   if(tracking)quick.push(['Wróć do poprzedniego celu',()=>{tracking=false;close()}])
 
-  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. '+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
+  page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'<br>'+receipt()+'<br>'+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
   quick.concat(goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{tracking=false;target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1)))
  }
  function action(closer=Infinity){
@@ -319,6 +360,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(dist(-9,.4)<2.05)return 'Graffiti'
   const machine=station(feet.x,feet.y,feet.z)
   if(machine)return machine
+  for(const [name,x,z] of pubGuests)if(dist(x,z)<1.55)return 'uFISZA · '+name
   const n=nearby()
   if(n===1&&progress.tape===1)return 'Oddaj kasetę'
   if(n>=0&&!(n===2&&hidden>=0)&&closer<dist(locals[n][1],locals[n][2]))return ''
@@ -332,6 +374,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(ride){ride=false;if(!sharedBike){goals[4]![1]=feet.x;goals[4]![2]=feet.z}}
   else if(seat)seat=false
   else if(s.startsWith('Wsiądź'))ride=true
+  else if(s.startsWith('uFISZA · '))fisz(s.endsWith('Gienek')?'Gienek: „Pilnuję drzwi i rachunków. W tej kolejności.”':'Wybierz taniec w parze.')
   else if(s==='Irena'){
    const choices:[string,()=>void][]=[]
    if(!progress.tape)choices.push(['Weź kasetę',()=>{
@@ -358,7 +401,11 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   else if(s==='Usiądź')seat=true
   else{
    job=nearby()
-   if(job===9)shop()
+   if(job===9)lineUp(progress,page,save,shop)
+   else if(job===0)fisz()
+   else if(job===4&&progress.collection===1)page('Mirek · Rachunek','„To nie ja piłem! To była drużyna! Dobra, mam kopertę dla Fisza.”',[
+    ['Weź kopertę',()=>{progress.collection=2;save();close();toast('Zanieś kopertę Fiszowi do pubu.')}],['Zagraj z Mirkiem',begin]
+   ])
    else if(job===2&&hidden>=0){hidden=-1;target=0;finish(true,'Darek: „Widziałeś mnie? To przez te odblaski od mamy!”')}
    else page(locals[job]![0],intro[job]!,[[locals[job]![4],begin],['Może później',close]])
   }return true

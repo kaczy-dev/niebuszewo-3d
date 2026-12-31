@@ -894,7 +894,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       ['UWAGA!','W środę','od 8 do 14','brak ciepłej','wody'],
       ['KUPIĘ','KASETY VHS','filmy i bajki','tel. 45 43 37'],
       ['ZGUBIONO','klucze od piwnicy','z brelokiem'],
-      ['DYSKOTEKA','POD SUMEM','PIĄTEK   20⁰⁰'],
+      ['DYSKOTEKA','uFISZA','PIĄTEK   20⁰⁰'],
       ['ZEBRANIE','MIESZKAŃCÓW','VII piętro • 18⁰⁰']
     ]
     notes.forEach((lines,i)=>{

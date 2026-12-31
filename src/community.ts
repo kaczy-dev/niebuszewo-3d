@@ -79,7 +79,7 @@ export function community(scene:T.Scene,pos:T.Vector3,rows:()=>Row[],driving:()=
   if(e.data==='outside'){frame.hidden=true;game.refresh();window.focus()}
  })
  tasks.innerHTML='<form method="dialog"><button>× Zamknij</button></form><h2>Niebuszewo ’96</h2>'
- for(const [id,title] of [['boisko','Boisko · mecz i Sylwester'],['pub','Pub Pod Sumem · DJ'],['sklep','U Fisza · automaty'],['plac','Plac zabaw'],['rower','Rower i graffiti'],['sanki','Górka'],['menu','Postać · pogoda · multiplayer'],['resume','Wznów pobyt na osiedlu']]){
+ for(const [id,title] of [['boisko','Boisko · mecz i Sylwester'],['pub','Pub uFISZA · DJ'],['sklep','U Fisza · automaty'],['plac','Plac zabaw'],['rower','Rower i graffiti'],['sanki','Górka'],['menu','Postać · pogoda · multiplayer'],['resume','Wznów pobyt na osiedlu']]){
   const b=document.createElement('button');b.textContent=title;b.onclick=()=>visit(id);tasks.append(b)
  }
  document.getElementById('tasks')!.onclick=()=>tasks.showModal()

@@ -136,5 +136,71 @@ export function places(scene:T.Scene,solid:Solid){
   const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
   arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;scene.add(m)
  }
- return updateShop
+ // ANKA. Keep the centre aisle clear for the cashier interaction. Build one
+ // shopper per frame on approach and reuse their rigs for subsequent visits.
+ const customers:T.Group[]=[]
+ const line=[
+  ['Zenek',0x916944,21.03,4.24],
+  ['Halina',0x863353,23.09,4.95],
+  ['Mietek',0x45875a,21.14,5.87]
+ ] as const
+ // A cash register, a roll of receipts and an open tab book on the counter.
+ const till:[number,number,number,number,number,number,number][]=[
+  [22.96,1.15,3.37,.52,.2,.39,iron],
+  [22.96,1.31,3.49,.47,.16,.13,cream],
+  [22.96,1.32,3.561,.32,.082,.016,teal],
+  [22.82,1.4,3.43,.09,.13,.01,0xffedcc],
+  [21.54,1.115,3.38,.49,.038,.31,rust],
+  [21.54,1.14,3.38,.46,.016,.28,0xffedcc],
+  [21.54,1.151,3.38,.012,.008,.28,0x92755e],
+  [21.66,1.16,3.38,.02,.02,.21,teal]
+ ]
+ const register=new T.InstancedMesh(cube,new T.MeshStandardMaterial(),till.length)
+ till.forEach(([x,y,z,w,h,d,c],i)=>{
+  register.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+  register.setColorAt(i,new T.Color(c))
+ })
+ register.visible=false
+ scene.add(register)
+ let argument=0
+ return (feet:T.Vector3,dt:number)=>{
+  updateShop(feet,dt)
+  const dx=feet.x-22
+  const nearby=Math.abs(dx)<5&&feet.z>0&&feet.z<10.5&&Math.abs(feet.y)<2.7
+  if(!nearby){
+   if(register.visible){
+    register.visible=false
+    for(const customer of customers)customer.visible=false
+   }
+   return
+  }
+  register.visible=true
+  if(customers.length<line.length){
+   const [name,color,x,z]=line[customers.length]!
+   const customer=person(color)
+   customer.name=name
+   customer.position.set(x,.05,z)
+   customer.rotation.y=Math.atan2(22-x,2.4-z)
+   customers.push(customer)
+   scene.add(customer)
+  }
+  argument=(argument+dt)%9
+  const speaker=Math.floor(argument/3)
+  for(let i=0;i<customers.length;i++){
+   const customer=customers[i]!,other=line[speaker]!
+   customer.visible=true
+   const speaking=i===speaker
+   const pos=customer.position
+   const aim=Math.atan2((speaking?22:other[2])-pos.x,(speaking?2.4:other[3])-pos.z)
+   const turn=aim-customer.rotation.y
+   const offset=Math.atan2(Math.sin(turn),Math.cos(turn))
+   customer.rotation.y+=T.MathUtils.clamp(offset,-2.5*dt,2.5*dt)
+   const pose=customer.userData
+   pose.lookYaw=offset
+   pose.teach=speaking&&i!==1
+   pose.collect=speaking&&i===1
+   pose.lookPitch=speaking?.07*Math.sin(argument*6):0
+   pose.speed=Math.min(.65,Math.abs(offset)*.8)
+  }
+ }
 }

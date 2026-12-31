@@ -97,5 +97,17 @@ export function cabinets(box:HTMLDialogElement,page:Page,close:()=>void){
    timer=window.setTimeout(blink,400)
   }
  }
- return {slots,neon,cancel}
+ function dice(result=''){
+  const roll=(even:boolean)=>{
+   if(!credits)return
+   const value=1+Math.floor(Math.random()*6)
+   const won=(value%2===0)===even
+   credits+=won?1:-1
+   dice('Wypadło '+value+' · '+(won?'Wygrana +1':'Strata −1'))
+  }
+  page('Kości · uFISZA','Obstaw wynik rzutu za jeden darmowy żeton. Żetonów nie można wymienić na pieniądze.<br><b>Żetony · '+credits+'</b><br>'+result,credits?[
+   ['Parzyste',()=>roll(true)],['Nieparzyste',()=>roll(false)],['Odejdź',close]
+  ]:[['Weź 5 żetonów',()=>{credits=5;dice()}],['Odejdź',close]])
+ }
+ return {slots,neon,dice,cancel}
 }

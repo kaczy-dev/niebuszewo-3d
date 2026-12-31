@@ -220,3 +220,7 @@ TREE_BENCH=1 node tools/mobileRender.mjs wykonuje pięć przejazdów w nowych ko
 | Gotowość lokalna | 5624, 3608, 3597, 3583, 3668 | 4636, 3251, 3379, 3278, 3372 |
 
 Pomiar przed zmianą i po niej zaokrąglono do ms. Kolejne uruchomienia podają setne ms. Limit dotyczy przejścia do widoku drzew. Profil płynny zachowuje cienie koron, pomija odbiór dynamicznych cieni na drobnych liściach. Sprawdzenie na fizycznym Androidzie oraz iOS pozostaje otwarte.
+
+## ANKA i uFISZA
+
+174 testy. node tools/anka.mjs sprawdza kolejkę, dwa zakupy na zeszyt, spłatę przed i po odświeżeniu, pożyczkę, kopertę Mirka, upływ terminu, ochronę, kości, automat i rozpoczęcie tańca. Opcjonalnym argumentem jest URL wdrożenia. Czas na potrzeby terminu przesuwany jest wyłącznie w kontekście testowym.
