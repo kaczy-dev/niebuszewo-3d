@@ -241,3 +241,8 @@
 #night{background:#242539;color:#fff4bf;border:1px solid #aaa1c1}
 @media(max-width:500px){#nightStatus{top:155px;font-size:12px}}
 .defense .atlasBar,.defense #target,.defense #keyKeyQ{display:none!important}
+
+#stops43{margin:auto;padding:20px;border:1px solid #d6bd90;border-radius:16px;background:#172a2b;color:#fff4d5;width:min(92vw,355px);max-height:88dvh;overflow:auto}
+#stops43 button{display:block;width:100%;margin-top:9px;min-height:44px;background:#2e4646;color:white;border:1px solid #537674;border-radius:9px}
+#stops43 button:hover,#visit43{background:#ffcf77;color:#241e15}
+#stops43::backdrop{background:#101715cd}

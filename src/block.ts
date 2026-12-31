@@ -1126,6 +1126,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(liftX,y+.021,-3.169,1.24,.04,.32,chrome)
     enamelPlate(liftX,y+2.406,-3.329,.96,.29,['WINDA   •   '+(f||'P')],'#243e39','#fff3d4')
     if(f)enamelPlate(-2.44,y+1.69,-3.32,.46,.49,[f?String(f):'P'],'#2d4d47','#fff2c8')
+    if(!f)enamelPlate(-2.44,y+2.12,-3.32,1.48,.57,['↓ PIWNICA    •    BILARD','7  DOMÓWKA    /    9  TV'],'#27443e','#ffe6ab')
+    if(f===7)enamelPlate(-2.44,y+1.15,-3.32,1.18,.31,['← DOMÓWKA  29'],'#743353','#ffe5be')
     if(f===9)enamelPlate(-2.44,y+1.15,-3.32,1.08,.291,['←  MIESZKANIE 37'],'#864032','#fff2dc')
     if(f===11)enamelPlate(-2.44,y+1.15,-3.32,1.08,.291,['POCZTA    45–46'],'#864032','#fff2dc')
     if(f===11) {

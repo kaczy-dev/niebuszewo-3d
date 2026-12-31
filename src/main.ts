@@ -594,6 +594,17 @@ async function init(){
   seasonUI()
   notify(result==='won'?'Boisko obronione! +5 zł':result==='lost'?'Koniec obrony · spróbuj ponownie':'Wracasz z nocnej obrony')
  }
+ const stops=el('#stops43') as HTMLDialogElement
+ el('#visit43').onclick=()=>stops.showModal()
+ stops.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  stops.close()
+  if(i===5)return
+  const [x,y,z,a]=[[0,-8,-19.8,0],[.3,0,-1.7,0],[-5,20.16,-2.36,1.14],[-4.55,25.92,-1.85,Math.PI/2],[0,0,28,Math.PI]][i]
+  if(i===0)cellar.update(true,0)
+  if(i===2)disco(true,clock)
+  warp(x,y,z,a);run()
+  notify(['Karty po lewej · szachy po prawej · parkiet za stołem','Piwnica przy wejściu · winda po prawej','Domówka · wybierz Tańcz na parkiecie','Mieszkanie 37 · telewizor w salonie','Wybierz Mecz 3×3, żeby spotkać trenera'][i])
+ })
  el('#night').onclick=()=>{
   if(night.active){finishNight();run();return}
   if(lobby.active||party.active||sport.playing||climate.active||fleet.moving||city.riding||city.sitting||entry)return
@@ -605,6 +616,7 @@ async function init(){
   run();notify('Broń boiska · łom trafia najbliższego wroga')
  }
  function seasonUI(){
+  ;(el('#visit43') as HTMLButtonElement).disabled=!!(night.active||party.active||sport.playing||climate.active||fleet.moving||city.riding||city.sitting||entry||travelling)
   msg('#night',night.active?'Zakończ obronę':'Nocna obrona')
   ;(el('#night') as HTMLButtonElement).disabled=!night.active&&(lobby.active||party.active||sport.playing||climate.active||fleet.moving||city.riding||city.sitting||!!entry)
   const n=climate.season
