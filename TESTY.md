@@ -240,3 +240,7 @@ tools/stories.mjs przechodzi pięć zdarzeń w losowej kolejności w emulacji 39
 ## Przysługi po sąsiedzku
 
 195 testów jednostkowych. tools/stories.mjs sprawdza osiem historii i osiem dostaw, odświeżenie po odebraniu przesyłki, wskazanie odbiorcy w Celach oraz nagrody. Próba w Chrome 390 × 844 przenosi gracza pod wskazany adres przez qa.warp, nie sprawdza przejścia całej trasy pieszo.
+
+## Boisko i gra zespołowa
+
+202 testy, w tym ustawienie zawodników, podania, asysta strzału, bufor wejścia i wznowienia po obu stronach. tools/touch.mjs sprawdza przerwanie dotyku, widoczność linii i mocy przy celowaniu, lot piłki po puszczeniu, mecz w czterech rozmiarach ekranu i opuszczenie meczu. Oględziny w Chrome 390 × 844 potwierdziły zakrycie asfaltu w polu bramkowym.

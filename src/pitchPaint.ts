@@ -37,28 +37,60 @@ export function pitchPaint(ctx:CanvasRenderingContext2D|OffscreenCanvasRendering
       ctx.beginPath();ctx.ellipse(x,y,.035,.126,a*.17,0,Math.PI*2);ctx.fill()
     }
   }
-  ctx.strokeStyle = '#fff3ceea'
-  ctx.lineWidth = .095
+  // Surviving tufts along the flanks, away from the packed running lanes.
+  // Bake these into the same map, including the fallback canvas on mobile.
+  for(const side of [-1,1]){
+    const edge=ctx.createLinearGradient(6*side,0,12*side,0)
+    edge.addColorStop(0,'#52652600')
+    edge.addColorStop(.75,'#65722a4d')
+    edge.addColorStop(1,'#47602670')
+    ctx.fillStyle=edge
+    ctx.fillRect(side*6,-18,side*6,36)
+  }
+  ctx.strokeStyle = '#fff7deee'
+  ctx.lineWidth = .115
   ctx.strokeRect(-11,-17,22,34)
-  const circle = (x:number,z:number,r:number) => {
+  const circle = (x:number,z:number,r:number,spot=false) => {
     ctx.beginPath()
     ctx.arc(x,z,r,0,Math.PI*2)
-    ctx.stroke()
+    if(spot)ctx.fill()
+    else ctx.stroke()
   }
-  ctx.fillStyle = '#fff3ce'
-  ctx.fillRect(-11,-.05,22,.1)
+  ctx.fillStyle = '#fff7deee'
+  ctx.fillRect(-11,-.0575,22,.115)
   circle(0,0,3.2)
-  circle(0,0,.095)
+  circle(0,0,.155,true)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(-11,-17,22,34)
+  ctx.clip()
+  for(const x of [-11,11])for(const z of [-17,17])circle(x,z,.68)
+  ctx.restore()
   for (const side of [-1,1]) {
     ctx.strokeRect(-6,side*17,12,-side*5.5)
     ctx.strokeRect(-3.7,side*17,7.4,-side*2)
-    circle(0,side*12.6,.095)
+    circle(0,side*12.6,.135,true)
     ctx.save()
     ctx.beginPath()
     ctx.rect(-11,-11.5,22,23)
     ctx.clip()
     circle(0,side*12.6,2.4)
     ctx.restore()
+    // Contact darkening under the uprights and the low side stays.
+    for(const x of [-2.5,2.5]){
+      const shade=ctx.createRadialGradient(x,side*17,.045,x,side*17,.32)
+      shade.addColorStop(0,'#361e13ae')
+      shade.addColorStop(1,'#45241400')
+      ctx.fillStyle=shade
+      ctx.fillRect(x-.33,side*17-.33,.66,.66)
+      const rail=ctx.createLinearGradient(x-.13,0,x+.13,0)
+      rail.addColorStop(0,'#3a271400')
+      rail.addColorStop(.5,'#3a271484')
+      rail.addColorStop(1,'#3a271400')
+      ctx.fillStyle=rail
+      ctx.fillRect(x-.13,side*17,.26,side)
+    }
+    ctx.fillStyle='#fff7deee'
   }
   const flecks=Math.round(110000*(density/48)**2)
   for (let i=0;i<flecks;i++) {

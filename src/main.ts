@@ -1,3 +1,5 @@
+import {shotBuffer} from './ballControl'
+import {shotGuide} from './shotGuide'
 import {away,inCellar} from './continuity'
 import {disco29} from './disco29'
 import {basement} from './basement'
@@ -125,6 +127,7 @@ async function init(){
  let notice=0
  function notify(t:string){msg('#notice',t);notice=2.6}
  const team: T.Group[]=[]
+ const pendingKick=shotBuffer(),guideShot=shotGuide()
  const sport=football(scene,world,solid,shirt=>{
   const player=person(shirt);player.userData.team=shirt;team.push(player);return player
  },notify,()=>sound('ball'),lawn.map,pitchFrame,pitchImage)
@@ -180,6 +183,7 @@ async function init(){
  let receiptUntil=0,fiszuLine=0
  const inReach=()=>Math.abs(feet.x)<1.17&&feet.z>-.36&&feet.z<1.15
  function warp(x:number,y:number,z:number,a=0){
+  pendingKick.clear()
   gate43.reset()
   walkingTarget.stop()
   motor.reset(a);ground=false;twist=0
@@ -853,6 +857,7 @@ async function init(){
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
  function menu(on:boolean){
+  pendingKick.clear()
   if(on){if(charge>=0&&sport.playing)resumePower=charge;checkpoint();lobby.closeChoices()}
   if(on){
    seasonUI()
@@ -935,10 +940,10 @@ async function init(){
   return playing&&!night.active&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
  }
  let lastClick=-1000,clickX=0,clickY=0,runToPoint=false
- function ballInReach(){
+ function ballInReach(distance=1.95){
   if(!atPitch())return false
   const p=sport.ball.translation()
-  return Math.hypot(feet.x-p.x,feet.z-p.z)<1.95&&Math.abs(feet.y-p.y)<1.55
+  return Math.hypot(feet.x-p.x,feet.z-p.z)<distance&&Math.abs(feet.y-p.y)<1.55
  }
  let tap:{id:number,x:number,y:number,time:number}|undefined
  // A second finger can land on a HUD button outside the canvas.
@@ -969,17 +974,22 @@ async function init(){
   if(!playing||touch&&e.isTrusted||e.target instanceof Element&&e.target.closest('#roomBadge,#teamChoices'))return
   if(night.active){if(e.button===0)night.attack(feet);return}
   if(e.button===2&&walkingTarget.active){walkingTarget.stop();runToPoint=false;return}
-  if(fleet.moving||party.active||climate.active||!ballInReach()||city.riding||city.sitting)return
+  if(fleet.moving||party.active||climate.active||!ballInReach(sport.playing&&touch?3:1.95)||city.riding||city.sitting)return
   if(e.button===0)charge=0
   if(e.button===2)strikeBall(.48,true)
  })
- function strikeBall(power:number,pass:boolean){
+ function strikeBall(power:number,pass:boolean,direction=yaw,buffer=true){
+  if(buffer&&sport.playing&&!lobby.guest&&ballInReach(3)&&(!sport.canKick||!ballInReach())){
+   pendingKick.arm(power,pass,direction)
+   return
+  }
+  pendingKick.clear()
   if(lobby.guest)lobby.send(pass?'pass':'shot',power)
-  else if(!sport.kick(power,pass,yaw))return
+  else if(!sport.kick(power,pass,direction))return
   avatar.userData.kick=.3
   avatar.userData.force=pass?.38:.5+.5*power
  }
- addEventListener('cancel-shot',()=>{charge=-1})
+ addEventListener('cancel-shot',()=>{charge=-1;pendingKick.clear()})
  addEventListener('mouseup',e=>{
   if(playing&&charge>=0&&e.button===0){
    strikeBall(charge,false);charge=-1
@@ -1073,6 +1083,10 @@ async function init(){
    const p=lobby.players.get(id)
    if(p)sport.remoteDribble(p,red(id)?-1:1)
   }
+  if(sport.playing&&!lobby.guest){
+   const buffered=pendingKick.take(sport.canKick&&ballInReach())
+   if(buffered)strikeBall(buffered.power,buffered.pass,buffered.yaw,false)
+  }else pendingKick.clear()
   if(!lobby.guest)sport.step(feet,forward,walking&&!city.riding&&!fleet.moving)
   world.step()
   if(lobby.guest&&networkBall){
@@ -1248,7 +1262,12 @@ async function init(){
   if(touch)el('#keyKeyY').hidden=night.active||!socialName
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
   msg('#guide',night.active?'E / LPM  Łom  ·  X  Wyjdź':party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
-  el('#charge i').style.width=Math.max(0,charge*100)+'%'
+  guideShot(camera,ball,yaw,charge,sport.playing?(red(lobby.slot)?-1:1):0)
+  if(touch&&atPitch()){
+   const ready=ballInReach()&&(lobby.guest||sport.canKick)
+   el('#keyL').classList.toggle('ready',ready)
+   el('#keyR').classList.toggle('ready',ready)
+  }
   if(prepareOnly)return
   if(params.has('qa'))renderer.info.reset()
   if(traceFrames)renderStart=performance.now()

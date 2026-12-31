@@ -1,3 +1,5 @@
+import {restartSpot,shotHeading} from './ballControl'
+import {outlet,supportRun} from './footballTactics'
 import {pitchPaint} from './pitchPaint'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {mix,positionWorld,texture,vec2,vec3} from 'three/tsl'
@@ -8,7 +10,8 @@ import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 
 const radius = 0.135
-const turfHeight = .014
+// The mapped access road at the near goal rises to 49 mm.
+const turfHeight = .052
 const clamp = THREE.MathUtils.clamp
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number)=>void
 const identity=(v:RAPIER.Vector)=>new THREE.Vector3(v.x,v.y,v.z)
@@ -39,13 +42,16 @@ function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null,prepared?:
   surface.rotation.x = -Math.PI/2
   surface.position.set(0,turfHeight,30)
   groundLayer(surface,turfHeight)
+  surface.renderOrder=-.1 // Keep the ground pass before the players.
   solid(0,turfHeight-.05,30,24,.1,36)
   scene.add(surface)
   const paint=0xece9d3,rust=0x985032
   const posts=rigidParts(new THREE.CylinderGeometry(1,1,1,10),new THREE.MeshStandardMaterial())
-  const cord = new THREE.LineBasicMaterial({color:0xcac1a3,transparent:true,opacity:.54})
+  const cord = new THREE.LineBasicMaterial({color:0xe6dcc0,transparent:true,opacity:.57,depthWrite:false})
   for(const s of [-1,1]) {
     const z=30+s*17
+    // Tape identifies the defending team even from the far half.
+    const tape=s===1?0xb53328:0x295696
     function pipe(x:number,y:number,depth:number,length:number,axis:'x'|'y'|'z',r=.067,mat=paint) {
       const tube=posts.add(mat,x,y,z+s*depth,r,length,r)
       if(axis==='x') tube.rotation.z=Math.PI/2
@@ -56,6 +62,9 @@ function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null,prepared?:
       pipe(x,1.1,0,2.2,'y')
       pipe(x,.09,0,.18,'y',.069,rust)
       pipe(x,.43,0,.048,'y',.069,rust)
+      pipe(x,1.87,0,.22,'y',.069,tape)
+      pipe(x,2.035,0,.045,'y',.069,tape)
+      pipe(x*.94,2.2,0,.37,'x',.069,tape)
       pipe(x,1.1,1,2.2,'y',.038,rust)
       pipe(x,2.2,.5,1,'z',.038,rust)
       pipe(x,.05,.5,1,'z',.038,rust)
@@ -68,12 +77,21 @@ function pitch(scene:THREE.Group,solid:Solid,lawn?:THREE.Texture|null,prepared?:
     pipe(0,2.2,1,5.06,'x',.038,rust)
     solid(0,2.2,z,5.13,.134,.134)
     solid(0,1.1,z+s,5,2.2,.05)
-    for(let i=0;i<=34;i++) {
-      const x=-2.5+i*5/34
-      net.push(x,0,z+s,x,2.2,z+s,x,2.2,z+s,x,2.2,z)
+    // Slack in the back panel and roof, pinned along all four seams.
+    // Both families of cords share one surface and the same draw call.
+    function panel(u:number,v:number,roof:boolean){
+      const bow=16*u*(1-u)*v*(1-v)
+      net.push(5*u-2.5,roof?2.2-.11*bow:2.2*v,z+s*(roof?v:1+.16*bow))
     }
-    for(let i=0;i<=15;i++) net.push(-2.5,i*2.2/15,z+s,2.5,i*2.2/15,z+s)
-    for(let i=0;i<=7;i++) net.push(-2.5,2.2,z+s*i/7,2.5,2.2,z+s*i/7)
+    for(const roof of [false,true]){
+      const rows=roof?7:15
+      for(let i=0;i<=34;i++)for(let j=0;j<4;j++){
+        panel(i/34,j/4,roof);panel(i/34,(j+1)/4,roof)
+      }
+      for(let j=0;j<=rows;j++)for(let i=0;i<6;i++){
+        panel(i/6,j/rows,roof);panel((i+1)/6,j/rows,roof)
+      }
+    }
     posts.finish(scene)
     const geo=new THREE.BufferGeometry()
     geo.setAttribute('position',new THREE.Float32BufferAttribute(net,3))
@@ -167,7 +185,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
   function sync(alpha=1){
     // A passing player capsule cannot move a dead ball before the restart.
     if(taker){
-      ball.setTranslation({x:taker.p.x,y:radius+.02,z:taker.p.z+taker.side*.77},true)
+      ball.setTranslation({x:taker.p.x,y:radius+turfHeight+.006,z:taker.p.z+taker.side*.77},true)
       ball.setLinvel({x:0,y:0,z:0},true)
       ball.setAngvel({x:0,y:0,z:0},true)
     }
@@ -181,7 +199,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     return mesh.position
   }
   function place(x:number,z:number){
-    ball.setTranslation({x,y:radius+.02,z},true)
+    ball.setTranslation({x,y:radius+turfHeight+.006,z},true)
     ball.setLinvel({x:0,y:0,z:0},true)
     ball.setAngvel({x:0,y:0,z:0},true)
     taker=undefined
@@ -234,6 +252,7 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
       notify('Podejdź bliżej piłki.')
       return
     }
+    if(!pass&&playing&&yaw!==undefined)yaw=shotHeading(p.x,p.z,yaw,1,power)
     const xAim=yaw===undefined?aim.x:-Math.sin(yaw),zAim=yaw===undefined?aim.z:-Math.cos(yaw)
     let x=xAim,z=zAim
     let speed=10+16*clamp(power,0,1)
@@ -312,9 +331,15 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
         }
       }
     } else {
-      place(clamp(p.x,-9.6,9.6),clamp(p.z,15,45))
-      if(playing)restart(-lastTouch)
-      notify(!playing?'Aut! Piłka wróciła na boisko.':lastTouch>0?'Aut! Wznawiają niebiescy.':'Aut! Wznawiają czerwoni.')
+      if(playing){
+        const spot=restartSpot(p.x,p.z,lastTouch,radius)
+        place(spot.x,spot.z)
+        restart(spot.side)
+        notify(spot.label+'! Wznawiają '+(spot.side>0?'niebiescy.':'czerwoni.'))
+      }else{
+        place(clamp(p.x,-9.6,9.6),clamp(p.z,15,45))
+        notify('Aut! Piłka wróciła na boisko.')
+      }
     }
     return true
   }
@@ -348,9 +373,9 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     if(taker){
       // A set piece belongs to a specific player until the first pass.
       const b=taker
-      const targets=bots.filter(t=>t!==b && t.side===b.side).map(t=>t.p)
+      const targets=bots.filter(t=>t!==b && t.side===b.side&&t.group.visible).map(t=>t.p)
       if(b.side>0 && dist>3 && dist<18 && Math.abs(hero.x)<10 && hero.z>14 && hero.z<46) targets.unshift(hero)
-      const target=targets.find(a=>near(a)>3 && near(a)<18) ?? targets[0]
+      const target=targets.find(a=>near(a)>3 && near(a)<18) ?? targets[0] ?? hero
       b.group.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
       for(const other of bots){other.group.userData.speed=0;other.velocity.setScalar(0)}
       if(lock===0){
@@ -370,16 +395,23 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     }
     if(!playing) return
     for(const side of [1,-1]){
-      const team=bots.filter(b=>b.side===side)
-      const available=team.filter(b=>b.group.visible)
+      const available=bots.filter(b=>b.side===side&&b.group.visible)
       if(!available.length)continue
-      const chase=available.reduce((a,b)=>near(a.p)<near(b.p)?a:b)
+      // Outside the defensive third, leave the loose ball to a field player.
+      const chase=available.reduce((a,b)=>{
+        if((p.z-30)*side> -10&&a.index===0)return b
+        return near(a.p)<near(b.p)?a:b
+      })
       for(const b of available){
         const {group,index,p:a}=b
         const keeper=index===0
         let x=keeper?clamp(p.x*.42,-2.1,2.1):index===1?5:-5
         let z=keeper?30-side*14:clamp(p.z+side*4,17,43)
         const pursuing=b===chase && (side<0 || dist>3 || near(a)<dist)
+        if(!keeper&&!pursuing&&lastTouch===side){
+          const run=supportRun(p,side,index)
+          x=run.x;z=run.z
+        }
         if(!keeper && !pursuing && lastTouch!==side){
           const marks=bots.filter(t=>t.side!==side && t.index!==0).map(t=>t.p)
           if(side<0 && Math.abs(hero.x)<11 && hero.z>13 && hero.z<47) marks.push(hero)
@@ -412,18 +444,18 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
         const goal=30+17*side
         const range=Math.abs(goal-p.z)
         const pressure=Math.min(side<0?dist:Infinity,...bots.filter(t=>t.side!==side).map(t=>near(t.p)))
-        const outlet=team.find(t=>t!==b && t.index!==0 && near(t.p)>3 && near(t.p)<13 &&
-          (t.p.z-p.z)*side>1 && bots.every(o=>o.side===side || o.p.distanceTo(t.p)>1.65))
+        const passTo=keeper||(!passWait&&pressure<3.6)?outlet(p,b,bots,hero):undefined
         if(range<10 && Math.abs(p.x)<7){
-          hit(Math.sin(clock*.071)*1.7-p.x,goal-p.z,16,1.9,22,side)
-        } else if(outlet && !passWait && (pressure<3.6 || keeper)){
-          hit(outlet.p.x-p.x,outlet.p.z-p.z+side*.8,5+near(outlet.p)*.85,.72,14,side)
+          const defending=bots[side===1?2:0]!
+          const corner=defending.p.x>0?-1:1
+          hit(corner*(1.85+.22*Math.sin(clock*.071))-p.x,goal-p.z,16,1.9,22,side)
+        } else if(passTo){
+          const tx=passTo.x-p.x,tz=passTo.z-p.z
+          hit(tx,tz,clamp(5+Math.hypot(tx,tz)*.95,8,22),.72,14,side)
           passWait=90
-        } else if(keeper && side===1 && hero.z>p.z+2 && Math.abs(hero.x)<11 && hero.z<47){
-          hit(hero.x-p.x,hero.z-p.z,clamp(dist+5,9,23),1,18)
-        } else if(keeper && side<0){
-          const forward=team[clock%2+1]!.p
-          hit(forward.x-p.x,forward.z-p.z,clamp(near(forward)+5,9,22),1,16,side)
+        } else if(keeper){
+          // Clear down the wing instead of forcing a pass through a marker.
+          hit((p.x>0?-7:7)-p.x,side*12,15,2.1,18,side)
         } else {
           const evade=pressure<2?(p.x>0?-2:2):0
           hit(-p.x*.64+evade,side*clamp(range,1,6),4.8,.22,12,side)
@@ -448,7 +480,8 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     const q=body.translation(),yaw=p[3]-frame.rotation
     if(taker||cool>0||Math.hypot(p[0]-q.x,p[2]-q.z)>2.35||Math.abs(p[1]-q.y)>1.55)return
     const shot=kind==='shot'
-    hit(-Math.sin(yaw),-Math.cos(yaw),shot?10+16*power:kind==='pass'?12:7,shot?1+3.1*power:.62,12,side)
+    const direction=shot&&playing?shotHeading(q.x,q.z,yaw,side,power):yaw
+    hit(-Math.sin(direction),-Math.cos(direction),shot?10+16*power:kind==='pass'?12:7,shot?1+3.1*power:.62,12,side)
     cool=13;kickSound()
   }
   function mirror(match:boolean,score:number[],pos:number[],others:number[][]){
@@ -509,5 +542,5 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
     mesh.position.copy(previous);mesh.quaternion.copy(rotation)
     return true
   }
-  return {capture,restore,step,sync,start,stop,kick,tackle,reset,ball:body,remote,remoteDribble,mirror,seats,get playing(){return playing},get score(){return score()}}
+  return {capture,restore,step,sync,start,stop,kick,tackle,reset,ball:body,remote,remoteDribble,mirror,seats,get canKick(){return cool<=0&&!protectedBall()},get playing(){return playing},get score(){return score()}}
 }

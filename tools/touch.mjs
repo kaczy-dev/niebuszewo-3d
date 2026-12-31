@@ -194,9 +194,12 @@ for(const mobile of [true]){
  await send('touchStart',[shooter])
  await send('touchMove',[{...shooter,x:shooter.x-42}])
  await p.waitForFunction(()=>qa.state().yaw>.1&&parseFloat(document.querySelector('#charge i').style.width)>25)
+ assert.ok(await p.locator('#charge.loading').isVisible())
+ assert.ok(await p.locator('#shotLine').isVisible())
  await shot('windup')
  await send('touchEnd')
  await p.waitForFunction(()=>qa.state().ball.x<-.09&&qa.state().ball.z<15.5)
+ assert.ok(await p.locator('#shotLine').isHidden())
  console.log('cancel, aim and shoot OK')
  await warp(0,29);await hit('KeyE')
  for(const [w,h] of [[320,660],[390,844],[568,320],[844,390]]){

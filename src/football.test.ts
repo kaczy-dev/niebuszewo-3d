@@ -49,9 +49,9 @@ it('counts one point per full crossing and returns to practice at three',()=>{
 it('restarts sideline, high and wide balls inside the pitch',()=>{
   const {game,at,messages}=fixture()
   game.start()
-  for(const [x,y,z] of [[11.3,.3,29],[0,2.7,47.3],[3,.3,47.3]]) {
+  for(const [x,y,z,label] of [[11.3,.3,29,"Aut"],[0,2.7,47.3,"Rzut rożny"],[3,.3,47.3,"Od bramki"]] as const) {
     at(x,y,z)
-    expect(messages.at(-1)).toMatch(/Aut/)
+    expect(messages.at(-1)).toContain(label)
     expect(Math.abs(game.ball.translation().x)).toBeLessThan(11)
     expect(game.ball.translation().z).toBeLessThan(47)
     expect(game.score).toBe('0 : 0')

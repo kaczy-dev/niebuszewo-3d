@@ -279,3 +279,7 @@ Nowe zdarzenia dotyczą DJ-a Kasety w pubie, Wieśka na Tarczowej i pana Henia p
 ## Przysługi po sąsiedzku
 
 Po pomocy albo oddaniu 3 zł i przeprosinach wybierz „Przysługa” w rozmowie z sąsiadem. W menu Cele → Sąsiedzkie sprawy znajdziesz także osoby z wcześniejszego zapisu. Można nieść jedną przesyłkę naraz. Nie ma limitu czasu. Po wczytaniu gry wybierz w Celach „Zanieś … · Prowadź”. Każdy z ośmiu nadawców zleca dostawę raz. Nagroda wynosi 4 zł i punkt reputacji.
+
+## Boisko
+
+Podejdź do piłki i przytrzymaj „Strzał” (mysz · lewy przycisk). Na telefonie przesuń palec w bok, żeby obrócić celownik. Puść, żeby uderzyć. Zielona obwódka pokazuje gotowość. „Podaj” (prawy przycisk) kieruje piłkę do partnera. W meczu solo gra pamięta przedwczesny strzał lub podanie przez 0,2 s. W treningu celujesz samodzielnie, w meczu niewielkie odchylenia przy słupku koryguje asysta. Po wyjściu piłki za linię zespół wznawia z autu, rożnego lub od bramki.
