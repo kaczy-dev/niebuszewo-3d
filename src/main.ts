@@ -950,7 +950,7 @@ async function init(){
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
-  updateDetail(camera.position,low,camera.fov)
+  updateDetail(camera.position,low,camera.fov,low?budget.foliageRange:1)
   const eyePos=camera.position
   // Only cull the street through opaque interior walls, never through the lobby door.
   const enclosed=insideFlat()&&eyePos.y>25.9&&eyePos.y<28.65&&eyePos.x< -3.4&&eyePos.x> -15.7&&eyePos.z<-.4&&eyePos.z> -9.45
@@ -959,7 +959,7 @@ async function init(){
   town.occlude(enclosed||stairs)
   updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
-  env(delta,camera,feet,torch,level,climate.rain,climate.period,low,gesture,peers)
+  env(delta,camera,feet,torch,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
   if(notice<=0)msg('#notice',!entry&&feet.y<1&&feet.z>-.18&&feet.z<3.3&&Math.abs(feet.x)<1.15?'Fiszu · Haracz za wejście do 43 · 2 zł':'')
   el('#score').hidden=!sport.playing&&!party.active
   msg('#score',party.active?party.status+(touch?'':'  ·  X Wyjdź'):lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')

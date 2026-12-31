@@ -3,9 +3,66 @@ import {preview} from 'vite'
 import assert from 'node:assert/strict'
 const server=process.argv[2]?null:await preview({preview:{port:4189,strictPort:true,host:'127.0.0.1'}})
 const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']})
-try{
+const device={viewport:{width:390,height:844},hasTouch:true,isMobile:true}
+const url=(process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1&profile=1'
 
- const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+// BOOT_BENCH=1 node tools/mobileRender.mjs [base URL]
+// Cold = fresh HTTP cache/storage in a new browser context, not a cold OS
+// or graphics driver. Revisit in a new tab of the same context for warm.
+async function benchmark(){
+ const samples={cold:[],warm:[]}
+ for(let run=1;run<=5;run++){
+  const context=await browser.newContext(device)
+  try{
+   for(const kind of ['cold','warm']){
+    const p=await context.newPage()
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))errors.push(m.text())})
+    await p.goto(url,{waitUntil:'domcontentloaded',timeout:60000})
+    await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
+    await p.evaluate(()=>document.querySelector('#go').addEventListener('click',()=>{
+     qa.clear()
+     performance.mark('bench-click')
+     requestAnimationFrame(()=>performance.mark('bench-raf'))
+    },{capture:true,once:true}))
+    await p.locator('#go').tap()
+    await p.waitForFunction(()=>qa.state().frames.length>=12&&performance.getEntriesByName('bench-raf').length>0)
+    const result=await p.evaluate(()=>{
+     const mark=name=>performance.getEntriesByName(name,'mark')[0].startTime
+     const phases=['boot-init','boot-engines','boot-estate','boot-sector','boot-scene','boot-shaders','game-ready']
+     const frames=qa.state().frames.slice(0,12)
+     const resources=performance.getEntriesByType('resource').filter(r=>r.responseEnd<=mark('game-ready'))
+     const metrics={
+      ready:Math.round(mark('game-ready')),
+      clickToRaf:Math.round(mark('bench-raf')-mark('bench-click')),
+      peak12:Math.round(Math.max(...frames)),
+      transferKiB:Math.round(resources.reduce((n,r)=>n+r.transferSize,0)/1024)
+     }
+     for(const [i,key] of ['init','engines','estate','sector','scene','shaders','finalDraw'].entries())
+      metrics[key]=Math.round(mark(phases[i])-(i?mark(phases[i-1]):0))
+     return {metrics,first12:frames.map(Math.round)}
+    })
+    assert.deepEqual(errors,[])
+    assert.ok(Object.values(result.metrics).every(Number.isFinite))
+    samples[kind].push(result.metrics)
+    console.log('boot sample',JSON.stringify({run,kind,...result}))
+    await p.close()
+   }
+  }finally{await context.close()}
+ }
+ for(const [kind,rows] of Object.entries(samples)){
+  const median=Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.map(r=>r[k]).sort((a,b)=>a-b)[2]]))
+  console.log('boot summary',JSON.stringify({kind,runs:rows.length,median,worstPeak12:Math.max(...rows.map(r=>r.peak12))}))
+ }
+}
+try{
+ if(process.env.BOOT_BENCH==='1')await benchmark()
+ else await mobileRender()
+}finally{await browser.close();await server?.close()}
+
+async function mobileRender(){
+ const p=await browser.newPage(device)
  p.setDefaultTimeout(13000)
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  const warp=async(x,z,yaw=0)=>{await p.evaluate(([x,z,a])=>window.qa.warp(x,0,z,a),[x,z,yaw]);await p.waitForTimeout(340)}
@@ -25,7 +82,7 @@ try{
   }
  })
  p.on('console',m=>{if(m.text().startsWith('frame-ms'))console.log(m.text())})
- await p.goto((process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1&profile=1',{waitUntil:'domcontentloaded'})
+ await p.goto(url,{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
 
  if(server){
@@ -270,4 +327,4 @@ try{
  }
  }catch(e){await shot('estateIssue');console.log(await p.locator('body').innerText());throw e}
  await p.close()
-}finally{await browser.close();await server?.close()}
+}

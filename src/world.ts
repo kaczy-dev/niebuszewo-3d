@@ -60,7 +60,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
  let previous=-1,shadowAge=0
- return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean,gesture=0,peers?:readonly T.Object3D[])=>{
+ return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean,gesture=0,peers?:readonly T.Object3D[],shadowInterval=3)=>{
   const resolution=low?1024:2048
   const bounds=sun.shadow.camera
   const resized=sun.shadow.mapSize.x!==resolution
@@ -90,7 +90,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
   const target=sun.target.position
   // Keep the light transform and cached depth map in sync between refreshes.
   sun.shadow.autoUpdate=!low
-  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=3){
+  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=shadowInterval){
    anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/resolution)
    sun.position.copy(target).add(sunOffset)
    sun.shadow.needsUpdate=true

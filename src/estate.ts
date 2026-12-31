@@ -982,10 +982,10 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
   }
   let previousLow=false
-  function updateDetail(eye:THREE.Vector3,low:boolean,fov:number){
+  function updateDetail(eye:THREE.Vector3,low:boolean,fov:number,rangeScale=1){
     // Use the nearest edge of each cluster so close trees retain their
     // silhouette. A zoomed lens restores detail before the player approaches.
-    const magnification=Math.max(1,.74/Math.tan(fov*Math.PI/360))
+    const magnification=Math.max(rangeScale,.74/Math.tan(fov*Math.PI/360)*rangeScale)
     for(const mesh of crowns){
       const limit=(mesh.geometry===volume?36:31)*magnification
       mesh.geometry=low&&!withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,limit)?distantVolume:volume

@@ -67,3 +67,15 @@ it('reacts to repeated long frames even when average FPS is high',()=>{
  for(let i=0;i<8;i++)expect(b.sample(55,2)).toBe(false)
  expect(b.scale).toBe(.88)
 })
+
+it('reduces distant vegetation and shadow updates only after sustained pressure',()=>{
+ const b=frameBudget()
+ for(let i=0;i<3;i++)b.sample(27)
+ expect(b.foliageRange).toBe(1)
+ b.sample(27)
+ expect(b.foliageRange).toBe(.84)
+ expect(b.shadowInterval).toBe(4)
+ for(let i=0;i<6;i++)b.sample(58)
+ expect(b.foliageRange).toBe(1)
+ expect(b.shadowInterval).toBe(3)
+})

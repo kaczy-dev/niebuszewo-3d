@@ -4,6 +4,8 @@ export function frameBudget(){
  const scales=[1,.88,.76,.66]
  let level=0,slow=0,fast=0
  return {
+  get foliageRange(){return [1,1,.84,.72][level]!},
+  get shadowInterval(){return level<2?3:level+2},
   get scale(){return scales[level]!},
   sample(fps:number,missedFrames=0){
    slow=fps<32||missedFrames>=4?slow+1:0
