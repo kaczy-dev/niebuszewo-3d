@@ -40,6 +40,7 @@ for(const mobile of [false,true]){
  await p.waitForTimeout(500)
  await shot('bannerDetail')
  await frame('pavilion',-10,17,Math.PI/2,.04)
+ await frame('treeLine',-21,32,1.63,.32)
  await frame('row41',-17,10.8,.4,.18)
  await p.evaluate(()=>{document.querySelector('#hud').hidden=false})
  await warp(4.45,13.4)

@@ -45,6 +45,12 @@ W [TESTY.md](TESTY.md) wcześniejsza scena na komputerze z kartą NVIDIA Turing 
 3. Jako sygnał do diagnostyki przyjąć maksimum powyżej 50 ms lub różnicę między pierwszym widokiem a powrotem przekraczającą jedną klatkę ekranu 60 Hz w dwóch z trzech prób. Osobno porównać czas spaceru i przejazdu przez sektory. Przy nagłym przeniesieniu kamery zmienia się także widoczność postaci, budynków i cieni.
 4. Na fizycznym telefonie przejść tę samą trasę bez teleportacji. Wykonać trzy próby po 90 sekund po 10 sekundach rozgrzewki oraz 10 minut ciągłej gry. Osobno zmierzyć uruchomienie z pustą pamięcią podręczną i szybką podróż. Zapisać wersję kodu, urządzenie, przeglądarkę, rozdzielczość bufora, skalę dynamiczną, pogodę, backend i liczbę NPC. Wyniki emulacji i urządzeń podać oddzielnie.
 
+### Pomiar po przeniesieniu tekstur drzew do yard.worker
+
+Chrome, WebGL 2, emulacja 390 × 844. W naprzemiennych próbach lokalnych (6 na wersję, nowe konteksty w jednej przeglądarce, wspólne pliki publiczne) mediana od boot-engines do boot-estate wyniosła 733,5 ms dla cbebb27 i 681 ms dla nowej wersji. Mediana game-ready wyniosła odpowiednio 3837,5 i 3790,5 ms. Czas całego startu jest zmienny.
+
+Osobne serie TREE_BENCH=1 node tools/mobileRender.mjs (5 kontekstów na wersję) dały medianę pierwszego maksimum 24,6 → 26,4 ms i powrotu 20,1 → 21,3 ms. Najgorszy pierwszy widok po zmianie trwał 31,9 ms. Nie potwierdzono poprawy pierwszej klatki drzew. Wycofano próbę przerzedzenia dalszych liści. Pozostaje test ciągłego ruchu na fizycznym telefonie.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |

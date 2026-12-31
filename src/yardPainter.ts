@@ -1,8 +1,8 @@
-import {paintYard,afterPaint,type YardSize} from './yardPaint'
+import {paintYard,afterPaint,type YardJob} from './yardPaint'
 
 export function yardPainter(){
  let worker:Worker|undefined
- const jobs=new Map<YardSize,{c:CanvasRenderingContext2D,seed:number}>()
+ const jobs=new Map<YardJob,{c:CanvasRenderingContext2D,seed:number}>()
  let resolve:()=>void
  const done=new Promise<void>(ok=>resolve=ok)
  function finish(){
@@ -31,7 +31,7 @@ export function yardPainter(){
   }catch{fallback()}
  }
  return {
-  draw(c:CanvasRenderingContext2D,size:YardSize,seed:number){
+  draw(c:CanvasRenderingContext2D,size:YardJob,seed:number){
    if(!worker)return paintYard(c,size,seed)
    jobs.set(size,{c,seed})
    try{worker.postMessage({size,seed})}catch{fallback()}
