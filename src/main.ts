@@ -177,6 +177,7 @@ async function init(){
  const yard=courtyard(scene,feet,city.reward,city.galazka,city.trader)
  yard.halls.bindSociety(city.community)
  const party=newYear(scene,feet)
+ city.setEvent(yard.neighbours96.eventGoal)
  city.addGoals([partyGoal,...yard.neighbours96.goals])
  let oldPeriod=0,oldView=0
  function beginParty(){

@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa','Darek Gałązka','Bolo','Kosa','Baryła']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa','Darek Gałązka','Bolo','Kosa','Baryła','Jola','Witek','Renia','Zbyszek']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -94,7 +94,18 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   m.scale.set([1,.96,1.15][i],[1,1.055,.99][i],1)
   return m
  })
- residents.push(king,gigi,rudzik,pupil,coach,darek,...traders)
+ const routes:Point[][]=[
+  [[-12,3.5],[-17,3.5],[-17,12],[-17,3.5]],
+  [[17.1,13],[17.1,24]],
+  [[-26.5,9],[-26.5,3.4],[-21,3.4],[-26.5,3.4]],
+  [[-18.5,21],[-18.5,10]]
+ ]
+ const locals=[0xa34b89,0x325986,0xb25233,0x637237].map((shirt,i)=>{
+  const actor=person(shirt,34+i)
+  actor.name=names[13+i]
+  return {actor,walk:stroll(actor,routes[i],.76+i*.09)}
+ })
+ residents.push(king,gigi,rudzik,pupil,coach,darek,...traders,...locals.map(l=>l.actor))
  const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
  chalk.name='Kreda szkolna'
  chalk.position.set(26,.065,35.65)
@@ -170,6 +181,39 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  ]
  const visits=names.map(()=>0)
  let truce=0
+ const gossip=[
+  ['Witek trzyma miejsce w kolejce. Do czego? Jeszcze nie wiadomo.','Gazety już nie kupuję. Z okna mam lepsze wiadomości.'],
+  ['Sędzia kalosz! A nie, to moje buty.','Tu nawet gołębie grają na skrzydle.'],
+  ['W pubie karaoke. Ostatnio śpiewał nawet alarm w maluchu.','Ktoś przewinął kasetę długopisem i teraz gra od tyłu.'],
+  ['Rower mam na dwa zamki. Oba klucze w tej samej kurtce.','Na tej ławce zapadło więcej decyzji niż w urzędzie.']
+ ]
+ const errands=[
+  ['Poczta pantoflowa','Powiedz Zbyszkowi, że zebranie jest jutro!','Jutro? To dzisiaj mogę spokojnie pospać.',3],
+  ['Mecz pod blokiem','Zanieś Joli gwizdek. Dziś ona sędziuje!','Wreszcie! Pierwsza żółta za trzepanie dywanu.',0],
+  ['Kaseta na sobotę','Podrzuć Witkowi kasetę na rozgrzewkę.','Aerobik dla seniorów?! Dobra, puszczę dwa razy szybciej.',1],
+  ['Klucze z ławki','Oddaj Reni klucze. Trzeci raz w tym tygodniu!','Dzięki! Teraz jeszcze muszę znaleźć malucha.',2]
+ ] as const
+ const eventGoal:Goal=['',0,0]
+ let event=-1,recipient=-1,remaining=0,rest=6,announced=false
+ function pointEvent(){
+  const p=locals[recipient].actor.position
+  eventGoal[0]='★ '+names[13+recipient]+' · '+(recipient===event?errands[event][0]:'Dostarcz')+' · '+Math.ceil(remaining)+' s'
+  eventGoal[1]=p.x;eventGoal[2]=p.z
+ }
+ function finishEvent(){
+  recipient=-1;rest=32;eventGoal[0]=''
+ }
+ function chat(j:number){
+  nextVoice=clock+6
+  if(j!==recipient){say(names[j+13],gossip[j][visits[13+j]++%2]);return}
+  const task=errands[event]
+  if(j===event){
+   recipient=task[3];remaining=100;pointEvent()
+   say(names[j+13],task[1])
+  }else{
+   finishEvent();reward();say(names[j+13],task[2]+' +5 zł')
+  }
+ }
  function nearest(){
   if(waiting&&waiting.visible&&feet.distanceToSquared(waiting.position)<=2.1**2)return residents.indexOf(waiting)
   let best=-1,limit=2.25
@@ -182,6 +226,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  function talk(){
   const i=nearest()
   if(i<0)return false
+  if(i>=13){chat(i-13);return true}
   if(i>=10){trader?.(i-10);return true}
   let line=conversations[i][visits[i]++%2]
   if(residents[i]===darek&&galazka){
@@ -244,6 +289,26 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    floor=upstairs
   }
   const near=free?nearest():-1
+  const outdoors=free&&feet.z>0&&Math.abs(feet.y)<2
+  if(outdoors&&recipient<0&&(rest-=dt)<=0){
+   event=event<0?Math.floor(Math.random()*4):(event+1+Math.floor(Math.random()*3))%4
+   recipient=event;remaining=90;announced=false
+  }
+  locals.forEach(({actor,walk},j)=>{
+   walk(dt,near===13+j||waiting===actor,feet)
+   actor.userData.wave=outdoors&&recipient===j&&actor.position.distanceToSquared(feet)<100&&clock%5<1.6
+  })
+  if(recipient>=0){
+   if(outdoors)remaining-=dt
+   pointEvent()
+   if(remaining<=0){
+    finishEvent()
+    if(canSpeak)say('Osiedle','Koniec czasu. Sąsiedzi już to załatwili.')
+   }else if(outdoors&&!announced&&canSpeak&&clock>nextVoice){
+    say('Osiedle',eventGoal[0]+' · Cele → Prowadź')
+    announced=true;nextVoice=clock+8
+   }
+  }
   const distance=darek.position.distanceToSquared(feet)
   if(distance<18**2){
    const visitor=feet.z>0&&distance<5**2
@@ -335,7 +400,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
     m.userData.lean=-.55*Math.sin(Math.PI*recoil[i]/.65)
     m.userData.squat=.6*Math.sin(Math.PI*recoil[i]/.65)
    }
-   if(i>=10)m.userData.sip=(clock+i*3.1)%11<1.75&&near!==i
+   if(i>=10&&i<13)m.userData.sip=(clock+i*3.1)%11<1.75&&near!==i
    const dist=m.position.distanceTo(feet)
    m.visible=dist<54
    labels[i].visible=dist<8&&dist>2.25;labels[i].scale.set(1.52,.3,1).multiplyScalar(clamp(dist*.22,.43,1))
@@ -346,7 +411,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {goals,update,talk,encounter,
+ return {eventGoal,goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
   get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},
@@ -357,5 +422,5 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    if(residents[i]===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95)return 'Podnieś kredę'
    return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]
   },
-  get state(){return {goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
+  get state(){return {eventGoal,goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

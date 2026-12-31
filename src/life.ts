@@ -301,9 +301,15 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   }
   dial.oninput=draw;draw();dial.focus();timer=window.setInterval(draw,120)
  }
+ let streetEvent:Goal|undefined
+ let tracking=false
  function journal(){
+  const quick:[string,()=>void][]=[]
+  if(streetEvent?.[0])quick.push([streetEvent[0]+' · Prowadź',()=>{tracking=true;close();toast('Śledzisz wydarzenie') }])
+  if(tracking)quick.push(['Wróć do poprzedniego celu',()=>{tracking=false;close()}])
+
   page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'. '+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
-  goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1))
+  quick.concat(goals.map(([name],i)=>[(i>=5&&i<5+locals.length?(progress.done.includes(i-5)?'✓ ':'')+name+' · '+locals[i-5]![4]:name),()=>{tracking=false;target=i;close();toast('Cel: '+name)}] as [string,()=>void]).filter((_,i)=>i!==djGoal||progress.tape===1)))
  }
  function action(closer=Infinity){
   if(ride)return 'Zsiądź'
@@ -426,7 +432,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}
@@ -436,7 +442,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   reward(){progress.cash+=5;progress.xp[0]=Math.min(5,progress.xp[0]!+1);save()},
   rideBike(){ride=true},release(){if(ride&&!sharedBike){goals[4]![1]=feet.x;goals[4]![2]=feet.z}ride=seat=false},toggle:()=>{muted=!muted;play(active)},
   get riding(){return ride},get sitting(){return seat},get bench(){return bench()},get hidden(){return hidden},
-  get boost(){return progress.xp[0]!* .25},get goal():[string,number,number]{return hidden>=0&&target===7?[dist(spots[hidden]![0],spots[hidden]![1])<7?'Gorąco!':dist(spots[hidden]![0],spots[hidden]![1])<16?'Ciepło…':'Szukaj Darka',Math.round(spots[hidden]![0]/20)*20,Math.round(spots[hidden]![1]/20)*20]:goals[target]!},get bike(){return goals[4]!},
+  get boost(){return progress.xp[0]!* .25},get goal():[string,number,number]{if(tracking&&streetEvent?.[0])return streetEvent;tracking=false;return hidden>=0&&target===7?[dist(spots[hidden]![0],spots[hidden]![1])<7?'Gorąco!':dist(spots[hidden]![0],spots[hidden]![1])<16?'Ciepło…':'Szukaj Darka',Math.round(spots[hidden]![0]/20)*20,Math.round(spots[hidden]![1]/20)*20]:goals[target]!},get bike(){return goals[4]!},
   get musicTime(){return song.paused?undefined:song.currentTime},
   get musicState(){return {roofLevel,windowLevel,paused:song.paused,spatial:!!mix,time:song.currentTime}},
   update:updateMusic}
