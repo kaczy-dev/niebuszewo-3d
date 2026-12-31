@@ -11,7 +11,9 @@ import {cabinets,station} from './arcade'
 import {guardPatrol} from './guardPatrol'
 import {repay,lineUp,pubDesk} from './ankaQueue'
 import {locals,spots,pubGuests} from './pub'
-import {resolveDeed,type Relations,type Deed} from './social'
+import {encounters} from './encounters'
+import {readStories,offer as offerStory,decide,memory} from './stories'
+import {recall,resolveDeed,type Relations,type Deed} from './social'
 import {gameStorage} from './save'
 import {createSociety,society} from './society'
 
@@ -48,16 +50,18 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const fresh=()=>({loan:0,due:0,collection:0,queue:0,anka:readAnka(),receiptClues:0,goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const fresh=()=>({stories:readStories(),loan:0,due:0,collection:0,queue:0,anka:readAnka(),receiptClues:0,goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
  const guard=guardPatrol()
+ let storyDelay=16
  let progress=fresh()
  function refresh(){
+  storyDelay=16
   guard.reset()
   progress=fresh()
   hidden=job=-1;target=0
   try{
    const data=JSON.parse(gameStorage.getItem('osiedle96')||'{}')
-   progress={...progress,...data,anka:readAnka(data?.anka)}
+   progress={...progress,...data,stories:readStories(data?.stories),anka:readAnka(data?.anka)}
    // Older visits tracked only the shop debt and Darek's favour.
    // The old antenna value belongs to the TV in flat 37, not the landing.
    progress.society={...createSociety(),darek:progress.galazka,debt:progress.debt,...data?.society}
@@ -152,7 +156,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    save();npc.react(deed)
    page(name,line+status(),[['Wróć na osiedle',close]])
   }
-  page(name,(debt?'Masz do oddania '+debt+' zł.':'Jak się zachowasz?')+status(),[
+  page(name,(remember(name)||'Jak się zachowasz?')+status(),[
    ['Porozmawiaj',()=>{close();npc.talk()}],
    [debt?'Oddaj '+debt+' zł':'Pomóż z zakupami',()=>act('help')],
    ['Okradnij',()=>act('steal')],['Oszukaj',()=>act('lie')],
@@ -350,9 +354,64 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  }
  let streetEvent:Goal|undefined
  let tracking=false
+ function remember(name:string){return recall(progress.relations,name,progress.rep)}
+ function streetStory(dt:number){
+  const s=progress.stories
+  if(s.active!==-1||storyDelay===Infinity)return
+  storyDelay-=dt
+  if(storyDelay>0)return
+  if(!offerStory(s)){storyDelay=Infinity;return}
+  save()
+  toast(locals[Number(s.active)]![0]+' ma sprawę · Cele → Prowadź')
+ }
+ function visit(id:number,note=''){
+  const e=encounters.find(e=>e.npc===id)
+  const name=locals[id]![0]
+  const choices:[string,()=>void][]=[]
+  const s=progress.stories
+  const settle=(kind:'help'|'exploit'|'repair')=>{
+   const cash=progress.cash,rep=progress.rep
+   if(!decide(progress,id,kind))return
+   if(kind!=='repair')storyDelay=30+Math.random()*45
+   save()
+   const change=(n:number)=>n>0?'+'+n:String(n)
+   visit(id,'<b>'+change(progress.cash-cash)+' zł · Reputacja '+change(progress.rep-rep)+'</b><br>')
+  }
+  let text=memory(progress,id)
+  if(e&&s.active===id){
+   text='<b>'+e.title+'</b><br>'+e.story+'<br>'+(progress.rep>=3?e.trusted:progress.rep<=-3?e.wary:'')
+   choices.push([e.help,()=>settle('help')])
+   if(progress.rep> -3)choices.push([e.exploit,()=>settle('exploit')])
+   else text+='<br>Brak zaufania · sąsiad pilnuje pieniędzy.'
+  }else if(s.results[id]==='exploit'){
+   if(progress.cash>=3)choices.push(['Oddaj 3 zł i przeproś',()=>settle('repair')])
+   else text+='<br>Wróć z 3 zł, żeby wyrównać rachunek.'
+  }
+  choices.push([locals[id]![4],begin],['Może później',close])
+  page(name,note+(text?text+'<br><br>':'')+(s.active===id?'Możesz też wrócić do tej sprawy później.':intro[id]!),choices)
+ }
+ function storyLog(){
+  const entries:[string,()=>void][]=[]
+  for(const {npc,title} of encounters){
+   const outcome=progress.stories.results[npc]
+   if(!outcome)continue
+   const label=outcome==='help'?'Pomoc':outcome==='repair'?'Pogodzeni':'Do oddania 3 zł'
+   entries.push([locals[npc]![0]+' · '+label,()=>{
+    tracking=false;target=5+npc;close();toast(title+' · '+locals[npc]![0])
+   }])
+  }
+  entries.push(['Wróć do celów',journal])
+  page('Sąsiedzkie sprawy','Reputacja · '+progress.rep+'<br>Wybierz osobę, żeby wyznaczyć trasę. Jeśli chcesz przeprosić, zabierz ze sobą 3 zł.',entries)
+ }
  function journal(){
   const quick:[string,()=>void][]=[]
   if(streetEvent?.[0])quick.push([streetEvent[0]+' · Prowadź',()=>{tracking=true;close();toast('Śledzisz wydarzenie') }])
+  if(progress.stories.active<0&&offerStory(progress.stories))save()
+  const e=encounters.find(e=>e.npc===progress.stories.active)
+  if(e)quick.push([locals[e.npc]![0]+' · '+e.title+' · Prowadź',()=>{
+   tracking=false;target=5+e.npc;close();toast(e.title+' · '+locals[e.npc]![0])
+  }])
+  if(progress.stories.last!==-1)quick.push(['Sąsiedzkie sprawy',storyLog])
   if(tracking)quick.push(['Wróć do poprzedniego celu',()=>{tracking=false;close()}])
 
   page('Osiedlowe sprawy','<div class="skills">'+titles.map((s,i)=>s+' '+progress.xp[i]+'/5').join(' · ')+'</div>Sprint zwiększa prędkość biegu. Celność i rytm poszerzają pola trafień w pubie. Portfel '+progress.cash+' zł · Reputacja '+progress.rep+' · Batoniki '+progress.goods+'<br>'+receipt()+'<br>'+(progress.antenna===1?'Dostrój TV w mieszkaniu 37 na 9. piętrze. ':'')+(progress.letter===1?'Oddaj list Leonowi na 4. piętrze. ':'')+'Wybierz cel na mapie.',
@@ -422,7 +481,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
     ['Weź kopertę',()=>{progress.collection=2;save();close();toast('Zanieś kopertę Fiszowi do pubu.')}],['Zagraj z Mirkiem',begin]
    ])
    else if(job===2&&hidden>=0){hidden=-1;target=0;finish(true,'Darek: „Widziałeś mnie? To przez te odblaski od mamy!”')}
-   else page(locals[job]![0],intro[job]!,[[locals[job]![4],begin],['Może później',close]])
+   else visit(job)
   }return true
  }
  function play(value:boolean){
@@ -504,7 +563,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(Number.isInteger(v.target)&&goals[v.target])target=v.target
   if(Number.isInteger(v.hidden)&&spots[v.hidden]){hidden=v.hidden;job=2}
  }
- return {guard,get late(){return progress.loan>0&&Date.now()>=progress.due},capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {streetStory,remember,guard,get late(){return progress.loan>0&&Date.now()>=progress.due},capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

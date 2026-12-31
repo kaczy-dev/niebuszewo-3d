@@ -263,3 +263,9 @@ Podejdź do Basi. W kolejce omiń koszyk z wolnej strony lub poczekaj. Zakupy za
 Po terminie pożyczki u Fisza Gienek rusza za graczem na osiedlu. Gdy podejdzie, porozmawiaj z nim i oddaj pieniądze, w razie potrzeby w ratach. Po pełnej spłacie wraca do pubu. Za zakupy na zeszyt w ANCE odpowiada wyłącznie Basia.
 
 W ANCE przy kasie wybierz „Podejrzany paragon”. W pubie porozmawiaj z Fiszem i wybierz „Zlecenie · Rita i Iza”. Oba zadania pamiętają postęp.
+
+## Sąsiedzkie sprawy
+
+Podczas spaceru pojawia się jedna z pięciu losowych spraw. Możesz też otworzyć Cele (Q) i wybrać imię sąsiada z przyciskiem „Prowadź”. Nierozstrzygnięta sprawa czeka po wyjściu z gry. Po pierwszym wyborze w Celach znajdziesz „Sąsiedzkie sprawy” z drogą do każdej poznanej osoby.
+
+Za pomoc dostajesz 2 punkty reputacji oraz 2 zł (3 zł od reputacji +3). Oszustwo przynosi 3 zł i kosztuje 3 punkty reputacji. Przy reputacji −3 lub niższej sąsiedzi pilnują pieniędzy. Oddanie 3 zł i przeprosiny przywracają 2 punkty. Każdą z pięciu historii można rozstrzygnąć raz na zapis świata.

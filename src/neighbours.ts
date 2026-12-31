@@ -273,6 +273,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   })
   return best
  }
+ let recall:(name:string)=>string=()=>''
  function talk(){
   const i=nearest()
   if(i<0)return false
@@ -319,6 +320,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    truce=3;reward()
    line='Do ósmej gramy, potem oglądamy! Masz piątaka.'
   }
+  if(conversations[i].includes(line)&&visits[i]%2===1)line=recall(names[i])||line
   say(names[i],line);nextVoice=clock+7
   return true
  }
@@ -491,7 +493,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   }
   rest=Math.max(2,Math.min(32,(v.rest||6)-seconds))
  }
- return {capture,restore,train,eventGoal,goals,update,talk,encounter,
+ return {bindRecall(fn:typeof recall){recall=fn},capture,restore,train,eventGoal,goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
   get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},

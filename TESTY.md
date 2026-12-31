@@ -228,3 +228,7 @@ Pomiar przed zmianą i po niej zaokrąglono do ms. Kolejne uruchomienia podają 
 ## Patrol i zadania klientów
 
 179 testów. tools/anka.mjs obejmuje również rozwiązanie zagadki paragonu, ratowanie kasety, drugą pożyczkę, pościg od pubu do punktu (-12, 8), spłatę na ulicy oraz kontrolę zapisu po przeładowaniu. Testy guardPatrol.test.ts sprawdzają także patrol bez długu, przeszkodę, zmianę celu oraz przerwanie pościgu.
+
+## Pamięć sąsiadów
+
+tools/stories.mjs przechodzi pięć zdarzeń w losowej kolejności w emulacji 390 × 844. Sprawdza brak opcji oszustwa przy niskiej reputacji, wspomnienie po odświeżeniu, nawigację przez Sąsiedzkie sprawy i przeprosiny. tools/events.mjs sprawdza istniejące dostawy. Testy jednostkowe obejmują starsze zapisy relacji i jednorazowe nagrody.

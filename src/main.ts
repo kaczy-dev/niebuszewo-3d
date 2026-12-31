@@ -195,6 +195,7 @@ async function init(){
  yard.halls.bindSociety(city.community)
  const party=newYear(scene,feet)
  city.setEvent(yard.neighbours96.eventGoal)
+ yard.neighbours96.bindRecall(city.remember)
  city.addGoals([partyGoal,...yard.neighbours96.goals])
  let oldPeriod=0,oldView=0
  function beginParty(){
@@ -1132,6 +1133,7 @@ async function init(){
   }
   updateClub(feet,clock,city.hidden,yaw,delta,guard)
   updateShop(feet,delta)
+  if(playing&&!prepareOnly&&!entry&&!inside()&&!fleet.moving&&!city.riding&&!sport.playing&&!night.active&&!party.active&&!climate.active&&notice<=0&&Math.abs(feet.x)<90&&Math.abs(feet.z)<90)city.streetStory(delta)
   city.update(rig.heading)
   updateFlat(feet,city.antenna===2,clock)
   fiszu.visible=!entry&&feet.y<4&&fiszu.position.distanceToSquared(feet)<19**2
