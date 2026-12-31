@@ -1,3 +1,5 @@
+import {addGrain} from './yardPaint'
+import {yardPainter} from './yardPainter'
 import {elevation} from './panels'
 import {breeze} from './breeze'
 import {spatialBatches,withinDetail} from './visibility'
@@ -25,32 +27,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     t.colorSpace=THREE.SRGBColorSpace
     return t
   }
-  function grit(c:Pen,s:number,amount:number){
-    const img=c.getImageData(0,0,s,s),data=img.data
-    // Keep the generator local for the full scan. Advance twice even on
-    // cutout pixels so subsequent trees retain their original coordinates.
-    let state=seed
-    const scale=amount/4294967296
-    for(let i=0;i<data.length;i+=4){
-      const a=(Math.imul(state,1664525)+1013904223)>>>0
-      state=(Math.imul(a,1664525)+1013904223)>>>0
-      if(!data[i+3])continue
-      const f=(a+state-4294967296)*scale
-      data[i]+=f;data[i+1]+=f;data[i+2]+=f
-    }
-    seed=state
-    c.putImageData(img,0,0)
-  }
-  function mottled(c:Pen,s:number,color:string){
-    c.fillStyle=color;c.fillRect(0,0,s,s)
-    for(let i=0;i<3500;i++){
-      const r=rand()**3*60+2
-      const x=rand()*s,y=rand()*s
-      const g=c.createRadialGradient(x,y,0,x,y,r)
-      g.addColorStop(0,rand()<.52?'#35271216':'#ffffef17');g.addColorStop(1,'#ffffff00')
-      c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
-    }
-  }
+  function grit(c:Pen,s:number,amount:number){seed=addGrain(c,s,amount,seed)}
+  const painter=yardPainter()
   // Three shared material pairs for every road, path and lawn on the estate.
   function groundMaterial(id:string,roughness:number,strength:number){
     return new THREE.MeshStandardMaterial({
@@ -61,13 +39,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   const asphalt=groundMaterial('asphalt_02',.87,.63)
   const paving=groundMaterial('concrete_pavement_02',.92,.68)
   for(const mat of [grass,asphalt,paving])mat.userData.dryRoughness=mat.roughness
-  const concrete=texture(512,(c,s)=>{
-    mottled(c,s,'#ede7da')
-    for(let i=0;i<600;i++){
-      c.fillStyle='#44331d0d';c.fillRect(rand()*s,rand()*s,rand()*11,rand()*180)
-    }
-    grit(c,s,34)
-  })
+  const concrete=texture(512,c=>{seed=painter.draw(c,512,seed)})
   const shade=texture(128,(c,s)=>{
     const g=c.createRadialGradient(64,64,1,64,64,64)
     g.addColorStop(0,'#1c150ccd');g.addColorStop(.6,'#28190667');g.addColorStop(1,'#18120000')
@@ -625,14 +597,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   function playground(){
     const blue=0x31798c,red=0xb24932,yellow=0xe6b24e,iron=0x49453d
     const pipe=new THREE.CylinderGeometry(.5,.5,1,8)
-    const sand=new THREE.MeshStandardMaterial({map:texture(256,(c,s)=>{
-      mottled(c,s,'#d7b677')
-      for(let i=0;i<800;i++){
-        c.fillStyle=pick(['#60381c68','#80573661','#fff5c3a9'])
-        c.fillRect(rand()*s,rand()*s,rand()*3,rand()*2)
-      }
-      grit(c,s,43)
-    })})
+    const sand=new THREE.MeshStandardMaterial({map:texture(256,c=>{seed=painter.draw(c,256,seed)})})
     // Faded paint on the steel tube A-frames, with concrete footings.
     const x=25.8,z=16
     part(pipe,stone,x,2.54,z,.116,4.52,.116,red,0,0,Math.PI/2)
@@ -1038,5 +1003,5 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       mesh.count=withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,22)?mesh.instanceMatrix.count:0
     }
   }
-  return {lawn:grass,wind,updateDetail,paths}
+  return {yardReady:painter.ready(),lawn:grass,wind,updateDetail,paths}
 }
