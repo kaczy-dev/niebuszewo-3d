@@ -249,3 +249,7 @@ Po wybraniu „Kontynuuj grę” postać wraca do zapisanego miejsca. Zapis nale
 - Aby wrócić do tej samej partii z NPC, zamknij kartę przy stole. „Wstań” świadomie kończy partię.
 - Poza aktywną rozgrywką pora dnia i pogoda mogą się zmienić. Przyjęta dostawa zachowuje limit czasu. Niewykorzystana krótka oferta może wygasnąć.
 - Zapis obejmuje również mecz, nocną obronę, sezonową trasę i pokaz noworoczny. Rozgrywki sieciowe nie podlegają temu mechanizmowi.
+
+## 10. piętro · Pokrywka satelitarna
+
+W klatce 43 porozmawiaj z Ulą na 10. piętrze. Podejdź do pana Władka, wybierz „Pomachaj” i wróć do Uli po 5 zł. Zadanie zapamiętuje etap w lokalnym zapisie.

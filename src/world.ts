@@ -1,3 +1,4 @@
+import {shadowSchedule} from './frameBudget'
 import {cloudMap} from './clouds'
 import {shadowAnchor} from './ground'
 import * as T from 'three'
@@ -59,7 +60,8 @@ export async function environment(scene:T.Scene,mobile:boolean){
  const anchor=shadowAnchor()
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
- let previous=-1,shadowAge=0
+ let previous=-1
+ const refreshShadow=shadowSchedule()
  return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean,gesture=0,peers?:readonly T.Object3D[],shadowInterval=3)=>{
   const resolution=low?1024:2048
   const bounds=sun.shadow.camera
@@ -90,11 +92,11 @@ export async function environment(scene:T.Scene,mobile:boolean){
   const target=sun.target.position
   // Keep the light transform and cached depth map in sync between refreshes.
   sun.shadow.autoUpdate=!low
-  if(!low||changed||resized||dt===0||target.distanceToSquared(camera.position)>1||++shadowAge>=shadowInterval){
+  if(refreshShadow(low,dt,target.distanceToSquared(camera.position),shadowInterval,changed||resized)){
    anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/resolution)
    sun.position.copy(target).add(sunOffset)
    sun.shadow.needsUpdate=true
-   shadowAge=0
+
   }
   bulb.position.set(0,level*2.88+2.42,-2.4)
   torch.position.copy(camera.position);torch.intensity=light?45:0

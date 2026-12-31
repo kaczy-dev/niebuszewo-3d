@@ -106,6 +106,25 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   let call:'idle'|'find'|'report'|'done'='idle'
   let laundry:'waiting'|'dropped'|'found'|'done'='waiting'
   let community:Society|undefined
+  let dish:'idle'|'signal'|'report'|'done'='idle'
+  function dishLine(name:string,manual:boolean){
+    if(name==='Ula'){
+      if(dish==='idle'&&manual)dish='signal'
+      if(dish==='signal')return 'Tata łapie satelitę na pokrywkę. Podejdź do pana Władka i wybierz „Pomachaj”. Sprawdzę obraz!'
+      if(dish==='report'){
+        if(!manual)return 'No i co odebrał tata?'
+        dish='done'
+        reward?.()
+        return 'Wreszcie obraz! '+(reward?'Masz piątaka. ':'')+'Tylko czemu na każdym kanale ty machasz?'
+      }
+      if(dish==='done')return 'Tata czeka na powtórkę. Mama czeka na pokrywkę.'
+    }
+    if(name==='Pan Władek'){
+      if(dish==='signal')return 'Stań tu i pomachaj ręką. Jak złapię obraz, przestanę kręcić pokrywką.'
+      if(dish==='report')return 'Odbiera! Powiedz Uli, że mamy pierwszy kanał. Drugi wymaga patelni.'
+      if(dish==='done')return 'Program lokalny. Bardzo lokalny. Zasięg do windy.'
+    }
+  }
   let aerial:'idle'|'tuning'|'clear'|'done'='idle',steady=0
   function aerialLine(name:string,manual:boolean){
     if(name!=='Pan Janek')return
@@ -244,7 +263,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    const line=aerialLine(name,manual)??laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)??community?.line(name)
+    const line=dishLine(name,manual)??aerialLine(name,manual)??laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)??community?.line(name)
     if(line)say(name,line)
     else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){
@@ -375,6 +394,15 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       lastThump=time;nextReaction=time+4;focusUntil=time+3;nextChat=time+12;greeted=true
       return
     }
+    // A deliberate wave counts even while another subtitle owns the screen.
+    if(hello&&!door&&dish==='signal'&&nearest?.[1]==='Pan Władek'){
+      dish='report'
+      const actor=pool[nearest[0]]
+      actor.waveFrom=time+.2;actor.waveUntil=time+1.65
+      nextReaction=time+4;greeted=true;reply=false;focusUntil=time+3;nextChat=time+12
+      if(canSpeak)say(nearest[1],dishLine(nearest[1],false)!)
+      return
+    }
     if(nearest&&!door&&time>=nextReaction&&(hello||duck)){
       const [slot,name]=nearest
       const actor=pool[slot]
@@ -411,11 +439,12 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     }
   }
   function capture(){
-    return {delivery,tape,delay:Math.max(0,readyAt-time),call,laundry,secretKnown,secretBeat,
+    return {dish,delivery,tape,delay:Math.max(0,readyAt-time),call,laundry,secretKnown,secretBeat,
      knockAge:time-(lastKnock.get(13)??time-5)}
   }
   function restore(v:ReturnType<typeof capture>){
     if(!v)return
+    dish=['signal','report','done'].includes(v.dish)?v.dish:'idle'
     if(Number.isInteger(v.delivery)&&v.delivery>=0&&v.delivery<=3)delivery=v.delivery
     if(['idle','borrow','rewind','return','done'].includes(v.tape))tape=v.tape
     if(Number.isFinite(v.delay))readyAt=time+Math.min(3,Math.max(0,v.delay))
@@ -437,6 +466,9 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     waitFor(actor?:T.Group){selected=actor&&approach.includes(actor)?actor:undefined},
     get action(){
       if(door)return 'Zapukaj · '+door
+      if(nearest?.[1]==='Pan Władek'&&dish==='signal')return 'Pomachaj'
+      if(nearest?.[1]==='Pan Władek'&&dish==='report')return 'Wróć do Uli'
+      if(nearest?.[1]==='Ula'&&dish==='report')return 'Zdaj relację'
       if(nearest?.[1]==='Pan Janek'){
         if(aerial==='clear')return 'Obraz 100%'
         if(aerial==='tuning')return steady>0?'Sygnał '+Math.floor(steady*10)*5+'%':'Kucnij · 2 s'

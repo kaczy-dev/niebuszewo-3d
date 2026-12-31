@@ -305,3 +305,42 @@ it('keeps hallway errands and the remaining rewind time through a reload',()=>{
  copy.restore(hall.capture())
  expect(copy.capture()).toMatchObject({delivery:2,laundry:'dropped',tape:'return',delay:2.5,call:'report',secretKnown:true})
 })
+
+it('accepts a fresh wave for Ula’s satellite test on floor ten and pays once across reloads',()=>{
+ const feet=new Vector3(1.31,28.8,-1),reward=vi.fn(),say=vi.fn()
+ const make=()=>landing(new Scene(),feet,say,reward)
+ let hall=make()
+ const reload=()=>{
+  const saved=JSON.parse(JSON.stringify(hall.capture()))
+  hall=make()
+  hall.restore(saved)
+ }
+ const stand=(x:number,wave=false,canSpeak=false)=>{
+  feet.x=x
+  hall.update(.1,true,canSpeak,wave)
+ }
+ stand(1.31,false,true)
+ expect(hall.capture().dish).toBe('idle')
+ hall.talk()
+ expect(hall.capture().dish).toBe('signal')
+ reload()
+ stand(1.31,true)
+ stand(-1.43,true)
+ expect(hall.capture().dish).toBe('signal')
+ stand(-1.43)
+ say.mockClear()
+ stand(-1.43,true)
+ expect(say).not.toHaveBeenCalled()
+ expect(hall.capture().dish).toBe('report')
+ reload()
+ stand(1.31,false,true)
+ expect(reward).not.toHaveBeenCalled()
+ expect(hall.action).toBe('Zdaj relację')
+ hall.talk()
+ expect(say).toHaveBeenLastCalledWith('Ula',expect.stringContaining('piątaka'))
+ reload()
+ stand(1.31)
+ hall.talk()
+ expect(hall.capture().dish).toBe('done')
+ expect(reward).toHaveBeenCalledTimes(1)
+})

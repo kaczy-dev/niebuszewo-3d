@@ -494,7 +494,7 @@ async function init(){
  const elevator=lift(()=>{menu(true);el('#menu').hidden=true;pauseAudio(false)},run,n=>{
   if(n===12)return enterRoof()
   warp(2.22,n*floorHeight,-2.03,Math.PI/2)
-  notify(n===7?'Piętro 7 · Domówka w mieszkaniu 29':n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
+  notify(n===10?'Piętro 10 · Ula i pan Władek':n===7?'Piętro 7 · Domówka w mieszkaniu 29':n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
  },height=>{feet.y=height})
  let lights43=0,stories43=0,duetUntil=0
  function openTable(kind:'Karty'|'Szachy'|'Bilard'){
@@ -613,6 +613,17 @@ async function init(){
  }
  function hallTalk(use:boolean){
   const name=yard.halls.action
+  if(name==='Pomachaj'){
+   if(use){
+    gesture=1;gestureUntil=clock+2
+    if(!rig.mode){rig.select(1);pitch=-.17}
+   }
+   return name
+  }
+  if(name==='Wróć do Uli'){
+   if(use)notify('Ula czeka po drugiej stronie korytarza')
+   return name
+  }
   if(name==='Pan Janek'&&!city.antenna){
    if(use)city.janek()
    return 'Pan Janek'

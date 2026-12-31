@@ -191,3 +191,16 @@ Zbyt mała próba do ustalenia trwałej poprawy startu. Testy z katalogu tools w
 - node tools/tablesOnline.mjs — dwa konteksty przeglądarki połączyły się przez PeerJS, wymieniły ruchy przy trzech stołach i rozegrały początek rewanżów.
 
 Do weryfikacji pozostają fizyczne telefony, nagłe zakończenie procesu aplikacji, pełne przejście pieszo bez skrótów i porównanie architektury z materiałami historycznymi. Testy używają też przenoszenia postaci do wybranych punktów.
+
+## Pokrywka satelitarna i odświeżanie cieni
+
+165 testów jednostkowych. Test node tools/dish43.mjs sprawdza rozmowę, gest, przeładowanie strony i pojedynczą wypłatę. Używa dotyku w Chrome oraz przeniesienia do postaci na 10. piętrze.
+
+Trzy lokalne próby przed i po zmianie, widok 390 × 844, WebGL 2, TRACE_GL=1. Najdłuższe klatki z pierwszych 20 po zmianie widoku, w ms.
+
+| Widok | Przed | Po |
+|---|---|---|
+| Elewacja | 47, 26, 39 | 46, 28, 25 |
+| Drzewa | 30, 41, 49 | 34, 34, 33 |
+
+Zmiana ogranicza częstotliwość przeliczania cieni przy nieruchomej kamerze. W ruchu pozostaje dotychczasowy rytm. To krótka próba w emulacji, bez potwierdzenia na urządzeniach fizycznych.

@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {AlwaysDepth,Mesh,MeshStandardMaterial,PlaneGeometry,Vector3} from 'three'
 import {groundLayer,shadowAnchor,shadeUV} from './ground'
-import {frameBudget} from './frameBudget'
+import {frameBudget,shadowSchedule} from './frameBudget'
 
 it('paints lawns, snow, streets and paths between sky and solids',()=>{
  let order=-5
@@ -78,4 +78,16 @@ it('reduces distant vegetation and shadow updates only after sustained pressure'
  for(let i=0;i<6;i++)b.sample(58)
  expect(b.foliageRange).toBe(1)
  expect(b.shadowInterval).toBe(3)
+})
+
+it('refreshes distant jumps immediately and bounds stale mobile shadows',()=>{
+ const next=shadowSchedule()
+ expect(next(true,0,0,3,false)).toBe(true)
+ for(let i=0;i<5;i++)expect(next(true,1/60,.01,3,false)).toBe(false)
+ expect(next(true,1/60,.01,3,false)).toBe(true)
+ expect(next(true,1/60,2,3,false)).toBe(false)
+ expect(next(true,1/60,18,3,false)).toBe(true)
+ expect(next(true,.13,0,3,false)).toBe(true)
+ expect(next(true,.01,0,3,true)).toBe(true)
+ expect(next(false,.01,0,3,false)).toBe(true)
 })

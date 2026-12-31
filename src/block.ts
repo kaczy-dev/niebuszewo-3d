@@ -449,9 +449,13 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         for(const right of [false,true]){
           const width=variant===1?(right?70:61):(right?68:47)
           const cloth=c.createLinearGradient(0,0,width,0)
-          for(let x=0;x<=width;x++){
+          // Four samples around each fold are enough at mobile texture size.
+          // Alternate reflected light with cooler self-shadow in the pleats.
+          const steps=Math.ceil(width/2)
+          for(let n=0;n<=steps;n++){
+            const x=width*n/steps
             const fold=Math.sin(.49*x+.7*Math.sin(.21*x))
-            cloth.addColorStop(x/width,'rgba(255,244,218,'+(.59+.27*fold)+')')
+            cloth.addColorStop(n/steps,fold<-.55?'#71686058':fold>.65?'#fff5dcdf':fold>0?'#f6ead7ad':'#d7c8b47d')
           }
           c.save()
           c.fillStyle=cloth
@@ -459,13 +463,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           c.translate(origin,0)
           c.scale(sign,1)
           if(variant===1){
-            for(let y=0;y<188;y+=2){
-              const pinch=Math.sin(y/188*Math.PI)**2*.54
-              c.save()
-              c.scale(1-pinch,1)
-              c.fillRect(0,y,width,2)
-              c.restore()
+            // Four physical pixels per strip in the full-size pane.
+            // Avoid pushing a canvas state per scanline. At 75% resolution
+            // each strip remains pixel-aligned, without translucent seams.
+            for(let y=0;y<188;y+=4){
+              const pinch=Math.sin((y+2)/188*Math.PI)**2*.54
+              c.setTransform(interiorScale*sign*(1-pinch),0,0,interiorScale,origin*interiorScale,0)
+              c.fillRect(0,y,width,4)
             }
+            c.setTransform(interiorScale*sign,0,0,interiorScale,origin*interiorScale,0)
             c.fillStyle='#8c6543';c.fillRect(0,92,width*.48,5)
             c.fillStyle='#debe82';c.fillRect(0,93,width*.48,1)
           }else c.fillRect(0,0,width,188)
@@ -477,6 +483,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         for(let x=0;x<256;x+=3)c.fillRect(x,0,1,173+6*Math.cos(x*.17))
         for(let y=3;y<172;y+=5)c.fillRect(0,y,256,1)
       }
+      // Inset reveals catch light along the left edge and lower sill.
+      // Keep them in the existing pane map, behind the glass reflection.
+      for(const right of [false,true]){
+        const x=right?256:0,dx=right?-11:13
+        c.fillStyle=right?'#161c2080':'#efe7d853'
+        c.beginPath();c.moveTo(x,0);c.lineTo(x+dx,12)
+        c.lineTo(x+dx,181);c.lineTo(x,192);c.closePath();c.fill()
+      }
+      c.fillStyle='#efe4d361'
+      c.beginPath();c.moveTo(13,181);c.lineTo(245,181)
+      c.lineTo(256,192);c.lineTo(0,192);c.closePath();c.fill()
+      c.fillStyle='#201f2070';c.fillRect(13,179,232,2)
       const shade=c.createLinearGradient(0,0,0,28)
       shade.addColorStop(0,'#131d28b8');shade.addColorStop(1,'#131d2800')
       c.fillStyle=shade;c.fillRect(0,0,256,28)

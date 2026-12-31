@@ -18,3 +18,17 @@ export function frameBudget(){
   }
  }
 }
+
+// A camera orbit should not force a full sun pass on every frame.
+// Keep the original cadence while walking and a bounded refresh for idle NPCs.
+export function shadowSchedule(){
+ let age=0,frames=0
+ return (low:boolean,dt:number,distanceSq:number,interval:number,force:boolean)=>{
+  age+=dt
+  frames++
+  const still=distanceSq<.04
+  if(low&&!force&&dt>0&&distanceSq<16&&age<.125&&frames<(still?Math.max(6,interval):interval))return false
+  frames=age=0
+  return true
+ }
+}
