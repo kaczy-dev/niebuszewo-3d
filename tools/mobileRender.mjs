@@ -28,6 +28,15 @@ try{
  await p.goto((process.argv[2]||'http://127.0.0.1:4189')+'/?qa=1&gl=1&profile=1',{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined,null,{timeout:60000})
 
+ if(server){
+  const boot=await p.evaluate(()=>({
+   wasm:performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.wasm')).map(r=>r.initiatorType),
+   marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('boot-')).map(m=>[m.name,Math.round(m.startTime)])
+  }))
+  console.log('boot',boot)
+  assert.deepEqual(boot.wasm,['link'],'Rapier should reuse the single preloaded binary')
+ }
+
  const shaderErrors=[]
  p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|wgsl/i.test(m.text()))shaderErrors.push(m.text())})
 

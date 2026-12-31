@@ -48,6 +48,27 @@ export function connectMusic(song:HTMLAudioElement){
   }
 }
 
+function stairReverb(c:AudioContext){
+  if(room)return room
+  // Short, asymmetric early reflections followed by a diffuse stairwell tail.
+  const impulse=c.createBuffer(2,Math.floor(c.sampleRate*.61),c.sampleRate)
+  for(let ear=0;ear<2;ear++){
+    const channel=impulse.getChannelData(ear)
+    for(let i=Math.floor(c.sampleRate*.023);i<channel.length;i++)
+      channel[i]=random(-.026,.026)*Math.exp(-11*i/c.sampleRate)
+    for(const [delay,gain] of [[.011,.36],[.024,.23],[.041,.19],[.068,.15],[.107,.11]])
+      channel[Math.round(c.sampleRate*(delay+ear*.003*random(-1,1)))]=gain
+  }
+  room=c.createConvolver()
+  room.normalize=false
+  room.buffer=impulse
+  const damp=c.createBiquadFilter()
+  damp.frequency.value=3100
+  damp.Q.value=-3
+  room.connect(damp).connect(master)
+  return room
+}
+
 export function unlock(){
   if(!context){
     const c=context=new AudioContext()
@@ -57,23 +78,6 @@ export function unlock(){
     noise=c.createBuffer(1,c.sampleRate*5,c.sampleRate)
     const data=noise.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=random(-1,1)
-
-    // Short, asymmetric early reflections followed by a diffuse stairwell tail.
-    const impulse=c.createBuffer(2,Math.floor(c.sampleRate*.61),c.sampleRate)
-    for(let ear=0;ear<2;ear++){
-      const channel=impulse.getChannelData(ear)
-      for(let i=Math.floor(c.sampleRate*.023);i<channel.length;i++)
-        channel[i]=random(-.026,.026)*Math.exp(-11*i/c.sampleRate)
-      for(const [delay,gain] of [[.011,.36],[.024,.23],[.041,.19],[.068,.15],[.107,.11]])
-        channel[Math.round(c.sampleRate*(delay+ear*.003*random(-1,1)))]=gain
-    }
-    room=c.createConvolver()
-    room.normalize=false
-    room.buffer=impulse
-    const damp=c.createBiquadFilter()
-    damp.frequency.value=3100
-    damp.Q.value=-3
-    room.connect(damp).connect(master)
 
     if(backgroundAudio)startBeds(c)
   }
@@ -130,7 +134,7 @@ export function sound(kind:'step'|'ball'|'door'|'bird'|'lift'|'arrival'|'rocket'
   if(kind==='step'){foot=-foot;pan+=foot*.12}
   p.pan.value=clamp(kind==='ball'?ballPan:pan)
   p.connect(master)
-  if(inside||indoors)p.connect(room)
+  if(inside||indoors)p.connect(stairReverb(c))
   const variation=random(.88,1.1)
   function layer(delay:number,duration:number,volume:number,hz:number,end?:number,q=.8){
     const start=t+delay,attack=Math.min(.008,duration*.08)
