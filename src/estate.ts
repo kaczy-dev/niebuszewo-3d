@@ -1,3 +1,5 @@
+import {goalSeat} from './goalSeat'
+import {privet,borders} from './privet'
 import {plantBounds} from './plantBounds'
 import {addGrain} from './yardPaint'
 import {yardPainter} from './yardPainter'
@@ -426,8 +428,61 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         phi+.34*roll,(-lift*2.4+.14*lobe)*tilt,(.74*roll+.13*tier)*tilt)
     }
   }
+  // Three silver birches on the grass strip beside the 37–43 footpath.
+  // One shared wrap for white bark, short lenticels and dark peeling scars.
+  const silverMap=texture(128,(c,s)=>{
+    c.fillStyle='#dedbd1';c.fillRect(0,0,s,s)
+    for(let i=1;i<=360;i++){
+      const x=i*71%s,y=i*31%127
+      c.fillStyle=i%13===0?'#423e3a':i%4?'#746f6038':'#fff9ee83'
+      c.fillRect(x,y,2+i%11,i%13===0?2:1)
+      if(i%13===0){
+        c.fillStyle='#62584b'
+        c.fillRect(x+3,y-2,3+i%5,3)
+      }
+    }
+  })
+  silverMap.repeat.set(1,4)
+  const silverBark=new THREE.MeshStandardMaterial({map:silverMap,vertexColors:true,roughness:.93})
+  function birch(x:number,z:number,h:number){
+    const tilt=.095*Math.sin(x*1.12),width=h*.028
+    const dx=Math.cos(tilt)*width*.68-Math.sin(tilt)*h*.62
+    const tint=x< -20?0x9ca99e:0x9aaba9
+    solid(x,h*.24,z,width,h*.48,width)
+    part(bole,silverBark,x-h*.31*Math.sin(tilt),h*.31*Math.cos(tilt),z,width,h*.62,width,0xffffff,0,0,tilt)
+    shadow(x,z,1.08,1.22)
+    canopy(x,z,h*.42,tilt)
+    for(let i=0;i<5;i++){
+      const a=i*2.4+x,top=i===4
+      const spread=top?0:h*(.115+.043*Math.sin(a))
+      const u=x+dx+spread*Math.sin(a),v=z+spread*Math.cos(a)
+      const y=h*(top?.78:.49+.055*i)
+      const joint=.27+i*.064
+      const bx=x+dx*joint/.62-width*.68*(joint/.62)*(1-joint/.62)
+      limb(bx,joint*h,z,u,y,v,width*(top?.54:.38),0xe5dfcf)
+      const w=h*(top?.29:.21),length=h*(top?.55:.4)
+      part(volume,coreMat,u,y,v,w,length,w*.9,tint,a)
+      // Outer foliage hangs below the supporting limb, with the tips
+      // staggered vertically. Reuse the same wind and distance culling.
+      for(let j=0;j<14;j++){
+        const angle=a+j*2.4,t=Math.sin(3*angle),r=w*(.34+.055*t)
+        const lift=.12-j*.026
+        part(spray,foliage,u+r*Math.sin(angle),y+length*lift,v+r*Math.cos(angle),
+          w*.33,length*(.42+.18*t),w*.33,leafTint(tint,lift,t),angle,.25*t,.16*Math.cos(angle))
+      }
+    }
+  }
+  birch(-5,8.5,8.6)
+  birch(-3.48,12.42,9.3)
   function tree(x:number,z:number,h:number){
     if(x>45&&x<67&&z>-19&&z<37||x>51&&x<112&&z>70&&z<106||x<-123&&Math.abs(z-33)<5||x>20&&x<34&&z>39&&z<52)return
+    if((x===-10||x===-33)&&z<10){
+      // Preserve the deterministic layout after replacing two trees.
+      // Original tree used width, tint, five height/yaw pairs and a top yaw.
+      for(let i=0;i<13;i++)rand()
+      birch(x,z,h)
+      return
+    }
     const w=h*(rand()*.41+.43),trunk=h*.042
     const tint=pick([0xc2cb93,0x97ae89,0xb4be94,0xadc2a6,0xe3d894])
     const lean=Math.sin(x*.71+z*.44)
@@ -474,7 +529,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       // contact shading aligned with the actual base of each shrub.
       const growth=Math.sin(x*.84+z*2.7),height=.61+.116*growth+.056*Math.cos(x*3)
       const width=1.48+.12*growth
-      crown(x,height*.397,z+1.6,width,height,pick([0xa9a782,0x78966a,0x9ca771]))
+      const tint=pick([0xa9a782,0x78966a,0x9ca771])
+      if(x> -15.6&&x<9){rand();continue}
+      crown(x,height*.397,z+1.6,width,height,tint)
       shadow(x,z+1.6,width*1.41,width*.91)
     }
   }
@@ -573,6 +630,19 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const p=plank.attributes.position,n=plank.attributes.normal
     if(!n.getZ(i))grainUV.setXY(i,p.getZ(i)+.5,(n.getY(i)?p.getX(i):p.getY(i))+.5)
     else grainUV.setXY(i,.05+p.getX(i)*.055,p.getY(i)+.5)
+  }
+  // Match the old courtyard goal. Leave the line and the net unobstructed.
+  {
+    const {x,z}=goalSeat
+    solid(x,.46,z,2.09,.92,.64)
+    shadow(x,z,3.2,1.55)
+    for(const s of [-1,1]){
+      box(x+s*.8,.2,z,.14,.4,.52,0xb5b0a7,0,stone)
+      box(x+s*.8,.62,z-.25,.07,.69,.05,0x404039)
+    }
+    const tint=new THREE.Color()
+    for(let i=0;i<4;i++)part(plank,slat,x,.433,z+(i-1.5)*.136,.119,.067,2.09,tint.set(0x48705a).multiplyScalar(1.11-.035*i),Math.PI/2+i%2*Math.PI)
+    for(let i=0;i<3;i++)part(plank,slat,x,.65+i*.135,z-.218,.055,.116,2.09,tint.set(0x48705a).multiplyScalar(.93+.062*i),Math.PI/2+i%2*Math.PI)
   }
   function bench(x:number,z:number){
     const sign=Math.sign(x),wood=pick([0x48705a,0x9f4f2f,0x467368])
@@ -851,6 +921,22 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         shadow(x,z+end*.8,1.08,.56)
       }
     }
+  }
+  scene.add(privet())
+  for(const [x,z,bx,bz] of borders){
+    const count=Math.ceil(Math.hypot(bx-x,bz-z)/.64)
+    for(let i=0;i<count;i++){
+      const t=(i+.5)/count
+      shadow(x+(bx-x)*t,z+(bz-z)*t,x===bx?.94:1.55,x===bx?1.55:.94)
+    }
+  }
+  // Ochre globe lights along the pedestrian side of the access road.
+  const globe=new THREE.SphereGeometry(.235,12,8)
+  for(const x of [-14.4,-32.8,-53.5]){
+    part(pole,paint,x,1.97,10.05,.093,3.94,.093,0xb19454)
+    part(pole,paint,x,.22,10.05,.18,.44,.18,0x635c48)
+    part(pole,paint,x,3.91,10.05,.29,.12,.29,0x534b3a)
+    part(globe,lampGlass,x,4.12,10.05,1,1,1,0xf5f2e4)
   }
   // Old tyres planted with marigolds beside the footpaths.
   const tyre=new THREE.TorusGeometry(.298,.096,9,36)

@@ -1,3 +1,4 @@
+import {goalSeat} from './goalSeat'
 import {shotBuffer} from './ballControl'
 import {shotGuide} from './shotGuide'
 import {away,inCellar} from './continuity'
@@ -814,7 +815,7 @@ async function init(){
   if(!sport.playing&&city.interact()){
    if(city.sitting&&insideFlat())pitch=-.08
    else if(city.sitting||city.riding){if(!rig.mode)rig.select(1);pitch=-.19}
-   if(city.sitting)yaw=insideFlat()?-.103:feet.x>0?Math.PI/2:-Math.PI/2
+   if(city.sitting)yaw=insideFlat()?-.103:city.bench===goalSeat.z?Math.PI:feet.x>0?Math.PI/2:-Math.PI/2
    return
   }
   if(!sport.playing&&yard.neighbours96.talk())return
@@ -1126,6 +1127,10 @@ async function init(){
   avatar.userData.pose=city.sitting||climate.sledding?'seat':city.riding?'ride':''
   if(city.sitting){
    if(insideFlat()){avatar.position.set(-13,9*floorHeight+.1,-3.7);avatar.rotation.y=Math.PI}
+   else if(city.bench===goalSeat.z){
+    avatar.position.set(goalSeat.x,.015,goalSeat.z)
+    avatar.rotation.y=0
+   }
    else{
     avatar.position.set(Math.sign(feet.x)*20,.015,city.bench??feet.z)
     avatar.rotation.y=feet.x>0?-Math.PI/2:Math.PI/2

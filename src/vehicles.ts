@@ -55,13 +55,13 @@ export function vehicles(scene:T.Scene,parkingAngle=0){
  }
  chassis.finish(scooter);rims.finish(scooter)
  car.position.set(-51,.035,11.4);car.rotation.y=parkingAngle;scooter.position.set(4,.03,2)
- const goals:Goal[]=[['Samochód',-51,11.4],['KuKirin',4,2],['Rower',2.4,.64]]
+ const goals:Goal[]=[['Samochód',-51,11.4],['KuKirin',4,2],['Rower',1.96,1.45]]
  const models=[car,scooter]
  let index=-1,speed=0,heading=0,steer=0
  // Keep authoritative positions separate from interpolated visuals.
  const states:VehicleState[]=models.map(m=>[-1,m.position.x,m.position.y,m.position.z,m.rotation.y])
  // The bicycle uses the character controller and its own animated rider.
- states.push([-1,2.4,.03,.64,-Math.PI/2])
+ states.push([-1,1.96,.03,1.45,0])
  const reach=[2.45,1.52,1.6]
  function near(p:T.Vector3){
   let nearest=-1,distance=Infinity

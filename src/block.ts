@@ -611,9 +611,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     hues.push(new THREE.Color(tint))
   }
   const dark=0x343936,chrome=0x9b9b8c,ivory=0xe1dcc8,green=0x33564b
-  // Szczecinolog's 2022 view of nos. 37–43: warm render, yellow bays and salmon parapet.
-  const panel=[0xf1dfae,0xf3e7bf,0xf4e4b7,0xf5eac5,0xeee1bc]
-  const peach=0xe29a74,lemon=0xe4dc78
+  // Łucznicza 43, September 2011 reference: lime render, salmon core and olive balconies.
+  const panel=[0xeae6c5,0xeae9cb,0xe5e2c1,0xedeaca,0xe7e5c7]
+  const peach=0xd99b7f,lemon=0xd6da96
   function elevationColor(x:number,f:number){
     const offset=Math.abs(x)>19?1:0
     if(f>=11-offset)return peach
@@ -640,33 +640,33 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   bandContext.fillStyle=recess;bandContext.fillRect(0,0,512,512)
   relief(channel,.52)
   for(const [index,x] of bays.entries()){
-    const band=[0xe9aa88,0xe9a182][index]
+    const band=[0xd89a85,0xdd9c89][index]
     const base=2.61
     box(x,(H+base)/2,depth/2,5.16,H-base,depth,0x857c6e,render)
     box(x,base+.08,depth/2,5.32,.16,depth+.19,0x72685b,stone)
     box(x,H+.13,depth/2,5.41,.28,depth+.32,0xc0b29d,render)
     box(x,H+.26,depth/2,5.52,.07,depth+.4,dark)
     for(const a of [-1,1]){
-      box(x+a*2.52,1.305,1.12,.15,2.61,2.14,0x9b9080,render)
+      box(x+a*2.52,1.305,1.12,.15,2.61,2.14,0xaeb780,render)
       box(x+a*2.52,.18,1.12,.16,.36,2.16,dark,stone)
       // Cap the plinth and reveal the edge of the projecting concrete bay
       // when the entrance is approached along the pavement.
       box(x+a*2.52,.376,1.12,.183,.032,2.19,0x70695e)
       box(x+a*2.52,2.553,1.12,.206,.114,2.235,0x807667,stone)
-      box(x+a*2.52,1.437,2.201,.113,2.091,.022,0xbcae95,render)
+      box(x+a*2.52,1.437,2.201,.113,2.091,.022,0xc0c98e,render)
       box(x+a*2.42,H/2+1.4,depth+.09,.23,H-2.8,.21,ivory,render)
     }
     for(let f=1;f<12;f++){
       const y=f*floorHeight
-      box(x,y+1.43,depth+.03,4.78,2.84,.08,0xc38569,channel)
+      box(x,y+1.43,depth+.03,4.78,2.84,.08,0xd09280,channel)
       for(const a of [-1,1]){
         const tint=new THREE.Color(band).multiplyScalar(.79+.23*age())
         box(x+a*1.73,y+1.43,depth+.12,1.13,2.85,.19,tint.getHex(),channel)
-        box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,f>=10?peach:0xf0d494,render)
+        box(x+a*2.59,y+1.43,1.31,.06,2.85,2.37,f>=10?peach:lemon,render)
       }
-      windowUnit(x,y+1.54,depth+.1,1,1.94,1.92,true)
-      box(x,y+.22,depth+.16,2.28,.39,.11,0x797e74,channel)
-      box(x,y+.024,depth+.19,4.9,.05,.11,dark)
+      windowUnit(x+.39,y+1.5,depth+.1,1,1.42,1.92,true)
+      box(x,y+.22,depth+.16,2.28,.39,.11,band,channel)
+      box(x,y+.024,depth+.19,4.9,.05,.11,0xc68b79)
     }
     // Lift motor rooms and terrestrial TV aerials.
     box(x,H+1.37,-4,4.24,2.15,4.8,peach,render,true)
@@ -720,7 +720,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(s*32.04,H/2,-3.25*i,.016,H,.084,0xbfae8a,render)
     for(let f=1;f<12;f++)
       box(s*32.045,f*floorHeight,-6.5,.022,.073,13,f>10?0xb58a6d:0xb8a885,render)
-    box(s*32.04,.21,-6.5,.038,.42,13,0x897d6a,render)
+    box(s*32.04,.21,-6.5,.038,.42,13,0xa25b42,render)
   }
   for(const side of [-1,1]){
     plaque(side*32.06,26,-6.5,6.1,3.55,['ŁUCZNICZA','37 – 43'],'#234566','#f5eedb',side*Math.PI/2)
@@ -863,6 +863,14 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
     const glazing=stair?(s>0?stairFront:frosted):windows[style%4]
     box(x,y,z+s*.106,w-.04,h-.04,.022,pane,glazing)
+    if(stair&&s===1){
+      // Two horizontal lights separated by a rendered spandrel.
+      box(x,y,z+.145,w+.22,.45,.095,0xd19380,channel)
+      for(const dy of [-.26,.26])box(x,y+dy,z+.134,w+.09,.07,.092,frame)
+      box(x,y-.19,z+.195,w+.26,.045,.089,chrome)
+      box(x,y-h/2-.068,z+.13,w+.28,.068,.37,chrome)
+      return
+    }
     const side=!stair&&(style&4)?-1:1
     // Replacement sashes vary by flat. Keep the meeting rail flush with
     // both the mullion and the jamb using the original two frame instances.
@@ -931,6 +939,20 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   banner.name='TU MIESZKA SZEF OSIEDLA - FISZU'
   banner.receiveShadow=true
   front.add(banner)
+  // Painted address and entrance numeral share one transparent stencil.
+  const lettering=canvasMap(1024,256,c=>{
+    c.fillStyle='#302b27';c.textAlign='center';c.textBaseline='middle'
+    c.font='900 179px Arial';c.fillText('43',128,133,236)
+    c.font='bold 92px Arial';c.fillText('Łucznicza 37-43',640,134,746)
+  })
+  const stencil=new THREE.BufferGeometry()
+  stencil.setAttribute('position',new THREE.Float32BufferAttribute([
+    -1.93,3.98,2.72,-.99,3.98,2.72,-.99,4.92,2.72,-1.93,4.92,2.72,
+    8.06,5.68,.126,11.58,5.68,.126,11.58,6.85,.126,8.06,6.85,.126
+  ],3))
+  stencil.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,.25,0,.25,1,0,1,.25,0,1,0,1,1,.25,1],2))
+  stencil.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
+  front.add(new THREE.Mesh(stencil,new THREE.MeshStandardMaterial({map:lettering,alphaTest:.42,roughness:.97})))
   const flowerShape=new THREE.IcosahedronGeometry(1,0)
   const flowerMat=new THREE.MeshLambertMaterial()
   for(const s of [1,-1]){
@@ -966,7 +988,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           // slim open band between the apron and the galvanised handrail.
           // Sun fading differs per flat without changing the layout seed.
           const fade=((i*19+f*f*7+i*f+3*s)%17)/68
-          const shield=new THREE.Color((i+f*7)%11===0?0xe9e5d4:i%2?0xc3ca54:0xd3d75b)
+          const shield=new THREE.Color((i+f*7)%11===0?0xe9e5d4:i%2?0x99a54c:0xa8b25e)
           box(x,y+.606,z+s*1.52,apronWidth,.76,.082,shield.lerp(fadedPaint,fade),parapet)
           box(x,y+.106,z+s*1.618,3.16,.174,.046,ivory)
           box(x,y+.996,z+s*1.52,2.98,.034,.105,0x99978c)
@@ -1016,7 +1038,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         box(a*1.6,y+1.44,z,3.17,2.85,.11,pick(panel),render)
         windowUnit(a*1.6,y+1.61,z-.074,s,1.88,1.49)
       }
-      for(const a of [-1,1])box(a*17.65,y+.09,z+s*.075,28.74,.18,.06,f?elevationColor(a*17.65,f):dark,render)
+      for(const a of [-1,1])box(a*17.65,y+(f ? .09:.21),z+s*.075,28.74,f ? .18:.42,.06,f?elevationColor(a*17.65,f):0xa25b42,render)
     }
     batch(detail)
     const flowers=new THREE.InstancedMesh(flowerShape,flowerMat,blooms.length)
@@ -1286,7 +1308,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   box(0,2.523,2.978,4.32,.022,.03,0x49493e)
   lamp(2.534,.89)
   for(const a of [-1,1]){
-    box(a*1.65,1.31,.154,1.49,2.62,.142,0xdda480,channel)
+    box(a*1.65,1.31,.154,1.49,2.62,.142,0xaeb886,channel)
     box(a*.947,1.2,.09,.093,2.4,.34,green)
     box(a*1.89,2.295,.905,.089,.092,1.45,green,metal,false,-.35)
     box(a*1.89,2.052,.247,.155,.253,.044,green)
@@ -1323,7 +1345,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const door=new THREE.Group()
   door.position.set(-.9,0,.026)
   scene.add(door)
-  const steel=new THREE.MeshStandardMaterial({color:green,roughness:.5})
+  const steel=new THREE.MeshStandardMaterial({color:0x729e87,roughness:.58})
   const wireMap=canvasMap(256,256,c=>{
     c.fillStyle='#cee1d6a0';c.fillRect(0,0,256,256)
     c.strokeStyle='#25312bd9';c.lineWidth=.85
@@ -1342,8 +1364,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     if(!leaves.has(m))leaves.set(m,[])
     leaves.get(m)!.push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
   }
-  leaf(.9,1.41,0,1.67,1.83,.022,wired)
-  leaf(.9,.26,0,1.79,.5,.067)
+  leaf(.9,1.70,0,1.67,1.24,.022,wired)
+  leaf(.9,.53,0,1.79,1.04,.067)
   for(const y of [.22,1.125,2.19])leaf(.01,y,.063,.056,.147,.053,handle)
   for(const a of [-1,1]){
     leaf(.9,.162,a*.038,1.65,.23,.012,handle)

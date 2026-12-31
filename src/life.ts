@@ -1,3 +1,4 @@
+import {goalSeat} from './goalSeat'
 import {favours} from './favours'
 import {readParcel,available,accept,deliver} from './parcel'
 import {rumour} from './rumours'
@@ -72,7 +73,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   }catch{progress=fresh()}
  }
  refresh()
- const goals:[string,number,number][]=[['Pub uFISZA',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
+ const goals:[string,number,number][]=[['Pub uFISZA',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',1.96,1.45],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
  goals.push(['Oddaj kasetę DJ-owi',-24,18.75],['U Fisza · Irena',-100,45.45],['Neon 96',-104,44.5],['Siódemki',-96,44.5],...vehicles,['Tarczowa',57.1,59.5],['Sosnowa',93.8,194.9],['Graffiti',-9,1.3],['Górka',56,-9],...streetData.doors)
  const intro=[
@@ -88,7 +89,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  ]
  const dist=(x:number,z:number)=>Math.hypot(feet.x-x,feet.z-z,feet.y)
  function nearby(){return locals.findIndex(([,x,z],i)=>i===2&&hidden>=0?dist(spots[hidden]![0],spots[hidden]![1])<2.6:dist(x,z)<2.45)}
- function bench(){return [14,27,37,48].find(z=>dist(Math.sign(feet.x)*20,z)<1.9)}
+ function bench(){return dist(goalSeat.x,goalSeat.z)<1.65?goalSeat.z:[14,27,37,48].find(z=>dist(Math.sign(feet.x)*20,z)<1.9)}
  const save=()=>{try{gameStorage.setItem('osiedle96',JSON.stringify(progress))}catch{toast('Nie udało się zapisać postępu.')}}
  const community=society(()=>progress.society,save)
  const machines=cabinets(box,page,close)
