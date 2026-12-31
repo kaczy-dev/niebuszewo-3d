@@ -35,7 +35,7 @@ export function signalGate(){
    next.set(id,now+signalDuration)
    return true
   },
-  clear(){next.clear()}
+  clear(id?:number){if(id===undefined)next.clear();else next.delete(id)}
  }
 }
 
@@ -43,7 +43,7 @@ export type Meeting={id:number,x:number,z:number,hall:number,until:number}
 type Invitation={id:number,point:Pose,remaining:number}
 export function rendezvous(){
  let current:Meeting|undefined
- let height=0,togetherSince=-1,announced=false
+ let height=0,togetherSince=-1,announced=false,cohort=0
  function present(p:Pose,point:Meeting){
   return p[9]===point.hall&&Math.abs(p[1]-height)<1.6&&(p[0]-point.x)**2+(p[2]-point.z)**2<=9
  }
@@ -70,10 +70,13 @@ export function rendezvous(){
   gathered(players:ReadonlyMap<number,Pose>,ready:ReadonlySet<number>,hostPlaying:boolean,now:number){
    if(!current||now>=current.until||announced)return false
    if(!hostPlaying||players.size<2||!players.has(0)){togetherSince=-1;return false}
+   let members=0
    for(const [id,p] of players){
+    members|=1<<id
     if((id!==0&&!ready.has(id))||!present(p,current)){togetherSince=-1;return false}
    }
-   if(togetherSince<0)togetherSince=now
+   // A late arrival must stay for the full dwell time too.
+   if(togetherSince<0||members!==cohort){togetherSince=now;cohort=members}
    if(now-togetherSince<600)return false
    announced=true
    return true
@@ -109,7 +112,11 @@ export function rendezvous(){
     : distance<=3?'✓':Math.ceil(distance)+' m'
    return ' · ⚑ '+direction+' · '+count+'/'+players.size
   },
-  clear(id?:number){if(id===undefined||current?.id===id)current=undefined}
+  clear(id?:number){
+   if(id===undefined||current?.id===id)current=undefined
+   // A new connection can reuse this slot before the next host tick.
+   if(id!==undefined&&(cohort&(1<<id)))togetherSince=-1
+  }
  }
 }
 
@@ -253,12 +260,12 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    send(link,{type:'move',pose:p,playing:playing()})
   }
  }
- function accept(c:DataConnection){
+ function accept(c:DataConnection,token:number){
   let id=-1,previous=0
-  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
+  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);gate.clear(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
   c.on('close',drop);c.on('error',drop)
   c.on('open',()=>{
-   if(slot!==0){c.close();return}
+   if(token!==attempt||slot!==0){c.close();return}
    id=[1,2,3,4].find(i=>!guests.has(i))??-1
    if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
    guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0,0,-1]);ui()
@@ -335,7 +342,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    if(token!==attempt)return
    const name='niebo96-v7-'+code
    const node=peer=new Peer(host?name:name+'-'+crypto.randomUUID(),{secure:true})
-   node.on('connection',accept)
+   node.on('connection',c=>accept(c,token))
    node.on('error',e=>{
     if(slot>=0&&e.type!=='network'&&e.type!=='server-error')return
     if(slot<0)fail(e.type==='peer-unavailable'?'Nie znaleziono pokoju.':'Nie udało się połączyć. Spróbuj ponownie.')
@@ -346,7 +353,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
     if(host){slot=0;players.set(0,read());ui()}
     else{
      const c=link=node.connect(name,{reliable:true,serialization:'json'})
-     c.on('data',receive)
+     c.on('data',data=>{if(token===attempt&&link===c)receive(data)})
      c.on('close',()=>fail('Rozłączono. Możesz dołączyć ponownie.'))
      c.on('error',()=>fail('Połączenie niedostępne.'))
     }

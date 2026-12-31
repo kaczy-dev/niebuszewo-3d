@@ -133,6 +133,22 @@ export function paintSector(make:(size:number)=>Sheet){
         }
         c.fillStyle='#cecabd';c.fillRect(9,240,238,11)
         c.fillStyle='#514c46';c.fillRect(9,251,238,5)
+        // A striped towel folded over the bare railing. Bake its shadow and
+        // creases into this panel without advancing the layout generator.
+        if(row===1){
+          c.fillStyle='#211a1559';c.fillRect(51,155,66,74)
+          c.fillStyle='#c7bca4';c.fillRect(46,149,66,76)
+          c.fillStyle='#506b79'
+          for(const y of [156,160,209,215])c.fillRect(46,y,66,3)
+          const folds=c.createLinearGradient(46,0,112,0)
+          for(const x of [0,.28,.59,.78,1]){
+            folds.addColorStop(x,'#28212573')
+            if(x<1)folds.addColorStop(x+.08,'#fff3d852')
+          }
+          c.fillStyle=folds;c.fillRect(46,149,66,76)
+          c.fillStyle='#fff9e99c';c.fillRect(46,149,66,2)
+          c.fillStyle='#e3dac4';c.fillRect(46,222,66,1)
+        }
         if(row!==1){
           c.fillStyle='#844632';c.fillRect(24,151,84,17)
           for(let j=0;j<80;j++){

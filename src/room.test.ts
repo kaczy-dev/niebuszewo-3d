@@ -151,3 +151,28 @@ it('confirms a gathering once after the whole active team stays together',()=>{
  pin.cancel(0,7100)
  expect(done(8000)).toBe(false)
 })
+
+it('lets a replacement use signals immediately without resetting other cooldowns',()=>{
+ const gate=signalGate()
+ expect(gate.accept(1,1,100)).toBe(true)
+ expect(gate.accept(2,1,100)).toBe(true)
+ gate.clear(1)
+ expect(gate.accept(1,2,200)).toBe(true)
+ expect(gate.accept(2,2,200)).toBe(false)
+})
+
+it('requires a full stop after a late arrival or a same-slot replacement',()=>{
+ const pin=rendezvous(),point=signalTarget(5)!
+ const party=new Map<number,Pose>([[0,point],[1,point]])
+ const ready=new Set([1,2])
+ const done=(now:number)=>pin.gathered(party,ready,true,now)
+ pin.mark(0,point,0,5)
+ expect(done(0)).toBe(false)
+ party.set(2,point)
+ expect(done(600)).toBe(false)
+ pin.clear(1)
+ expect(done(1200)).toBe(false)
+ expect(done(1799)).toBe(false)
+ expect(done(1800)).toBe(true)
+ expect(pin.timeLeft(1800)).toBe(89)
+})

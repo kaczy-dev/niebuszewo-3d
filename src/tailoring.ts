@@ -23,18 +23,26 @@ export function jacketMesh(){
 }
 
 const fabrics=new Map<string,T.MeshStandardMaterial>()
-// Every colour shares the same weave. Compute its folds once per page.
-let weave:Float32Array|undefined
-function clothGrain(){
- if(weave)return weave
- weave=new Float32Array(512*256)
- for(let y=0;y<256;y++)for(let x=0;x<512;x++){
-  const seam=Math.sin(x*Math.PI/128)
-  const fold=seam*seam*(.5+.5*Math.cos(y*.028))*
-    (10*Math.sin(x*.17+y*.041)+6*Math.sin(x*.31-y*.095))
-  weave[y*512+x]=5*Math.sin(x*5.13+y*4.28)+fold
+// Folds and thread highlights are independent of jacket colour. Offsets
+// fit in signed bytes (±29), so both patterns occupy 256 KiB together.
+let weave:{plain:Int8Array,denim:Int8Array}|undefined
+function clothGrain(denim:boolean){
+ if(!weave){
+  const plain=new Int8Array(512*256),diagonal=new Int8Array(plain.length)
+  const seams=Float64Array.from({length:512},(_,x)=>Math.sin(x*Math.PI/128)**2)
+  for(let y=0;y<256;y++){
+   const amplitude=.5+.5*Math.cos(y*.028)
+   for(let x=0;x<512;x++){
+    const fold=seams[x]*amplitude*(10*Math.sin(x*.17+y*.041)+6*Math.sin(x*.31-y*.095))
+    const grain=Math.round(5*Math.sin(x*5.13+y*4.28)+fold)
+    const i=y*512+x
+    plain[i]=grain+(((x^y)&1)?8:-4)
+    diagonal[i]=grain+((x+y*2)%5===0?8:-4)
+   }
+  }
+  weave={plain,denim:diagonal}
  }
- return weave
+ return denim?weave.denim:weave.plain
 }
 
 export function fabric(color:number,style:string){
@@ -100,13 +108,13 @@ export function fabric(color:number,style:string){
  shade.addColorStop(0,'#0006');shade.addColorStop(.21,'#ffffff08')
  shade.addColorStop(.66,'#0002');shade.addColorStop(1,'#0004')
  c.fillStyle=shade;c.fillRect(0,0,512,256)
- const grainMap=clothGrain()
- const image=c.getImageData(0,0,512,256)
- for(let i=0;i<image.data.length;i+=4){
-  const x=(i/4)%512,y=Math.floor(i/2048)
-  const thread=denim?(x+y*2)%5===0:((x^y)&1)===1
-  const grain=(thread?8:-4)+grainMap[i/4]
-  for(let j=0;j<3;j++)image.data[i+j]+=grain
+ const grainMap=clothGrain(denim)
+ const image=c.getImageData(0,0,512,256),pixels=image.data
+ for(let i=0;i<pixels.length;i+=4){
+  const grain=grainMap[i>>2]
+  pixels[i]+=grain
+  pixels[i+1]+=grain
+  pixels[i+2]+=grain
  }
  c.putImageData(image,0,0)
  // White texel for unpatterned trim in the same mesh.

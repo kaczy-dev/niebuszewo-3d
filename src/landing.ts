@@ -102,6 +102,18 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   let readyAt=0
   let call:'idle'|'find'|'report'|'done'='idle'
   let laundry:'waiting'|'dropped'|'found'|'done'='waiting'
+  let aerial:'idle'|'tuning'|'clear'|'done'='idle',steady=0
+  function aerialLine(name:string,manual:boolean){
+    if(name!=='Pan Janek')return
+    if(aerial==='idle'&&manual)aerial='tuning'
+    if(aerial==='tuning')return 'Zasłaniasz sygnał! Kucnij obok mnie na dwie sekundy, ustawię antenę na mecz.'
+    if(aerial==='clear'){
+      aerial='done'
+      reward?.()
+      return 'Jest obraz! '+(reward?'Masz piątaka. ':'')+'Tylko czemu bramkarz sprzedaje proszek do prania?'
+    }
+    if(aerial==='done')return 'To była reklama. Teraz mam mecz, ale sąsiad z góry komentuje szybciej niż telewizor.'
+  }
   let pegs:T.InstancedMesh|undefined
   function laundryLine(name:string,manual:boolean){
     if(name==='Paweł'){
@@ -228,7 +240,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    const line=laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)
+    const line=aerialLine(name,manual)??laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)
     if(line)say(name,line)
     else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){
@@ -257,6 +269,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     const next=active && Math.abs(feet.x)<3.4 && feet.z<0 && feet.z>-8.8
       ? Math.floor((feet.y+1)/2.88) : 0
     const changed=next!==floor
+    if(changed)steady=0
     danceTime=dancing&&next===7&&Math.abs(feet.y-20.16)<.3&&feet.z> -3.4?danceTime+dt:0
     if(!danceTime)danceComment=false
     if(pegs)pegs.visible=next===3&&laundry==='dropped'
@@ -321,7 +334,15 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       model.userData.lookYaw=attentive?0:.32*Math.sin(time*1.6+i*2)
       model.userData.lookPitch=searching?.55:attentive&&crouched?.4:yielding?.16:0
       model.userData.wave=time>=actor.waveFrom&&time<actor.waveUntil
-      model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil
+      model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil||
+        name==='Pan Janek'&&aerial==='tuning'&&attentive&&crouched
+    }
+    if(aerial==='tuning'||aerial==='clear'){
+      const janek=nearest?.[1]==='Pan Janek'&&!door?nearest:undefined
+      steady=janek&&crouched?steady+dt:0
+      if(steady>=2)aerial='clear'
+      if(janek&&aerial==='clear'&&canSpeak){speak(janek);return}
+      if(janek&&crouched)return
     }
     if(pegs?.visible&&crouched&&Math.abs(feet.y-8.64)<.3&&Math.hypot(feet.x,feet.z+1.79)<1.05){
       pegs.visible=false
