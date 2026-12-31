@@ -133,6 +133,19 @@ export function paintSector(make:(size:number)=>Sheet){
         }
         c.fillStyle='#cecabd';c.fillRect(9,240,238,11)
         c.fillStyle='#514c46';c.fillRect(9,251,238,5)
+        // Runoff from the steel anchors stains the exposed concrete lip.
+        // The sheltered edge gets only a faint wash, varying by floor.
+        for(const x of [20,129,237]){
+          const wet=(x+row)%3
+          const runoff=c.createLinearGradient(0,240,0,251)
+          runoff.addColorStop(0,wet?'#773815a8':'#5b513b54')
+          runoff.addColorStop(1,'#75442100')
+          c.fillStyle=runoff;c.fillRect(x-6,240,13,11)
+          if(wet){
+            c.fillStyle='#8c4d215e';c.fillRect(x,240,2,6+wet*2)
+            c.fillStyle='#ffeed16b';c.fillRect(x-2,241,1,4+wet)
+          }
+        }
         // A striped towel folded over the bare railing. Bake its shadow and
         // creases into this panel without advancing the layout generator.
         if(row===1){

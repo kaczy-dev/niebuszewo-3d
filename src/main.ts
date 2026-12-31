@@ -30,7 +30,7 @@ import {Routes} from './routes'
 import {life} from './life'
 import {pub} from './pub'
 import {peerMarkers} from './peerMarkers'
-import {controls,mapView,touch} from './mobile'
+import {controls,mapView,touch,tapSlop} from './mobile'
 import {AtlasFrame} from './atlasFrame'
 import * as T from 'three'
 import {WebGPURenderer} from 'three/webgpu'
@@ -214,7 +214,7 @@ async function init(){
   yaw+=change.yaw;pitch=T.MathUtils.clamp(pitch+change.pitch,-1.47,1.43)
  }
  function zoom(amount:number){if(playing)notify(rig.zoom(amount))}
- const stick=controls(el('#hud'),(x,y)=>look(x*.006,y*.006),zoom)
+ const stick=controls(el('#hud'),(x,y)=>look(x*.006,y*.006),zoom,()=>{tap=undefined;walkingTarget.stop()})
  canvas.addEventListener('wheel',e=>{
   if(!playing||!e.deltaY)return
   e.preventDefault();zoom(-T.MathUtils.clamp(e.deltaY*(e.deltaMode?.04:.0016),-.24,.24))
@@ -445,6 +445,10 @@ async function init(){
   if(name==='Pan Janek'&&!city.antenna){
    if(use)city.janek()
    return 'Pan Janek'
+  }
+  if(name==='Pan Janek'&&city.antenna===1){
+   if(use)notify('Dostrój TV w mieszkaniu 37, potem wróć do Janka.')
+   return 'TV · 37'
   }
   if(use&&name)yard.halls.talk()
   return name
@@ -697,6 +701,8 @@ async function init(){
   return playing&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
  }
  let tap:{id:number,x:number,y:number,time:number}|undefined
+ // A second finger can land on a HUD button outside the canvas.
+ addEventListener('pointerdown',e=>{if(!e.isPrimary)tap=undefined},true)
  canvas.addEventListener('pointerdown',e=>{
   tap=undefined
   if(!canWalkToPoint()||!e.isPrimary||e.button!==0)return
@@ -704,13 +710,13 @@ async function init(){
   tap={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}
  })
  canvas.addEventListener('pointermove',e=>{
-  if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)tap=undefined
+  if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>tapSlop)tap=undefined
  })
  canvas.addEventListener('pointercancel',()=>{tap=undefined})
  canvas.addEventListener('pointerup',e=>{
   const start=tap;tap=undefined
   if(!start||start.id!==e.pointerId||e.timeStamp-start.time>400||!canWalkToPoint())return
-  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)return
+  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return
   const locked=!!document.pointerLockElement
   walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY,!entry&&!sport.playing&&feet.z>0?yard.neighbours96.approach:undefined)
  })

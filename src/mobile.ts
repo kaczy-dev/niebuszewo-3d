@@ -4,7 +4,9 @@ import {streets} from './west'
 import type {Routes} from './routes'
 import type {Vector3} from 'three'
 export const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(amount:number)=>void){
+// Camera drag and tap-to-walk must never claim the same motion.
+export const tapSlop=6
+export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(amount:number)=>void,takeOver:()=>void){
  const pad=document.createElement('div')
  pad.id='touch';hud.append(pad)
  pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div><div class="zoomKeys"></div>'
@@ -38,6 +40,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  }
  stick.onpointerdown=e=>{
   if(owner>=0)return
+  takeOver()
   const rect=stick.getBoundingClientRect()
   centerX=rect.left+rect.width/2;centerY=rect.top+rect.height/2
   radius=rect.width*.36;travel=(stick.clientWidth-nub.offsetWidth)/2
@@ -126,9 +129,9 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   }
   if(!last.dragging){
    const distance=Math.hypot(dx,dy)
-   if(distance<=2)return
+   if(distance<=tapSlop)return
    last.dragging=true
-   const excess=1-2/distance
+   const excess=1-tapSlop/distance
    look(dx*excess,dy*excess)
   }else look(dx,dy)
  }

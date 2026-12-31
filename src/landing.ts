@@ -106,7 +106,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   function aerialLine(name:string,manual:boolean){
     if(name!=='Pan Janek')return
     if(aerial==='idle'&&manual)aerial='tuning'
-    if(aerial==='tuning')return 'Zasłaniasz sygnał! Kucnij obok mnie na dwie sekundy, ustawię antenę na mecz.'
+    if(aerial==='tuning')return 'Telewizor już działa, ale zasłaniasz sygnał! Kucnij przy mnie na dwie sekundy. Nie wstawaj, aż będzie 100%.'
     if(aerial==='clear'){
       aerial='done'
       reward?.()
@@ -403,10 +403,20 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   return {
     update,
-    get action(){return door?'Zapukaj · '+door:nearest?.[1]??''},
+    get action(){
+      if(door)return 'Zapukaj · '+door
+      if(nearest?.[1]==='Pan Janek'){
+        if(aerial==='clear')return 'Obraz 100%'
+        if(aerial==='tuning')return steady>0?'Sygnał '+Math.floor(steady*10)*5+'%':'Kucnij · 2 s'
+      }
+      return nearest?.[1]??''
+    },
     talk(){
       if(door){knock();return true}
       if(!nearest)return false
+      // The action button doubles as a progress label. An accidental tap
+      // during tuning must not replay the hint or interrupt another line.
+      if(nearest[1]==='Pan Janek'&&(aerial==='clear'||aerial==='tuning'&&steady>0))return true
       speak(nearest,true);return true
     }
   }
