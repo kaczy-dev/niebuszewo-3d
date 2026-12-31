@@ -53,12 +53,26 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   owner=-1;input.x=input.z=0;nub.style.transform=''
  }
  stick.onpointercancel=stick.onpointerup=stick.onlostpointercapture=releaseStick
+ // Keep secondary toggles out of the walking controls. The rear view
+ // remains a hold button, so never collapse the tray on its pointerdown.
+ const more=document.createElement('button'),extras=document.createElement('div')
+ more.id='moreControls';more.type='button';more.textContent='•••'
+ extras.id='extraControls';extras.hidden=true
+ more.setAttribute('aria-controls',extras.id)
+ more.setAttribute('aria-label','Więcej sterowania')
+ const collapse=(closed:boolean)=>{
+  extras.hidden=closed
+  more.setAttribute('aria-expanded',String(!closed))
+ }
+ collapse(true)
+ more.onclick=()=>collapse(!extras.hidden)
  const cancelButtons:Array<()=>void>=[]
  const key=(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}))
  for(const [code,label] of [['Escape','Ⅱ'],['KeyQ','Cele'],['KeyV','Kamera'],['KeyF','Światło'],['KeyM','♫'],['KeyE','Akcja'],['KeyX','Wyjdź z pokazu'],['KeyY','Sąsiad'],['Space','Skok'],['L','Strzał'],['R','Podaj'],['KeyR','Piłka'],['ControlLeft','Kucnij'],['ShiftLeft','Biegnij'],['Minus','−'],['Digit0','⟲'],['Equal','+'],['KeyC','Tył'],['KeyG','Z góry']]){
   const b=document.createElement('button');b.textContent=label;b.id='key'+code;b.hidden=code==='KeyX'||code==='KeyY'
-  pad.querySelector(['Escape','KeyQ','KeyV','KeyF','KeyM'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyC','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
-  const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk'}
+  if(['KeyF','KeyM','KeyC'].includes(code))extras.append(b)
+  else pad.querySelector(['Escape','KeyQ','KeyV'].includes(code)?'.topkeys':['Minus','Digit0','Equal','KeyG'].includes(code)?'.zoomKeys':'.actions')!.append(b)
+  const names:Record<string,string>={Minus:'Oddal',Equal:'Przybliż',Digit0:'Wycentruj kamerę',Escape:'Pauza',KeyM:'Dźwięk',KeyC:'Przytrzymaj, aby spojrzeć do tyłu'}
   if(names[code])b.setAttribute('aria-label',names[code])
   let pressed=-1,lastX=0
   b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()
@@ -89,6 +103,11 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
    }else{key(code,true);key(code,false)}
   }
  }
+ const top=pad.querySelector('.topkeys')!
+ top.append(more,extras)
+ window.addEventListener('pointerdown',e=>{
+  if(!extras.hidden&&e.target!==more&&!extras.contains(e.target as Node))collapse(true)
+ },true)
  const fingers=new Map<number,{x:number,z:number,startX:number,startZ:number,dragging:boolean}>()
  const canvas=document.querySelector('canvas')!
  let pinchBase=0,pinchFrame:number|undefined
@@ -147,6 +166,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   }
  }
  function resetTouches(){
+  collapse(true)
   cancelPinch()
   for(const cancel of cancelButtons)cancel()
   input.x=input.z=0;nub.style.transform=''

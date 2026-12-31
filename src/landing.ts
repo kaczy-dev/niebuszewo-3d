@@ -93,6 +93,8 @@ const answers=[
   'Nie otworzę, bo kot ucieknie. Ostatnio wrócił windą.',
 ]
 export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:string)=>void,reward?:()=>void){
+  const approach:T.Group[]=[]
+  let selected:T.Group|undefined
   const pool=spots.map(()=>({model:null as ReturnType<typeof person>|null,waveFrom:0,waveUntil:0,explainUntil:0}))
   const greetedByHand=new Set<Neighbor>()
   let waving=false,low=false,nextReaction=0
@@ -274,6 +276,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     if(!danceTime)danceComment=false
     if(pegs)pegs.visible=next===3&&laundry==='dropped'
     if(changed){
+      approach.length=0
+      selected=undefined
       for(const {model} of pool)if(model)model.visible=false
       floor=next;greeted=reply=false;focusUntil=0;nextChat=time+4.5
     }
@@ -299,6 +303,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       if(changed||pending===i){
         actor.waveFrom=actor.waveUntil=actor.explainUntil=0
         model.name=name
+        model.userData.hallResident=floor+'/'+i
+        approach.push(model)
         model.position.set(x,floor*2.88+(z<-6?1.44:0),z)
         model.rotation.y=rest
         model.visible=true
@@ -308,7 +314,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const dx=feet.x-model.position.x,dz=feet.z-model.position.z
       const distance=Math.hypot(dx,dz)
       const same=Math.abs(feet.y-model.position.y)<.48
-      if(same&&distance<best){nearest=n;best=distance}
+      if(same&&distance<best&&(!selected||selected===model)){nearest=n;best=distance}
       const attentive=same&&distance<1.85
       const joining=danceTime>.45+i*.23&&i>=1&&i<=4&&distance<3.6
       model.userData.dance=joining
@@ -322,7 +328,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       const targetX=yielding?x+(dx>0?-.31:.31):x
       const step=Math.min(.09,dt)*.76
       const mx=T.MathUtils.clamp(targetX-model.position.x,-step,step)
-      const mz=attentive||searching||joining?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
+      const mz=selected===model||attentive||searching||joining?0:T.MathUtils.clamp(targetZ-model.position.z,-step,step)
       model.position.x+=mx;model.position.z+=mz
       model.userData.speed=T.MathUtils.damp(model.userData.speed,dt>0?Math.hypot(mx,mz)/dt:0,10,dt)
       const partner=n===group[0]?group[1]:group[0]
@@ -337,6 +343,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       model.userData.teach=name==='Darek'&&time<readyAt||!attentive&&time<actor.explainUntil||
         name==='Pan Janek'&&aerial==='tuning'&&attentive&&crouched
     }
+    if(selected)door=0
     if(aerial==='tuning'||aerial==='clear'){
       const janek=nearest?.[1]==='Pan Janek'&&!door?nearest:undefined
       steady=janek&&crouched?steady+dt:0
@@ -390,7 +397,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
           'Sznurówka? Zawiąż na dwa supełki, bo do windy jeszcze kawałek.')
       }
     }
-    if(!canSpeak||door)return
+    if(!canSpeak||door||selected)return
     if(nearest&&!greeted){speak(nearest);return}
     if(time>=nextChat&&Math.abs(feet.y-floor*2.88)<.48&&feet.z> -3.4){
       const [slot,name]=group[Number(reply)]
@@ -403,6 +410,8 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   return {
     update,
+    approach,
+    waitFor(actor?:T.Group){selected=actor&&approach.includes(actor)?actor:undefined},
     get action(){
       if(door)return 'Zapukaj · '+door
       if(nearest?.[1]==='Pan Janek'){

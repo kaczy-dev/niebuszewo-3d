@@ -98,6 +98,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  let shout=0
  const patrol=stroll(king,[[18.35,29],[18.35,47],[17.55,47],[17.55,29]],.84)
  kids[0].scale.setScalar(.73);kids[1].scale.setScalar(.79)
+ residents.forEach((m,i)=>m.userData.targetName=names[i].split(" · ")[0])
  scene.add(...residents,...kids)
  const goals:Goal[]=names.map(name=>[name,0,0])
  const walkLeon=stroll(leon,[[10,3.54],[15,3.54],[15,4.36],[-14,4.36],[-14,3.54]],1.04)
@@ -162,6 +163,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  const visits=names.map(()=>0)
  let truce=0
  function nearest(){
+  if(waiting&&waiting.visible&&feet.distanceToSquared(waiting.position)<=2.1**2)return residents.indexOf(waiting)
   let best=-1,limit=2.25
   residents.forEach((m,i)=>{
    const distance=m===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95?0:m.position.distanceTo(feet)

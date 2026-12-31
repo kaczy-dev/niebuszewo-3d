@@ -260,3 +260,23 @@ it('tunes Janek’s TV only after a continuous crouch and waits for a free dialo
  duck(3)
  expect(reward).toHaveBeenCalledTimes(1)
 })
+
+it('reserves the selected resident in a crowd without an automatic conversation',()=>{
+ const scene=new Scene(),feet=new Vector3(0,7*2.88,-1.27),say=vi.fn()
+ const halls=landing(scene,feet,say)
+ for(let i=0;i<8;i++)halls.update(.05,true,false)
+ expect(halls.approach).toHaveLength(7)
+ const target=halls.approach.find(a=>a.name==='Darek')!
+ halls.waitFor(target)
+ halls.update(.05,true,true)
+ expect(halls.action).toBe('Darek')
+ expect(say).not.toHaveBeenCalled()
+ expect(halls.talk()).toBe(true)
+ expect(say).toHaveBeenLastCalledWith('Darek',expect.any(String))
+ feet.y=9*2.88
+ halls.update(.05,true,false)
+ expect(halls.approach).toHaveLength(4)
+ expect(halls.approach.find(a=>a.name==='Darek')).toBeUndefined()
+ halls.update(.05,false,false)
+ expect(halls.approach).toHaveLength(0)
+})

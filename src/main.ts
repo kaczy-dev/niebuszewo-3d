@@ -1,3 +1,4 @@
+import {targetLabel} from './targetLabel'
 import {entrance43} from './entrance43'
 import {preparePitch} from './preparePitch'
 import * as pitchFrame from './pitchFrame'
@@ -142,6 +143,7 @@ async function init(){
   body.setTranslation({x:feet.x,y:feet.y+center,z:feet.z},true)
   world.propagateModifiedBodyPositionsToColliders()
  }
+ const markChosen=targetLabel(el('#hud'))
  const walkingTarget=tapWalk(scene,camera,world,capsule,feet,notify)
  const rig=cameraRig(camera,world,capsule)
  const updateFlat=flat37(scene,solid)
@@ -441,6 +443,9 @@ async function init(){
    if(use)city.letter()
    return 'Oddaj list'
   }
+  return hallTalk(use)
+ }
+ function hallTalk(use:boolean){
   const name=yard.halls.action
   if(name==='Pan Janek'&&!city.antenna){
    if(use)city.janek()
@@ -526,7 +531,20 @@ async function init(){
  el('#weather').onclick=()=>{climate.toggleRain();seasonUI();draw(0)}
  el('#season').onclick=()=>{climate.set((climate.season+1)%4);seasonUI();draw(0)}
  el('#event').onclick=startEvent
+ function selectedTalk(use:boolean){
+  const actor=walkingTarget.focus
+  if(!actor||!canWalkToPoint()||sport.playing)return ''
+  if(walkingTarget.active){if(use)walkingTarget.stop();return 'Zatrzymaj'}
+  if(actor.userData.hallResident){
+   if(!yard.halls.action)return ''
+   return hallTalk(use)
+  }
+  if(!yard.neighbours96.approach.includes(actor)||feet.distanceToSquared(actor.position)>2.1**2)return ''
+  if(use)yard.neighbours96.talk()
+  return actor.userData.targetName as string
+ }
  function interact(){
+  if(selectedTalk(true)){walkingTarget.stop();return}
   walkingTarget.stop()
   if(party.active){
    if(party.fire()){gesture=1;gestureUntil=clock+.65}
@@ -718,7 +736,7 @@ async function init(){
   if(!start||start.id!==e.pointerId||e.timeStamp-start.time>400||!canWalkToPoint())return
   if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return
   const locked=!!document.pointerLockElement
-  walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY,!entry&&!sport.playing&&feet.z>0?yard.neighbours96.approach:undefined)
+  walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY,entry||sport.playing?undefined:feet.z>0?yard.neighbours96.approach:inside()&&!insideFlat()?yard.halls.approach:undefined)
  })
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
@@ -783,7 +801,10 @@ async function init(){
   else if(city.sitting){motor.reset(yaw);move.setScalar(0)}
   else{
    const free=rig.mode!==0&&rig.mode!==2&&(!atPitch()||walkingTarget.active&&!sport.playing)
-   if(motor.update(dt,move,yaw,ground,free,grip,crouch,city.riding)){vy=4.8;ground=false}
+   const focus=walkingTarget.focus
+   const aim=focus&&!walkingTarget.active&&move.lengthSq()<.0001
+   const facing=aim?Math.atan2(feet.x-focus.position.x,feet.z-focus.position.z):yaw
+   if(motor.update(dt,move,facing,ground,free&&!aim,grip,crouch,city.riding)){vy=4.8;ground=false}
   }
   if(fleet.index===0)capsule.setRotationWrtParent({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)})
   if(city.riding||fleet.moving){
@@ -881,7 +902,8 @@ async function init(){
    fiszu.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-5*delta))
    fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
   }
-  yard.neighbours96.waitFor(walkingTarget.resident)
+  yard.halls.waitFor(walkingTarget.focus)
+  yard.neighbours96.waitFor(walkingTarget.focus)
   yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
@@ -906,6 +928,7 @@ async function init(){
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0,avatar.userData.windup>0)
+  markChosen(walkingTarget.focus,camera)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))
   const location=atlasFrame.locate(entry,entry?town.entryAngles.get(entry):undefined,feet)
   const [east,south]=toOSM(location.x,location.z)
@@ -953,7 +976,7 @@ async function init(){
   const doorGoal=entrance(),vehicle=entry?-1:fleet.near(feet)
   const localAction=city.action(yard.neighbours96.distance)
   const nearbyAction=localAction==='Usiądź'?yard.neighbours96.action||localAction:localAction||yard.neighbours96.action
-  const act=party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?(fleet.states[vehicle][0]>=0?'Zajęty':fleet.goals[vehicle]![0]):yard.action()||nearbyAction||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':''))
+  const act=selectedTalk(false)||(party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?(fleet.states[vehicle][0]>=0?'Zajęty':fleet.goals[vehicle]![0]):yard.action()||nearbyAction||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')))
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding

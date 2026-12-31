@@ -214,3 +214,23 @@
  #teamChoices button{padding:5px 8px;font-size:12px}
  #teamSignal:not(:empty){font-size:12px;padding:5px 8px;top:23%}
 }
+
+/* Preserve a stable thumb position as the contextual actions change. */
+.mobile .actions{display:flex;flex-wrap:wrap-reverse;width:162px}
+.mobile #touch .actions button:not(#keyKeyY){width:calc(50% - 3px)}
+.mobile #touch #keySpace{order:-1}
+.mobile #touch #keyKeyE{order:-2}
+.mobile #touch .topkeys button{min-width:44px}
+.mobile #touch #moreControls[aria-expanded=true]{background:#ffca71;color:#14282a}
+#extraControls{position:absolute;display:flex;gap:4px;left:0;top:calc(100% + 5px);z-index:3}
+.mobile #touch #extraControls button{background:#102326}
+.mobile #touch #extraControls button:active{background:#b97724}
+.mobile #touch .zoomKeys button{min-width:44px}
+@media(orientation:portrait){
+ .mobile .actions{width:calc(2 * min(22vw,88px) + 6px)}
+}
+@media(orientation:landscape) and (max-width:640px){
+ .mobile .actions{width:132px}
+}
+#hud .npcFocus{position:fixed;left:0;top:0;pointer-events:none;border:1px solid #ffdc93ab;border-radius:48% / 25%;background:linear-gradient(90deg,#ffdf841a,transparent 16%,transparent 84%,#ffdf841a)}
+.npcFocus span{position:absolute;top:-5px;left:50%;transform:translate(-50%,-100%);white-space:nowrap;font:bold 13px/1.2 Arial,sans-serif;color:#ffe1a3;background:#102326ed;border:1px solid #e8bc6f99;padding:4px 8px;border-radius:8px}

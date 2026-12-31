@@ -21,10 +21,24 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   if(offset.lengthSq()<.0001)return true
   return !world.castShape(origin,rot,offset,probe,0,1,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
  }
- let resident:T.Group|undefined
+ let resident:T.Group|undefined,focus:T.Group|undefined,hallId:string|undefined
+ function currentFocus(){
+  if(focus&&(!focus.visible||focus.userData.hallResident!==hallId||
+     Math.abs(feet.y-focus.position.y)>(hallId?.48:.6)||
+     (!marker.visible&&feet.distanceToSquared(focus.position)>(hallId?1.6:2.1)**2)))stop()
+  return focus
+ }
  function stop(){
-  resident=undefined
+  focus=resident=hallId=undefined
   marker.visible=false;search=undefined;path=[];index=0;best=Infinity;stall=0
+ }
+ function arrive(){
+  const actor=currentFocus()
+  stop()
+  if(actor){
+   focus=actor;hallId=actor.userData.hallResident
+   if(!currentFocus())notice('Sąsiad się oddalił')
+  }
  }
  function select(x:number,y:number,locals?:T.Group[]){
   camera.updateMatrixWorld()
@@ -44,13 +58,29 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
     if(d<limit){limit=d;selected=actor}
    }
    if(selected){
-    const cancel=resident===selected
+    const cancel=currentFocus()===selected
     stop()
     if(cancel)return
     const pos=selected.position
-    if(feet.distanceTo(pos)<2.1){notice('Wybierz rozmowę');return}
-    const target=feet.clone().sub(pos).setY(0).setLength(1.38).add(pos)
-    base=0;resident=selected
+    hallId=selected.userData.hallResident
+    base=hallId?pos.y:0
+    focus=selected
+    if(feet.distanceTo(pos)<(hallId?1.48:2.1)&&clear(feet,pos))return
+    const approach=feet.clone().sub(pos).setY(0).setLength(hallId?1.14:1.38)
+    const target=approach.clone().add(pos)
+    if(hallId){
+     // Keep the destination on this landing, clear of the stair opening
+     // and of other residents. Prefer a direct route around the lift.
+     let found=false
+     for(const angle of [0,.62,-.62,1.24,-1.24,1.86,-1.86,2.48,-2.48,Math.PI]){
+      target.copy(approach).applyAxisAngle(T.Object3D.DEFAULT_UP,angle).add(pos)
+      if(Math.abs(target.x)>2.94||(pos.z<-6?target.z< -8.3||target.z> -6.68:target.z< -3.04||target.z>-.42))continue
+      if(locals.some(a=>a!==selected&&a.visible&&a.position.distanceToSquared(target)<.67**2))continue
+      if(clear(feet,target)&&clear(target,pos)){found=true;break}
+     }
+     if(!found){stop();notice('Podejdź z drugiej strony');return}
+    }
+    resident=selected
     marker.position.copy(target);marker.position.y+=.065
     marker.quaternion.setFromUnitVectors(up,new T.Vector3(0,1,0))
     marker.visible=true
@@ -78,6 +108,7 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
  }
  function drive(dt:number,wish:T.Vector3,speed:number,grip:number){
   if(!marker.visible)return
+  if(resident&&!currentFocus()){notice('Sąsiad się oddalił');return}
   if(search){
    const until=performance.now()+1.3
    for(let i=0;i<8;i++){
@@ -96,11 +127,11 @@ export function tapWalk(scene:T.Scene,camera:T.PerspectiveCamera,world:R.World,p
   }
   const p=path[index],dx=p.x-feet.x,dz=p.z-feet.z,d=Math.hypot(dx,dz)
   const last=index===path.length-1
-  if(last&&d<.15){stop();return}
+  if(last&&d<.15){arrive();return}
   if(d<best-.035){best=d;stall=0}
   else if((stall+=dt)>.85){stop();notice('Przejście zablokowane');return}
   const pace=Math.min(speed,Math.sqrt(2*18*grip*Math.max(.01,d-.09)),last?speed:2.9)
   wish.set(dx*pace/d,0,dz*pace/d)
  }
- return {select,stop,drive,get resident(){return resident},get active(){return marker.visible},get target(){return marker.visible?marker.position.toArray():null}}
+ return {select,stop,drive,get resident(){return resident},get focus(){return currentFocus()},get active(){return marker.visible},get target(){return marker.visible?marker.position.toArray():null}}
 }
