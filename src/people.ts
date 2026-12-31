@@ -458,7 +458,7 @@ export function person(shirt:number,identity?:number){
   const older=[0x916944,0x345869,0x696b79,0x346080,0x797c83].includes(shirt)
   const fiszu=shirt===0x263953&&identity===30
   const darek=shirt===0x75452f&&identity===29
-  const bald=shirt===0x174d45&&identity===28
+  const bald=shirt===0x174d45&&identity===28||identity!==undefined&&identity>=50&&identity<=52
   const longHair=[0x863353,0x794ab2,0xa24242,0xb25233,0xa34b89,0xb72d4b].includes(shirt)||identity===2
   const cap=fiszu||identity===1||shirt===0xf29436||shirt===0x45875a
   const glasses=shirt===0x696b79||shirt===0xa24242||identity===3
@@ -1030,6 +1030,13 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
           elbows[i].rotation.y=-.326*sip
           elbows[i].rotation.z=THREE.MathUtils.lerp(elbows[i].rotation.z,-.413,sip)
         }
+      }
+      if(i===1&&root.userData.crowbar!==undefined){
+        const strike=root.userData.crowbar
+        arms[i].rotation.x=-.25-strike*.91
+        arms[i].rotation.z=.21+strike*.31
+        elbows[i].rotation.x=-1.05+strike*.48
+        upper.rotation.y-=strike*.32
       }
       if(i===0&&root.userData.smoker){
         arms[i].rotation.z=-.23

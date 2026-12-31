@@ -8,7 +8,7 @@ type Point=[number,number]
 type Say=(name:string,text:string)=>void
 const {damp,clamp,smoothstep}=T.MathUtils
 const leonLine='Pić, jebać i nikogo się nie bać!'
-const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa','Darek Gałązka']
+const names=['Mazanowa','Leon · IV piętro','Matan','Bruno','Kaczak · Król osiedla','Gigi','Rudzik','Szatan · 7 klasa','Łysy · Szef Niebuszewa','Darek Gałązka','Bolo','Kosa','Baryła']
 
 function handset(){
  const parts:T.BoxGeometry[]=[]
@@ -52,7 +52,7 @@ function stroll(actor:T.Group,points:Point[],pace:number){
  }
 }
 
-export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,galazka?:()=>void){
+export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,galazka?:()=>void,trader?:(index:number)=>void){
  const residents=[0x863353,0x916944,0xa65a28,0x344c39].map(c=>person(c))
  const [maz,leon,matan,bruno]=residents
  const kids=[person(0x2887a0),person(0xe4c043)]
@@ -86,7 +86,15 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  darek.rotation.y=.6
  darek.userData.beer=true
  let nextAsk=0,ask=0
- residents.push(king,gigi,rudzik,pupil,coach,darek)
+ const traders=[0x702d2b,0x263345,0x495136].map((shirt,i)=>{
+  const m=person(shirt,50+i)
+  m.name=names[i+10]
+  m.position.set([-4.9,-6.25,-7.55][i],.027,[2.45,1.52,2.34][i])
+  m.rotation.y=[-.95,.12,.88][i]
+  m.scale.set([1,.96,1.15][i],[1,1.055,.99][i],1)
+  return m
+ })
+ residents.push(king,gigi,rudzik,pupil,coach,darek,...traders)
  const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
  chalk.name='Kreda szkolna'
  chalk.position.set(26,.065,35.65)
@@ -122,7 +130,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   const piece=new T.Mesh(cylinder,enamel.get(color))
   piece.scale.set(r,h,r);piece.position.y=y;group.add(piece)
  }
- for(const man of [matan,bruno,darek]){
+ for(const man of [matan,bruno,darek,...traders]){
   man.userData.beer=true
   const can=new T.Group()
   man.getObjectByName('hand')!.add(can);can.position.set(-.022,-.34,.056)
@@ -174,6 +182,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  function talk(){
   const i=nearest()
   if(i<0)return false
+  if(i>=10){trader?.(i-10);return true}
   let line=conversations[i][visits[i]++%2]
   if(residents[i]===darek&&galazka){
    nextAsk=clock+35;nextVoice=clock+5;galazka();return true
@@ -326,6 +335,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
     m.userData.lean=-.55*Math.sin(Math.PI*recoil[i]/.65)
     m.userData.squat=.6*Math.sin(Math.PI*recoil[i]/.65)
    }
+   if(i>=10)m.userData.sip=(clock+i*3.1)%11<1.75&&near!==i
    const dist=m.position.distanceTo(feet)
    m.visible=dist<54
    labels[i].visible=dist<8&&dist>2.25;labels[i].scale.set(1.52,.3,1).multiplyScalar(clamp(dist*.22,.43,1))

@@ -163,7 +163,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
     box(x,.02,z,3.8,.01,.09,0xd5cfaf)
-  shadow(0,0,72,5)
+  // OSM pavement is at .025 + .001 m. Separate the translucent contact
+  // shadow from it without changing pavement geometry or foot support.
+  part(plane,ao,0,.036,0,72,5,1,0xffffff,0,-Math.PI/2)
 
   const leafMap=texture(512,(c,s)=>{
     // Branchlets diverge from five curved leaders. Keep the original three

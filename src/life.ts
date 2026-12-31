@@ -43,7 +43,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const fresh=()=>({galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const fresh=()=>({goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
  let progress=fresh()
  function refresh(){
   progress=fresh()
@@ -89,6 +89,29 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const b=document.createElement('button');b.className='close';b.textContent='×';b.setAttribute('aria-label','Zamknij');b.onclick=close;box.append(b)
  }
  box.oncancel=e=>{e.preventDefault();close()}
+ const offers=[
+  ['Bolo','Kaseta z bazaru','Strona A gra, na stronie B słychać jak tata mówi, żeby ściszyć.',4,2],
+  ['Kosa','Rękawice bramkarskie','Prawie nowe. Puściły tylko jedną bramkę. Za to przez dziurę.',6,1],
+  ['Baryła','Adidasy z trzema paskami','Czwarty pasek odprułem, żeby były oryginalne.',8,0]
+ ] as const
+ function trader(index:number){
+  const [name,item,pitch,price,skill]=offers[index]
+  const owned=()=>!!(progress.goods43&(1<<index))
+  const show=(note:string)=>{
+   const actions:[string,()=>void][]=[]
+   if(!owned()&&progress.cash>=price)actions.push(['Kup za '+price+' zł',()=>{
+    if(owned()||progress.cash<price)return
+    progress.cash-=price
+    progress.goods43|=1<<index
+    progress.xp[skill]=Math.min(5,progress.xp[skill]+1)
+    save()
+    show('Dobity interes! '+titles[skill]+' · '+progress.xp[skill]+'/5')
+   }])
+   actions.push(['Odejdź',close])
+   page(name+' · Fanty',note+'<br><br><b>'+item+' · '+price+' zł</b><br>'+titles[skill]+(progress.xp[skill]<5?' +1':' · maksimum')+'<br>Portfel · '+progress.cash+' zł'+(owned()?'<br>Już kupione':progress.cash<price?'<br>Brakuje '+(price-progress.cash)+' zł':''),actions)
+  }
+  show(owned()?'Drugi raz tego samego ci nie wcisnę. Mam zasady!':pitch)
+ }
  function galazka(){
   const title='Darek Gałązka'
   const reply=(text:string)=>page(title,text+'<br><b>Portfel '+progress.cash+' zł</b>',[['Na razie, Darek!',close]])
@@ -403,7 +426,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {refresh,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

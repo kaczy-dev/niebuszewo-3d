@@ -234,3 +234,10 @@
 }
 #hud .npcFocus{position:fixed;left:0;top:0;pointer-events:none;border:1px solid #ffdc93ab;border-radius:48% / 25%;background:linear-gradient(90deg,#ffdf841a,transparent 16%,transparent 84%,#ffdf841a)}
 .npcFocus span{position:absolute;top:-5px;left:50%;transform:translate(-50%,-100%);white-space:nowrap;font:bold 13px/1.2 Arial,sans-serif;color:#ffe1a3;background:#102326ed;border:1px solid #e8bc6f99;padding:4px 8px;border-radius:8px}
+
+#nightStatus{position:absolute;left:50%;top:max(72px,env(safe-area-inset-top));transform:translateX(-50%);white-space:pre;text-align:center;background:#111b26eb;border-left:3px solid #d5ee74;color:#f7ffd1;font:700 13px/1.6 system-ui;padding:6px 12px;border-radius:4px;pointer-events:none}
+#nightStatus[data-alert=warn]{color:#ffe28c;border-color:#ffc03b}
+#nightStatus[data-alert=hit]{background:#8c2424ed;color:white}
+#night{background:#242539;color:#fff4bf;border:1px solid #aaa1c1}
+@media(max-width:500px){#nightStatus{top:155px;font-size:12px}}
+.defense .atlasBar,.defense #target,.defense #keyKeyQ{display:none!important}

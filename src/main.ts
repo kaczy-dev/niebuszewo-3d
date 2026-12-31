@@ -1,3 +1,4 @@
+import {nightDefense} from './night'
 import {initSave,gameStorage,saveGame} from './save'
 import {targetLabel} from './targetLabel'
 import {entrance43} from './entrance43'
@@ -144,6 +145,7 @@ async function init(){
   body.setTranslation({x:feet.x,y:feet.y+center,z:feet.z},true)
   world.propagateModifiedBodyPositionsToColliders()
  }
+ const night=nightDefense(scene,el('#hud'))
  const markChosen=targetLabel(el('#hud'))
  const walkingTarget=tapWalk(scene,camera,world,capsule,feet,notify)
  const rig=cameraRig(camera,world,capsule)
@@ -172,7 +174,7 @@ async function init(){
   world.propagateModifiedBodyPositionsToColliders()
  }
  const city=life(feet,()=>{menu(true);el('#menu').hidden=true},run,notify,district,fleet.goals.slice(0,2),fleet.goals[2])
- const yard=courtyard(scene,feet,city.reward,city.galazka)
+ const yard=courtyard(scene,feet,city.reward,city.galazka,city.trader)
  yard.halls.bindSociety(city.community)
  const party=newYear(scene,feet)
  city.addGoals([partyGoal,...yard.neighbours96.goals])
@@ -344,7 +346,7 @@ async function init(){
  }
  let savingAt=0
  function checkpoint(){
-  if(!started||party.active||sport.playing||climate.active)return
+  if(!started||night.active||party.active||sport.playing||climate.active)return
   if(!lobby.guest)gameStorage.setItem('world96',JSON.stringify({
    season:climate.season,period:climate.period,rain:climate.rain,vehicles:fleet.states.map(([,x,y,z,a])=>[-1,x,y,z,a])
   }))
@@ -539,15 +541,38 @@ async function init(){
   capsule.setShape(new R.Capsule(.57,.29))
   fleet.mount(-1);rig.context(false,false)
  }
+ let beforeNight=[0,0,6,0,0,1,0]
+ function finishNight(result='left'){
+  if(!night.active)return
+  night.stop();document.body.classList.remove('defense')
+  const [x,y,z,a,time,mode,tilt]=beforeNight
+  climate.timeOfDay(time);rig.select(mode);warp(x,y,z,a);pitch=tilt
+  el('#keyKeyX').hidden=true;msg('#keyKeyX','Wyjdź z pokazu')
+  if(result==='won')city.reward()
+  seasonUI()
+  notify(result==='won'?'Boisko obronione! +5 zł':result==='lost'?'Koniec obrony · spróbuj ponownie':'Wracasz z nocnej obrony')
+ }
+ el('#night').onclick=()=>{
+  if(night.active){finishNight();run();return}
+  if(lobby.active||party.active||sport.playing||climate.active||fleet.moving||city.riding||city.sitting||entry)return
+  checkpoint()
+  beforeNight=[feet.x,feet.y,feet.z,yaw,climate.period,rig.mode,pitch]
+  gesture=0;charge=-1;climate.timeOfDay(2);rig.select(1);warp(0,0,30);pitch=-.25
+  night.start();document.body.classList.add('defense');seasonUI()
+  el('#keyKeyX').hidden=false;msg('#keyKeyX','Wyjdź')
+  run();notify('Broń boiska · łom trafia najbliższego wroga')
+ }
  function seasonUI(){
+  msg('#night',night.active?'Zakończ obronę':'Nocna obrona')
+  ;(el('#night') as HTMLButtonElement).disabled=!night.active&&(lobby.active||party.active||sport.playing||climate.active||fleet.moving||city.riding||city.sitting||!!entry)
   const n=climate.season
   msg('#season','Pora roku · '+seasons[n]+' ↻')
   msg('#date',seasons[n]!.toUpperCase()+' 1996')
   msg('#weather',climate.season===2?(climate.rain?'Śnieżyca':'Śnieg'):climate.rain?'Deszcz':'Pogodnie')
   msg('#daylight','Pora dnia · '+['Dzień','Zachód','Noc'][climate.period]+' ↻')
-  ;(el('#daylight') as HTMLButtonElement).disabled=party.active||lobby.guest
+  ;(el('#daylight') as HTMLButtonElement).disabled=night.active||party.active||lobby.guest
   msg('#event',party.active?'Zakończ pokaz':climate.active?'Zakończ wydarzenie':'▶ '+events[n])
-  for(const id of ['#event','#season','#weather'])(el(id) as HTMLButtonElement).disabled=party.active?id!=='#event':sport.playing||lobby.guest||(climate.active&&id==='#season')
+  for(const id of ['#event','#season','#weather'])(el(id) as HTMLButtonElement).disabled=night.active|| (party.active?id!=='#event':sport.playing||lobby.guest||(climate.active&&id==='#season'))
  }
  function startEvent(){
   if(party.active){endParty();run();return}
@@ -588,6 +613,7 @@ async function init(){
   return actor.userData.targetName as string
  }
  function interact(){
+  if(night.active){night.attack(feet);return}
   if(selectedTalk(true)){walkingTarget.stop();return}
   walkingTarget.stop()
   if(party.active){
@@ -686,7 +712,7 @@ async function init(){
   if(on){checkpoint();lobby.closeChoices()}
   if(on){
    seasonUI()
-   ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active||party.active||fleet.moving||city.riding)
+   ;(el('#room') as HTMLButtonElement).disabled=night.active||!lobby.active&&(sport.playing||climate.active||party.active||fleet.moving||city.riding)
   }
   walkingTarget.stop()
   playing=!on;crouchUntil=0;keys.clear();charge=-1;city.play(!on);stick.reset()
@@ -725,6 +751,7 @@ async function init(){
   if(!playing||e.repeat)return
   if(e.code==='Space')e.preventDefault()
   if(touch&&e.code==='ControlLeft')crouchUntil=clock+.16
+  if(night.active&&['KeyQ','KeyR','KeyY','KeyZ'].includes(e.code))return
   keys.add(e.code)
   switch(e.code){
    case 'KeyL':lockMouse();break
@@ -735,7 +762,7 @@ async function init(){
     if(npc)city.social(npc)
     break
    }
-   case 'KeyX':endParty();break
+   case 'KeyX':if(night.active)finishNight();else endParty();break
    case 'KeyZ':gestureMenu();break
    case 'KeyF':torch=!torch;break
    case 'KeyM':city.toggle();const muted=mute();yard.mute(muted);notify(muted?'Dźwięk wyłączony':'Dźwięk włączony');break
@@ -760,7 +787,7 @@ async function init(){
   look(e.movementX*.0022,e.movementY*.0022)
  })
  function canWalkToPoint(){
-  return playing&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
+  return playing&&!night.active&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
  }
  let tap:{id:number,x:number,y:number,time:number}|undefined
  // A second finger can land on a HUD button outside the canvas.
@@ -785,6 +812,7 @@ async function init(){
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
   if(!playing||touch&&e.isTrusted||e.target instanceof Element&&e.target.closest('#roomBadge,#teamChoices'))return
+  if(night.active){if(e.button===0)night.attack(feet);return}
   if(fleet.moving||party.active||climate.active||!atPitch()||city.riding||city.sitting)return
   if(e.button===0)charge=0
   if(e.button===2)strikeBall(.48,true)
@@ -946,10 +974,14 @@ async function init(){
    fiszu.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-5*delta))
    fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
   }
-  if(playing)city.community.tick(delta)
+  if(playing&&night.active){
+   const result=night.update(delta,feet,avatar)
+   if(result)finishNight(result)
+  }
+  if(playing&&!night.active)city.community.tick(delta)
   yard.halls.waitFor(walkingTarget.focus)
   yard.neighbours96.waitFor(walkingTarget.focus)
-  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
+  yard.update(delta,playing&&!night.active&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   if(bike){
@@ -1004,7 +1036,7 @@ async function init(){
   town.occlude(enclosed||stairs)
   updateFacade(camera.position)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
-  env(delta,camera,feet,torch,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
+  env(delta,camera,feet,torch||night.active,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
   if(notice<=0)msg('#notice',!entry&&feet.y<1&&feet.z>-.18&&feet.z<3.3&&Math.abs(feet.x)<1.15?'Fiszu · Haracz za wejście do 43 · 2 zł':'')
   el('#score').hidden=!sport.playing&&!party.active
   msg('#score',party.active?party.status+(touch?'':'  ·  X Wyjdź'):lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')
@@ -1021,7 +1053,7 @@ async function init(){
   const doorGoal=entrance(),vehicle=entry?-1:fleet.near(feet)
   const localAction=city.action(yard.neighbours96.distance)
   const nearbyAction=localAction==='Usiądź'?yard.neighbours96.action||localAction:localAction||yard.neighbours96.action
-  const act=selectedTalk(false)||(party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?(fleet.states[vehicle][0]>=0?'Zajęty':fleet.goals[vehicle]![0]):yard.action()||nearbyAction||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')))
+  const act=night.active?'Łom':selectedTalk(false)||(party.active?party.action:climate.active?'':sport.playing?'Odbiór':fleet.moving?'Wysiądź':climate.sledding?'Slalom':city.riding||city.sitting?city.action():party.near?'Sylwek':buildingAction()||(entry&&atDoor()?'Wyjdź':doorGoal?doorGoal[0]:atSled()&&!lobby.active?'Sanki':vehicle>=0?(fleet.states[vehicle][0]>=0?'Zajęty':fleet.goals[vehicle]![0]):yard.action()||nearbyAction||(atDoor()&&!inReach()?(open?'Zamknij':'Otwórz'):atPitch()?'Mecz 3×3':'')))
   if(touch){
    el('#keyShiftLeft').hidden=stick.autoSprint||fleet.moving||climate.sledding||city.riding||city.sitting
    el('#keySpace').hidden=climate.sledding
@@ -1032,15 +1064,15 @@ async function init(){
    msg('#keySpace',fleet.moving?'Hamuj':'Skok')
    el('#keyKeyE').hidden=climate.sledding
    msg('#keyKeyE',lobby.guest&&act==='Mecz 3×3'?'Czekaj na start':act.replace('Rozmawiaj · ','').replace('Wsiądź na rower','Rower')||(climate.active?'Akcja':'Gesty'))
-   for(const id of ['#keyL','#keyR','#keyKeyR'])el(id).hidden=party.active||fleet.moving||climate.active||!atPitch()||city.riding||((sport.playing||lobby.guest)&&id==='#keyKeyR')
+   for(const id of ['#keyL','#keyR','#keyKeyR'])el(id).hidden=night.active||party.active||fleet.moving||climate.active||!atPitch()||city.riding||((sport.playing||lobby.guest)&&id==='#keyKeyR')
   }
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
     :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?(touch?'Dotknij ziemi, aby podejść':'Kliknij ziemię, aby podejść · L blokuje mysz'):''
   const socialName=socialAllowed()&&yard.neighbours96.socialName
-  if(touch)el('#keyKeyY').hidden=!socialName
+  if(touch)el('#keyKeyY').hidden=night.active||!socialName
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')
-  msg('#guide',party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
+  msg('#guide',night.active?'E / LPM  Łom  ·  X  Wyjdź':party.active?'E  Odpal rakietę   ·   X  Wyjdź z pokazu':fleet.moving?'W/S  Gaz i hamulec · A/D  Skręt · G  Z góry · E  Wyjście':climate.active?'Esc  Menu wydarzenia':atPitch()?'LPM  Strzał   ·   PPM  Podanie   ·   '+(sport.playing?'E  Odbiór':'R  Przywołaj piłkę')+'   ·   V  Kamera':'Q  Cele   ·   Z  Gesty   ·   E  Akcja   ·   V  Kamera   ·   G  Z góry   ·   Kółko  Zoom   ·   Esc  Menu')
   el('#charge i').style.width=Math.max(0,charge*100)+'%'
   if(prepareOnly)return
   if(params.has('qa'))renderer.info.reset()
@@ -1179,7 +1211,7 @@ async function init(){
   phase:avatar.userData.gait??gait,ground,feet:feet.toArray(),capsule:body.translation().y,
   shoes:probe(avatar,contactHeight)
  })})
- if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({night:night.active?night.state:null,meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})
