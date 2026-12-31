@@ -873,7 +873,7 @@ async function init(){
    fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
   }
   yard.neighbours96.waitFor(walkingTarget.resident)
-  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch)
+  yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)
   if(bike){
@@ -1055,20 +1055,15 @@ async function init(){
    updateDetail(camera.position,true,fov)
   }
  }
- // Warm the actual player view too. The menu camera faces a different
- // direction, and the physics controller's first sweep allocates scratch space.
+ // On mobile the first playable frame doubles as the menu background.
+ // Keep its shadow map and full-size render target when the player taps Go.
  started=true
- const preview=low?renderer.getViewport(new T.Vector4()):undefined
  try{
-  // This view is immediately covered by the menu. Exercise its buffers and
-  // pipelines without shading the entire mobile screen twice.
-  if(preview)renderer.setViewport(0,0,96,48)
   tick();draw(0)
  }finally{
-  if(preview)renderer.setViewport(preview)
   started=false
  }
- draw(0)
+ if(!low)draw(0)
  performance.mark('game-ready')
  el('#go').addEventListener('pointerdown',()=>{
   pauseAudio(true);unlock()

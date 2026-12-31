@@ -1,6 +1,16 @@
 import {expect,it} from 'vitest'
 import {signalGate,signals,signalTarget,rendezvous,type Pose} from './room'
 
+it('restores a running meeting on a different clock without restarting its timer',()=>{
+ const host=rendezvous(),guest=rendezvous()
+ host.mark(2,signalTarget(4)!,300,4)
+ guest.restore(host.invitation(60300),40)
+ expect(guest.timeLeft(40)).toBe(30)
+ expect(guest.missing(new Map([[0,signalTarget(4)!]]),41)).toEqual([])
+ expect(guest.at(0,30040)).toBeUndefined()
+ expect(host.invitation(90300)).toBeUndefined()
+})
+
 it('lists missing players by visible slot number across floors and halls',()=>{
  const pin=rendezvous(),place=signalTarget(5)!
  pin.mark(0,place,0)

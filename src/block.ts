@@ -408,6 +408,16 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         }
       }
       if(variant===2){
+        // A deep CRT cabinet behind the blind, with a curved glass highlight.
+        c.fillStyle='#372f28';c.fillRect(64,115,106,65)
+        c.fillStyle='#191f20';c.fillRect(69,118,85,58)
+        const crt=c.createRadialGradient(99,138,3,111,148,48)
+        crt.addColorStop(0,'#839aa1');crt.addColorStop(1,'#344348')
+        c.fillStyle=crt;c.beginPath();c.roundRect(72,121,79,52,10);c.fill()
+        c.fillStyle='#b35f3a';c.fillRect(160,166,3,2)
+        c.fillStyle='#211c17'
+        for(let i=0;i<6;i++)c.fillRect(157,133+i*3,10,1)
+        c.fillRect(49,180,136,12)
         // A partly lowered blind. Keep slat shading and cords in the pane map.
         for(let y=0;y<125;y+=6){
           c.fillStyle='#f9efd6b5';c.fillRect(0,y,256,4)

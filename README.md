@@ -229,3 +229,9 @@ Po zebraniu wszystkich graczy w promieniu 3 m od celu na tym samym poziomie prze
 Zapukaj pod numerem 13 na trzecim piętrze w klatce 43. Po usłyszeniu instrukcji w napisach zapukaj dwa razy w odstępie krótszym niż sekunda, odczekaj od jednej do czterech sekund i zapukaj jeszcze raz. Pierwsze poprawne hasło daje 5 zł.
 
 Otwórz menu sygnałów podczas zbiórki. Zarówno gospodarz, jak i goście widzą pozostały czas oraz numery graczy, których jeszcze brakuje. Osoba w innej klatce albo na innym piętrze nie liczy się jako obecna.
+
+### Zbiórka po powrocie do pokoju
+
+Przy dołączeniu do pokoju lub ponownym połączeniu otrzymujesz punkt aktywnej zbiórki z czasem pozostałym u gospodarza. Jeśli autor znacznika opuścił pokój, znacznik znika.
+
+W klatce 43 sąsiedzi reagują na głośne lądowania. Spróbuj podskoczyć niedaleko sąsiada na siódmym piętrze i po kilku sekundach powtórzyć skok.

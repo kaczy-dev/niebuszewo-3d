@@ -156,3 +156,11 @@ WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5429, 4982 i 476
 113 testów jednostkowych. tools/touch.mjs potwierdził przyjęcie rytmu na ekranie dotykowym i wypłatę 5 zł. tools/online.mjs sprawdził listę nieobecnych u gościa i komplet graczy u gospodarza po dotarciu obu klientów na boisko.
 
 Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5928, 5680 i 5789 ms. Pierwsze 12 klatek po wejściu maksymalnie 167 ms, pierwszy widok fasady 69 ms, pierwszy widok drzew 23 ms. Marsz i doczytywanie p95 20 ms i maksimum 23 ms. Pominięcie 47 powtarzających się obiektów podczas kompilacji nie pomogło i zostało wycofane. Nadal trzeba ustalić źródło opóźnienia pierwszych klatek.
+
+### Wspólny widok startowy, lądowanie i powrót do pokoju
+
+115 testów jednostkowych. tools/online.mjs potwierdził przywrócenie znacznika dachu u wracającego gracza. tools/touch.mjs przeszedł skok na półpiętrze, obie trasy po schodach oraz zadania. Maksymalny prześwit niższego buta w próbkach z podparciem wyniósł 5,2 cm przy wejściu i 0,8 cm przy zejściu.
+
+Chrome WebGL 2 w emulacji 390 × 844 na komputerze, ostatnia seria trzech procesów 4912, 4780, 4631 ms. Marsz p95 20 ms, doczytywanie p95 19 ms, pierwszy widok drzew 26 ms. Maksimum z pierwszych 12 klatek 50 ms w ostatniej próbie, do 150 ms we wcześniejszych próbach tego wariantu. Nie potwierdzono trwałego usunięcia przycięcia. Ograniczenie kompilacji do widocznych obiektów powodowało 295 ms przy graczach na boisku, więc przywrócono pełną kompilację.
+
+W tools/mobileRender.mjs BOOT_ONLY=1 kończy pomiar po starcie, MENU_DELAY ustawia opóźnienie kliknięcia w ms, AUTO_START=1 pomija dotyk, TRACE_GL=1 dodaje profilowanie i raport długich klatek. Profilowanie może zmieniać czasy.

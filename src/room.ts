@@ -37,6 +37,7 @@ export function signalGate(){
 }
 
 export type Meeting={id:number,x:number,z:number,hall:number,until:number}
+type Invitation={id:number,point:Pose,remaining:number}
 export function rendezvous(){
  let current:Meeting|undefined
  let height=0,togetherSince=-1,announced=false
@@ -49,6 +50,18 @@ export function rendezvous(){
    current={id,x:position[0],z:position[2],hall:position[9],until:now+(index===0?30000:90000)}
    height=position[1]
    togetherSince=-1;announced=false
+  },
+  invitation(now:number):Invitation|undefined{
+   if(!current||current.until<=now)return
+   const {id,x,z,hall,until}=current
+   return {id,point:[x,height,z,0,0,0,0,0,0,hall,-1],remaining:until-now}
+  },
+  restore(invite:Invitation|undefined,now:number){
+   if(!invite||!Number.isInteger(invite.id)||invite.id<0||invite.id>=5||
+      !pose(invite.point)||!Number.isFinite(invite.remaining)||invite.remaining<=0||invite.remaining>90000)return
+   const [x,y,z]=invite.point
+   current={id:invite.id,x,z,hall:invite.point[9],until:now+invite.remaining}
+   height=y;togetherSince=-1;announced=false
   },
   // Only the host decides. Ignore menu spawns and brief crossings of the pin.
   gathered(players:ReadonlyMap<number,Pose>,ready:ReadonlySet<number>,hostPlaying:boolean,now:number){
@@ -97,7 +110,7 @@ export function rendezvous(){
  }
 }
 
-type Packet={type:string,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[]}
+type Packet={type:string,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[],meeting?:Invitation}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
  action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void){
  let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
@@ -246,7 +259,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    id=[1,2,3,4].find(i=>!guests.has(i))??-1
    if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
    guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0,0,-1]);ui()
-   send(c,{type:'welcome',slot:id})
+   send(c,{type:'welcome',slot:id,meeting:meeting.invitation(performance.now())})
   })
   c.on('data',data=>{
    const m=data as Packet
@@ -272,7 +285,9 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   if(m.type==='full')return leave('Pokój pełny · zajęto 5 z 5 miejsc.')
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
   if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
-   slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now();ui();return
+   slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now()
+   meeting.restore(m.meeting,last)
+   ui();return
   }
   if(slot>0&&m.type==='gathered'){
    if(meeting.timeLeft(performance.now()))show(0,'gathered')

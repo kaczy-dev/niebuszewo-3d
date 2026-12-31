@@ -244,8 +244,11 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     }else if(replies.delete(n)) say(name,second)
     else {replies.add(n);say(name,first)}
   }
-  function update(dt:number,active:boolean,canSpeak:boolean,wave=false,crouched=false){
+  let heavy=false,lastThump=-Infinity
+  function update(dt:number,active:boolean,canSpeak:boolean,wave=false,crouched=false,landingWeight=0){
     time+=dt
+    const thump=!heavy&&landingWeight>.52
+    heavy=landingWeight>.52
     const hello=wave&&!waving,duck=crouched&&!low
     waving=wave;low=crouched
     door=active?threshold(feet):0
@@ -320,6 +323,14 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
       laundry='found'
       greeted=true;reply=false;focusUntil=time+3.8;nextChat=time+12
       say('Paweł','Wszystkie trzy! Daj je pani Zofii po lewej.')
+      return
+    }
+    if(thump&&nearest&&!door&&canSpeak&&time>=nextReaction){
+      const [slot,name]=nearest
+      pool[slot].explainUntil=time+1.6
+      say(name,time-lastThump<18?'Jeszcze jeden skok i wystawiam ci notę za lądowanie!':
+        floor===7?'Pierzyna, ścisz bas! A, to ty tak skaczesz.':'Ciszej z tym tupaniem! U sąsiada piętro niżej żyrandol tańczy.')
+      lastThump=time;nextReaction=time+4;focusUntil=time+3;nextChat=time+12;greeted=true
       return
     }
     if(nearest&&!door&&time>=nextReaction&&(hello||duck)){

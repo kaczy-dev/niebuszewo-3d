@@ -100,7 +100,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
   }
   return true
  }
- function update(dt:number,free:boolean,primary=true,wave=false,crouched=false){
+ function update(dt:number,free:boolean,primary=true,wave=false,crouched=false,landingWeight=0){
   time+=dt
   const audible=free&&feet.y<2&&feet.z>0
   host.visible=primary&&feet.z>1&&feet.distanceToSquared(host.position)<85**2
@@ -126,7 +126,7 @@ export function courtyard(scene:T.Scene,feet:T.Vector3,reward:()=>void,galazka?:
    say('Pan Józek','Łapcie go! Zabrał mi portfel!')
   }
   neighbours96.update(dt,free,time>until&&(!nearby()||time>10)&&stage!=='return',wave,crouched)
-  halls.update(dt,free&&primary,time>until,wave,crouched)
+  halls.update(dt,free&&primary,time>until,wave,crouched,landingWeight)
   const active=stage!=='waiting'
   senior.visible=runner.visible=active
   if(!active)return

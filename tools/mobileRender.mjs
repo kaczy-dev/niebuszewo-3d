@@ -35,9 +35,26 @@ try{
   const start=performance.now()
   requestAnimationFrame(()=>console.log('frame-ms click-to-raf',Math.round(performance.now()-start)))
  },{capture:true,once:true}))
- await p.locator('#go').tap()
+ if(process.env.MENU_DELAY)await p.waitForTimeout(Number(process.env.MENU_DELAY))
+ if(process.env.TRACE_GL)await p.evaluate(()=>{
+  new PerformanceObserver(entries=>{
+   for(const e of entries.getEntries())console.log('frame-ms browser',Math.round(e.duration),Math.round(e.renderStart-e.startTime),JSON.stringify(e.scripts.map(s=>[s.invoker,Math.round(s.duration)])))
+  }).observe({type:'long-animation-frame'})
+ })
+ const bootProfile=process.env.TRACE_GL?await p.context().newCDPSession(p):null
+ if(bootProfile){await bootProfile.send('Profiler.enable');await bootProfile.send('Profiler.start')}
+ if(process.env.AUTO_START)await p.evaluate(()=>qa.run())
+ else await p.locator('#go').tap()
  await p.waitForFunction(()=>qa.state().frames.length>=12)
+ if(bootProfile){
+  const {profile}=await bootProfile.send('Profiler.stop')
+  console.log(profile.nodes.sort((a,b)=>b.hitCount-a.hitCount).slice(0,10).map(n=>[n.callFrame.functionName,n.hitCount,n.callFrame.lineNumber,n.callFrame.columnNumber]))
+ }
  console.log('startup',await p.evaluate(()=>({ready:Math.round(performance.getEntriesByName('game-ready')[0]?.startTime||0),first:qa.state().frames.slice(0,12).map(Math.round),song:qa.music()})))
+ if(process.env.BOOT_ONLY){
+  assert.deepEqual(errors,[])
+  assert.deepEqual(shaderErrors,[])
+ }else{
  for(const [name,x,z,yaw,pitch] of [['facade',2,9,.7,.36],['courts',-17,7,-2.62,-.06],['trees',-21,32,1.63,.32],['neighbour',6,5.25,0,-.18],['players',3,43,0,-.09],['returnCourts',-17,7,-2.62,-.06],['returnTrees',-21,32,1.63,.32]]){
   const {firstPeak,peakFrame}=await p.evaluate(async ([x,z,yaw,pitch])=>{
    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -223,6 +240,7 @@ try{
  assert.ok(fresh.every(s=>s.settled===20),'New sectors did not settle')
  assert.deepEqual(shaderErrors,[])
  assert.deepEqual(errors,[]);console.log('mobile render OK')
+ }
  }catch(e){await shot('estateIssue');console.log(await p.locator('body').innerText());throw e}
  await p.close()
 }finally{await browser.close();await server?.close()}

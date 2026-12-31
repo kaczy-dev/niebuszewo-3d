@@ -4,6 +4,17 @@ import {landing} from './landing'
 
 vi.mock('./people',()=>({person:()=>new Group()}))
 
+it('reacts once per loud landing and remembers the second jump',()=>{
+ const say=vi.fn()
+ const hall=landing(new Scene(),new Vector3(0,7*2.88,-1),say)
+ const land=(weight:number,dt=.1)=>hall.update(dt,true,true,false,false,weight)
+ land(.7);land(.8)
+ expect(say).toHaveBeenCalledTimes(1)
+ expect(say.mock.calls[0][1]).toContain('Pierzyna')
+ land(0,5);land(.7)
+ expect(say.mock.calls.at(-1)![1]).toContain('notę')
+})
+
 it('retries the VHS rhythm after a rushed knock and awards the prize once',()=>{
  const say=vi.fn(),reward=vi.fn()
  const hall=landing(new Scene(),new Vector3(-2.82,3*2.88,-1.85),say,reward)

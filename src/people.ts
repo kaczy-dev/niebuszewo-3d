@@ -969,7 +969,10 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         hips.position.y=Math.max(hips.position.y,reach+sole+edge)
       }
       arms[i].rotation.x=pose?(ride?-1.28:-.24):sample[base+2]-side*swing*.38
-      arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*balance*1.9
+      // Spread arms for balance on impact. The outside arm opens further
+      // when the player lands in a turn.
+      const brace=land*(1-squat*.6)*(1-danceWeight)*(1-actor.wave)
+      arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*(balance*1.9+brace*(.29+side*lean*.45))
       elbows[i].rotation.x=pose?-.43:sample[base+3]
       if(root.userData.window){
         arms[i].rotation.x=-1.05
