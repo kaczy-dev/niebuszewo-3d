@@ -69,10 +69,13 @@ export function treadSurface(x:number,y:number,z:number){
  const run=(left?-1:1)*(z+4.84)+1.44
  if(run<-.16||run>2.88)return y
  const i=Math.min(8,Math.floor(run/.36)+1)
- const base=offset+i*.18
- const floor=Math.round((y-base)/2.88)
- const step=floor*2.88+base
- if(floor<0||floor>=11||step-y>=.2||y-step>.24)return y
+ // Test contact against the continuous collision ramp. A few centimetres
+ // of landing error must not disable support exactly as the tread rises.
+ const ramp=offset+Math.max(0,run)*.5
+ const floor=Math.round((y-ramp)/2.88)
+ const clearance=y-floor*2.88-ramp
+ if(floor<0||floor>=11||clearance<-.06||clearance>.24)return y
+ const step=floor*2.88+offset+i*.18
  // Lift the model across the last 16 cm before a riser. Descending uses
  // the same curve in reverse and stopping midway never changes the pose.
  const lift=i===8?0:Math.max(0,1-(i*.36-run)/.16)

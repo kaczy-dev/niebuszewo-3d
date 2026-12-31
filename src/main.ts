@@ -23,7 +23,7 @@ import {flat37} from './flat37'
 import {lift,liftFloor} from './lift'
 import {courtyard} from './courtyard'
 import {wardrobe} from './wardrobe'
-import {motion,gaitAdvance,stepDirection} from './motion'
+import {motion,followsSlope,gaitAdvance,stepDirection} from './motion'
 import {room,botSlots,red,signals} from './room'
 import {cameraRig} from './camera'
 import {places} from './places'
@@ -880,7 +880,7 @@ async function init(){
  el('#quality').onclick=()=>{low=!low;resize();msg('#quality',low?'Grafika · płynność':'Grafika · wysoka');draw(0)}
  el('#help').onclick=()=>{el('section').hidden=true;el('aside').hidden=false}
  el('#back').onclick=()=>{el('section').hidden=false;el('aside').hidden=true}
- el('#quit').onclick=()=>{leaving=false;sport.stop();pitchWarp(0,14.4,Math.PI);run()}
+ el('#quit').onclick=()=>{leaving=false;sport.stop();pitchWarp(0,14.4,Math.PI);run();checkpoint();void saveGame.flush()}
  document.addEventListener('pointerlockchange',()=>{if(!touch&&!document.pointerLockElement&&playing)menu(true)})
  addEventListener('blur',()=>{if(playing)menu(true)})
  addEventListener('keydown',e=>{
@@ -1042,9 +1042,9 @@ async function init(){
   move.y=(vy=Math.max(-20,vy-14*dt))*dt
   controller.computeColliderMovement(capsule,move,R.QueryFilterFlags.EXCLUDE_DYNAMIC)
   const m=controller.computedMovement()
+  const supported=ground,impact=-vy
   ground=controller.computedGrounded()
   if(fleet.moving)fleet.contact(Math.hypot(m.x,m.z)/dt)
-  else motor.resolve(m,dt,ground?-vy:0)
   if(ground&&vy<0)vy=0
   if(vy>0&&m.y<move.y*.35)vy=0
   last.copy(feet);feet.add(m)
@@ -1054,11 +1054,12 @@ async function init(){
   }
   if(feet.y< -4&&!below()){warp(0,0,6);world.step();return}
   const base=below()?-8:hillSurface(feet.x,feet.z)
-  if(feet.y<base){
+  if(feet.y<base||followsSlope(feet.y,base,vy,supported,ground)){
    feet.y=base+.012
    if(vy<=0){ground=true;vy=0}
   }
   body.setNextKinematicTranslation({x:feet.x,y:feet.y+center,z:feet.z})
+  if(!fleet.moving)motor.resolve(m,dt,ground?impact:0)
   avatar.userData.speed=Math.hypot(m.x,m.z)/dt
   if(ground&&walking&&avatar.userData.speed>.04&&!fleet.moving&&!city.riding&&!motor.sliding){
    const direction=stepDirection(m.x,m.z,motor.facing)
@@ -1399,7 +1400,7 @@ async function init(){
   phase:avatar.userData.gait??gait,ground,feet:feet.toArray(),capsule:body.translation().y,
   shoes:probe(avatar,contactHeight)
  })})
- if(params.has('qa'))Object.assign(window,{qa:{project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({night:night.active?night.state:null,meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
+ if(params.has('qa'))Object.assign(window,{qa:{flushSave:()=>saveGame.flush(),project:(x:number,y:number,z:number)=>new T.Vector3(x,y,z).project(camera).toArray(),soles:()=>probe!(avatar,streetHeight),music:()=>city.musicState,stream:town.metrics,metrics:()=>({calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}),warp,look:(angle:number)=>{pitch=angle},run:()=>menu(false),clear:()=>frames.length=0,state:()=>({night:night.active?night.state:null,meeting:lobby.meetingAt(roomId()),visiblePeers:peers.map(m=>m.visible),walkTarget:walkingTarget.target,modelY:avatar.position.y,streetHeight:streetHeight(feet.x,feet.z),party:party.state,period:climate.period,film,gesture,skid:avatar.userData.skid,yard:yard.state,outfit:clothes.selected,visited,slot:lobby.slot,clients:Array.from(lobby.players),season:climate.season,event:climate.active,checkpoint:climate.checkpoint,address:entry?.[0],vehicles:fleet.states,vehicle:fleet.index,x:feet.x,y:feet.y,z:feet.z,third:rig.mode!==0,ground,vy,crouch,facing:motor.facing,speed:motor.speed,mode:rig.mode,zoom:rig.zoomFactor,arm:rig.distance,orbit:rig.orbit,fov:camera.fov,yaw,pitch,leaving,riding:city.riding,sitting:city.sitting,hidden:city.hidden,open,playing:sport.playing,score:sport.score,ball:sport.ball.translation(),backend,frames})}})
  requestAnimationFrame(frame)
 }
 init().catch(e=>{console.error(e);msg('#status','Problem z grafiką · '+e.message)})

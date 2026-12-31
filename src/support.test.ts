@@ -67,6 +67,17 @@ it('crosses all risers without snapping or dropping beneath the tread',()=>{
  expect(maxDelta).toBeLessThan(.018)
  expect(minClearance).toBeGreaterThan(-1e-8)
 })
+it('keeps support at a riser when the interpolated landing trails the ramp by 3 cm',()=>{
+ for(const side of [-1,1])for(let floor=0;floor<11;floor++)for(let i=1;i<8;i++){
+  const y=floor*2.88+(side>0?1.44:0)+i*.18
+  const edge=-4.84+side*(i*.36-1.44)
+  const before=treadSurface(side,y-.035,edge-side*.01)
+  const after=treadSurface(side,y-.025,edge+side*.01)
+  expect(after).toBeCloseTo(y+.18)
+  expect(Math.abs(after-before)).toBeLessThan(.003)
+  expect(treadSurface(side,y-.1,edge)).toBe(y-.1)
+ }
+})
 it('syncs walking and running cycles to the physical rise in either direction',()=>{
  for(const rise of [-.18,.18]){
   expect(gaitAdvance(.36,1,false,rise)).toBeCloseTo(.5)

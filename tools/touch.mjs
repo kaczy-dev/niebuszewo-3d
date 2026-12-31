@@ -136,6 +136,24 @@ for(const mobile of [true]){
   console.log('stair contacts',side,flight.length,Math.min(...gaps),Math.max(...gaps))
   assert.ok(Math.min(...gaps)>-.025,'Shoe passed through a stair tread')
  }
+ // Keep the stick held while the other thumb jumps on the first flight.
+ const stick=await point('#stick')
+ const uphill={...stick,y:stick.y-32}
+ const jump=await point('#keySpace',2)
+ await send('touchStart',[stick])
+ try{
+  await send('touchMove',[uphill])
+  await p.waitForFunction(()=>qa.state().ground&&qa.state().z< -3.58)
+  const start=await state()
+  await send('touchStart',[uphill,jump])
+  await p.waitForFunction(()=>!qa.state().ground&&qa.state().vy>0)
+  await p.waitForFunction(()=>qa.state().ground)
+  const landed=await state()
+  assert.ok(landed.z<start.z-.2&&landed.y>start.y+.1,'Jump must land uphill')
+  assert.ok(landed.z> -6.28&&landed.x<-.14,'Must land on the first flight')
+  await p.waitForFunction(()=>qa.state().ground&&qa.state().y>1.33&&qa.state().z< -7)
+  console.log('Moving jump on stairs OK',start.z,landed.z,landed.y)
+ }finally{await send('touchEnd')}
  const beforePegs=await cash()
  await p.evaluate(()=>qa.warp(0,8.64,-1.79))
  await p.waitForFunction(()=>document.querySelector('#keyKeyE').textContent==='Paweł')
@@ -206,10 +224,18 @@ for(const mobile of [true]){
  await send('touchStart',[{...right,x:right.x-46},sprintButton])
  await p.waitForFunction(()=>qa.state().speed>5)
  await send('touchEnd')
+ // A solo match now survives reloads. Leave it before testing the car.
+ if((await state()).playing){
+  if(!(await p.locator('#quit').isVisible()))await hit('Escape')
+  await p.locator('#quit').tap()
+  await p.waitForFunction(()=>!qa.state().playing)
+  assert.ok(await p.evaluate(()=>qa.flushSave()))
+ }
  await p.reload({waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.qa!==undefined)
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.controls96)),{leftHand:true,autoSprint:false})
  await p.locator('#go').tap()
+ assert.equal((await state()).playing,false,'Quit match restored after reload')
  await warp(-51,11.4)
  await hit('KeyE')
  await p.waitForFunction(()=>qa.state().vehicle===0&&document.querySelector('#keySpace').textContent==='Hamuj')

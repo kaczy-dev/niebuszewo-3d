@@ -129,3 +129,8 @@ export function motion(){
  }
  return {reset,jump,update,resolve,animate,interpolate:(alpha:number)=>MathUtils.lerp(previousFacing,facing,alpha),get sliding(){return skid>0},get facing(){return facing},get speed(){return slide}}
 }
+
+// Follow shallow downhill steps without pulling jumps or solid contacts down.
+export function followsSlope(y:number,base:number,vy:number,supported:boolean,solid:boolean){
+ return base>0&&vy<=0&&!solid&&y<=base+.012+(supported ? .10 : 0)
+}

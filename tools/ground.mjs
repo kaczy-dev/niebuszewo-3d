@@ -59,6 +59,24 @@ for(const mobile of [true,false]){
   console.log('sole clearance',result)
   assert.ok(result.steps>10&&result.worst>=-.01,'Sole sank into road')
  }finally{await p.keyboard.up('w')}
+ await warp(56,4,Math.PI)
+ await p.waitForFunction(()=>qa.state().ground)
+ await p.keyboard.down('w')
+ try{
+  const descent=await p.evaluate(async()=>{
+   const start=qa.state()
+   let airborne=0
+   for(let i=0;i<80;i++){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const {ground,y,z}=qa.state()
+    if(!ground)airborne++
+    if(z>start.z+2)return {airborne,drop:start.y-y}
+   }
+   return null
+  })
+  console.log('hill descent',descent)
+  assert.ok(descent&&descent.airborne===0&&descent.drop>.15)
+ }finally{await p.keyboard.up('w')}
  await frame('drain',-119,57.6,0,-.52)
  await frame('walk',-31,3,-Math.PI/2,-.08)
  await p.keyboard.down('KeyW')

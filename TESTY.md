@@ -204,3 +204,7 @@ Trzy lokalne próby przed i po zmianie, widok 390 × 844, WebGL 2, TRACE_GL=1. N
 | Drzewa | 30, 41, 49 | 34, 34, 33 |
 
 Zmiana ogranicza częstotliwość przeliczania cieni przy nieruchomej kamerze. W ruchu pozostaje dotychczasowy rytm. To krótka próba w emulacji, bez potwierdzenia na urządzeniach fizycznych.
+
+## Podparcie na schodach i zboczu
+
+167 testów jednostkowych. Chrome w tools/ground.mjs rejestruje na odcinku 2 m zejścia z górki około 20,5 cm spadku i 0 klatek bez podparcia w obu profilach. tools/touch.mjs sprawdza skok drugim palcem podczas podejścia, lądowanie na pierwszym biegu i dojście do półpiętra. Po wyjściu z meczu test czeka na potwierdzenie zapisu przed odświeżeniem. Natychmiastowe zamknięcie karty przed końcem zapisu może przywrócić poprzedni stan. Próby wykonano w emulacji.

@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {Vector3} from 'three'
 import {readStick,stickOrigin} from './stick'
-import {motion,gaitAdvance,stepDirection} from './motion'
+import {motion,followsSlope,gaitAdvance,stepDirection} from './motion'
 
 const dt=1/60
 function drive(m:ReturnType<typeof motion>,x:number,ground=true,grip=1){
@@ -233,4 +233,14 @@ it('plants and turns before the first opposite sprint stride',()=>{
  expect(v.x).toBeLessThan(0)
  expect(m.speed).toBeLessThan(1)
  expect(Math.sin(m.facing)).toBeGreaterThan(0)
+})
+
+it('keeps downhill contact without snapping jumps, drops or solid surfaces',()=>{
+ expect(followsSlope(2.011,2,-.23,true,false)).toBe(true)
+ expect(followsSlope(2.08,2,-.23,true,false)).toBe(true)
+ expect(followsSlope(2.08,2,-3,false,false)).toBe(false)
+ expect(followsSlope(2.01,2,4,false,false)).toBe(false)
+ expect(followsSlope(2.06,2,-.23,true,true)).toBe(false)
+ expect(followsSlope(2.2,2,-.23,true,false)).toBe(false)
+ expect(followsSlope(.01,0,-.23,true,false)).toBe(false)
 })
