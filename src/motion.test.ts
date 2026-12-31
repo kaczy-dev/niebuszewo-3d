@@ -29,6 +29,15 @@ it('flexes gradually after contact and releases the pose on a new jump',()=>{
  expect(drive(m,0)).toBe(true)
  expect(sample()).toBe(0)
 })
+it('brakes without banking sideways during an immediate reversal',()=>{
+ const m=motion(),pose:Record<string,number>={}
+ m.reset(-Math.PI/2)
+ for(let i=0;i<30;i++)drive(m,6)
+ for(let i=0;i<5;i++)drive(m,-6)
+ m.animate(pose,true)
+ expect(Math.abs(pose.lean)).toBeLessThan(.001)
+ expect(pose.brake).toBeLessThan(0)
+})
 it('accelerates, turns and brakes without crossing zero',()=>{
  const m=motion()
  drive(m,7)

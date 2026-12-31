@@ -150,6 +150,15 @@ for(const mobile of [true]){
  await p.waitForTimeout(380)
  assert.equal(await cash(),beforePegs+5)
  console.log('Laundry quest touch OK')
+ await p.evaluate(()=>qa.warp(-2.82,8.64,-1.85))
+ await p.waitForFunction(()=>document.querySelector('#keyKeyE').textContent.includes('Zapukaj · 13'))
+ for(const delay of [250,550,360,1350]){
+  await p.waitForTimeout(delay)
+  await hit('KeyE')
+ }
+ await p.waitForFunction(()=>document.querySelector('#voices').textContent.includes('Hasło przyjęte'),null,{timeout:3000})
+ assert.equal(await cash(),beforePegs+10)
+ console.log('VHS rhythm touch OK')
  await warp(0,17.2)
  await p.locator('#keyL').waitFor()
  const shooter=await point('#keyL',3)

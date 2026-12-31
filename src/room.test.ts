@@ -1,6 +1,18 @@
 import {expect,it} from 'vitest'
 import {signalGate,signals,signalTarget,rendezvous,type Pose} from './room'
 
+it('lists missing players by visible slot number across floors and halls',()=>{
+ const pin=rendezvous(),place=signalTarget(5)!
+ pin.mark(0,place,0)
+ const upstairs:Pose=[...place],other:Pose=[...place]
+ upstairs[1]+=2.88;other[9]=43
+ const group=new Map([[4,other],[1,upstairs],[0,place]])
+ expect(pin.missing(group,50)).toEqual([2,5])
+ group.delete(4)
+ expect(pin.missing(group,100)).toEqual([2])
+ expect(pin.missing(group,30000)).toEqual([])
+})
+
 it('allows only the host to cancel a live gathering, including another player’s landmark',()=>{
  const pin=rendezvous()
  expect(pin.cancel(0,1)).toBe(false)

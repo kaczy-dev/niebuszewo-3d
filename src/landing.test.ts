@@ -4,6 +4,20 @@ import {landing} from './landing'
 
 vi.mock('./people',()=>({person:()=>new Group()}))
 
+it('retries the VHS rhythm after a rushed knock and awards the prize once',()=>{
+ const say=vi.fn(),reward=vi.fn()
+ const hall=landing(new Scene(),new Vector3(-2.82,3*2.88,-1.85),say,reward)
+ function knock(dt:number){
+  hall.update(dt,true,true)
+  expect(hall.action).toBe('Zapukaj · 13')
+  hall.talk()
+ }
+ for(const dt of [.1,.45,.45,.45])knock(dt)
+ expect(reward).not.toHaveBeenCalled()
+ for(const dt of [.5,.4,1.3,1])knock(dt)
+ expect(reward).toHaveBeenCalledTimes(1)
+})
+
 it('answers one wave in a group, remembers the player and respects occupied subtitles',()=>{
  const scene=new Scene(),feet=new Vector3(0,7*2.88,-1),say=vi.fn()
  const halls=landing(scene,feet,say)

@@ -66,6 +66,12 @@ export function rendezvous(){
    if(current&&current.until<=now)current=undefined
    return current?.hall===hall?current:undefined
   },
+  missing(players:ReadonlyMap<number,Pose>,now:number){
+   if(!current||now>=current.until)return []
+   const ids:number[]=[]
+   for(const [id,p] of players)if(!present(p,current))ids.push(id+1)
+   return ids.sort((a,b)=>a-b)
+  },
   timeLeft(now:number){
    return current?Math.max(0,Math.ceil((current.until-now)/1000)):0
   },
@@ -153,15 +159,25 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   item.onclick=()=>{signal(index);closeChoices()}
   choices.append(item)
  })
+ const attendance=document.createElement('div')
+ attendance.id='meetingAttendance'
+ attendance.hidden=true
+ choices.append(attendance)
  const cancel=document.createElement('button')
  cancel.id='cancelMeeting'
  cancel.setAttribute('aria-label','Odwołaj zbiórkę')
  cancel.hidden=true
  choices.append(cancel)
  function refreshCancel(){
-  const seconds=slot===0?meeting.timeLeft(performance.now()):0
-  cancel.hidden=!seconds
-  const label='Odwołaj zbiórkę · '+seconds+' s'
+  const now=performance.now(),seconds=meeting.timeLeft(now)
+  attendance.hidden=!seconds
+  if(seconds){
+   const absent=meeting.missing(players,now)
+   const summary=seconds+' s · '+(absent.length?'Brakuje graczy nr '+absent.join(', '):'Wszyscy na miejscu')
+   if(attendance.textContent!==summary)attendance.textContent=summary
+  }
+  cancel.hidden=slot!==0||!seconds
+  const label='Odwołaj zbiórkę'
   if(seconds&&cancel.textContent!==label)cancel.textContent=label
  }
  cancel.onclick=()=>{

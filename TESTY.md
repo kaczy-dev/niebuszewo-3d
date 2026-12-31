@@ -150,3 +150,9 @@ Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Pierwsze otwarcia w trzech p
 110 testów jednostkowych. W Chrome tools/touch.mjs potwierdził skok na półpiętrze, dalszy marsz po schodach oraz zebranie spinaczy i nagrodę. tools/online.mjs potwierdził komunikat o przybyciu całej drużyny i odwołanie spotkania u obu graczy.
 
 WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5429, 4982 i 4767 ms. Marsz i doczytywanie p95 19 ms, pierwszy widok drzew maksymalnie 24 ms, powrót 20 ms. Próba generowania betonu w dodatkowym wątku przyniosła w ostatniej serii medianę 5258 ms i klatkę 133 ms przy wejściu. Odrzucono ją i potwierdzono ponowny build wersji rD-ZvmJ3.
+
+### Klub VHS, zawracanie i lista uczestników
+
+113 testów jednostkowych. tools/touch.mjs potwierdził przyjęcie rytmu na ekranie dotykowym i wypłatę 5 zł. tools/online.mjs sprawdził listę nieobecnych u gościa i komplet graczy u gospodarza po dotarciu obu klientów na boisko.
+
+Chrome WebGL 2 w emulacji 390 × 844 na komputerze. Trzy osobne starty 5928, 5680 i 5789 ms. Pierwsze 12 klatek po wejściu maksymalnie 167 ms, pierwszy widok fasady 69 ms, pierwszy widok drzew 23 ms. Marsz i doczytywanie p95 20 ms i maksimum 23 ms. Pominięcie 47 powtarzających się obiektów podczas kompilacji nie pomogło i zostało wycofane. Nadal trzeba ustalić źródło opóźnienia pierwszych klatek.

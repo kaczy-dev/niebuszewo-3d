@@ -350,7 +350,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const reflectionStrength=uniform(1)
   const sheen=cosine.oneMinus().pow(3).mul(.76).add(.22).mul(reflectionStrength)
   const windows=[0,1,2,3].map(variant=>{
-    const map=canvasMap(256,192,c=>{
+    const map=canvasMap(256*interiorScale,192*interiorScale,c=>{
+      c.scale(interiorScale,interiorScale)
       const room=c.createLinearGradient(0,0,0,192)
       room.addColorStop(0,'#25282b');room.addColorStop(.65,'#536065');room.addColorStop(1,'#202727')
       c.fillStyle=room;c.fillRect(0,0,256,192)
@@ -359,6 +360,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       if(variant===0){
         c.fillStyle='#1923278c';c.fillRect(148,68,72,124)
         c.fillStyle='#151a1d9e';c.fillRect(154,74,60,118)
+        // A little light from the corridor beneath the closed door.
+        const spill=c.createLinearGradient(0,161,0,191)
+        spill.addColorStop(0,'#ffd99800');spill.addColorStop(1,'#ffcb7438')
+        c.fillStyle=spill;c.fillRect(154,161,60,30)
+        c.fillStyle='#ffda9480';c.fillRect(154,189,60,2)
+        c.fillStyle='#9b896d';c.fillRect(158,127,11,2)
         c.fillStyle='#a8a29944';c.fillRect(147,67,2,125);c.fillRect(147,67,74,2)
         c.fillStyle='#1f2326';c.fillRect(86,0,1.8,53)
         c.beginPath();c.moveTo(55,69);c.lineTo(72,49);c.lineTo(101,49);c.lineTo(119,69)
@@ -423,14 +430,16 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           c.save()
           c.fillStyle=cloth
           const sign=right?-1:1,origin=right?256:0
-          c.setTransform(sign,0,0,1,origin,0)
+          c.translate(origin,0)
+          c.scale(sign,1)
           if(variant===1){
             for(let y=0;y<188;y+=2){
               const pinch=Math.sin(y/188*Math.PI)**2*.54
-              c.setTransform(sign*(1-pinch),0,0,1,origin,0)
+              c.save()
+              c.scale(1-pinch,1)
               c.fillRect(0,y,width,2)
+              c.restore()
             }
-            c.setTransform(sign,0,0,1,origin,0)
             c.fillStyle='#8c6543';c.fillRect(0,92,width*.48,5)
             c.fillStyle='#debe82';c.fillRect(0,93,width*.48,1)
           }else c.fillRect(0,0,width,188)
@@ -848,7 +857,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const towels=new THREE.InstancedMesh(wash,new THREE.MeshLambertMaterial({map:weave,side:THREE.DoubleSide}),128)
   towels.count=0;towels.receiveShadow=true;front.add(towels)
   // Two rows on a single cloth mesh, tied to the seventh-floor rail at no. 43.
-  const bannerMap=canvasMap(1024,512,c=>{
+  const bannerMap=canvasMap(1024*interiorScale,512*interiorScale,c=>{
+    c.scale(interiorScale,interiorScale)
     c.fillStyle='#ffefc3';c.fillRect(0,0,1024,512)
     c.strokeStyle='#932118';c.lineWidth=12;c.strokeRect(21,21,982,470)
     c.fillStyle='#171d28';c.textAlign='center'

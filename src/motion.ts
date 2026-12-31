@@ -71,7 +71,10 @@ export function motion(){
   const limit=delta*(bike?5:!ground?7:free?12-3.5*running:12)
   const turn=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
   facing+=turn
-  const turnLoad=turn/Math.max(delta,.0001)*Math.min(speed,7)
+  // Plant the outside foot on a reversal. Bank into running curves only
+  // once the new heading and actual momentum begin to agree.
+  const alignment=goal>.01&&speed>.01?clamp(velocity.dot(wish)/(Math.max(.01,velocity.length())*goal),0,1):0
+  const turnLoad=turn/Math.max(delta,.0001)*Math.min(speed,7)*(free&&!bike?alignment:1)
   lean=damp(lean,clamp(turnLoad*.005,-.32,.32),10,delta)
   // Derive posture from actual speeding up or slowing down. Equal-speed
   // direction changes also shed momentum before the next push-off.

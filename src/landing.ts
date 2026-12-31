@@ -132,8 +132,36 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   let door=0
   const lastKnock=new Map<number,number>()
+  let secretBeat=0,secretKnown=false
   function knock(){
     const elapsed=time-(lastKnock.get(door)??-Infinity)
+    if(door===13){
+      if(elapsed<.2)return
+      lastKnock.set(door,time)
+      nextChat=time+10
+      if(secretKnown){
+        say('Mieszkanie 13','Swój! Zebranie klubu odwołane. Mama zabrała magnetowid.')
+        return
+      }
+      if(!secretBeat||elapsed>4){
+        secretBeat=1
+        say('Mieszkanie 13','Klub VHS. Zapukaj dwa razy szybko, potem odczekaj sekundę i jeszcze raz.')
+      }else if(secretBeat===1||elapsed>=1&&secretBeat===2){
+        secretBeat=2
+        say('Mieszkanie 13','Puk! Jeszcze raz, szybko!')
+      }else if(secretBeat===2){
+        secretBeat=3
+        say('Mieszkanie 13','Puk, puk… Teraz sekunda przerwy i ostatni raz.')
+      }else if(elapsed>=1){
+        secretKnown=true
+        reward?.()
+        say('Mieszkanie 13','Hasło przyjęte! '+(reward?'Masz 5 zł za przewinięcie kasety. ':'')+'Tylko nie nagrywaj na weselu wujka!')
+      }else{
+        secretBeat=1
+        say('Mieszkanie 13','Za szybko! Od nowa. Dwa szybkie, sekunda przerwy, jeden.')
+      }
+      return
+    }
     if(elapsed<1)return
     lastKnock.set(door,time)
     focusUntil=time+3.8

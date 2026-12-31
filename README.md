@@ -223,3 +223,9 @@ Gospodarz pokoju może otworzyć menu sygnałów przy kodzie pokoju i wybrać �
 W klatce 43 zagadaj do Pawła na trzecim piętrze. Kucnij nad trzema kolorowymi spinaczami i oddaj je pani Zofii na tym samym piętrze. Nagroda wynosi 5 zł.
 
 Po zebraniu wszystkich graczy w promieniu 3 m od celu na tym samym poziomie przez 0,6 s drużyna otrzyma jedno wspólne potwierdzenie. Zbiórka wymaga przynajmniej dwóch osób.
+
+### Klub VHS i zbiórki
+
+Zapukaj pod numerem 13 na trzecim piętrze w klatce 43. Po usłyszeniu instrukcji w napisach zapukaj dwa razy w odstępie krótszym niż sekunda, odczekaj od jednej do czterech sekund i zapukaj jeszcze raz. Pierwsze poprawne hasło daje 5 zł.
+
+Otwórz menu sygnałów podczas zbiórki. Zarówno gospodarz, jak i goście widzą pozostały czas oraz numery graczy, których jeszcze brakuje. Osoba w innej klatce albo na innym piętrze nie liczy się jako obecna.
