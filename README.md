@@ -275,3 +275,7 @@ Za pomoc dostajesz 2 punkty reputacji oraz 2 zł (3 zł od reputacji +3). Oszust
 Jola, Witek, Renia i Zbyszek zmieniają zajęcia w zależności od pory dnia. Na trasie między blokiem a pubem Jola zatrzymuje się przy Zbyszku lub Reni. Z kilku metrów usłyszysz ich rozmowę o ostatnim rozstrzygnięciu z Sąsiedzkich spraw. Druga osoba odpowiada w zależności od reputacji. Dialogi mają napisy, a głos zależy od obsługi polskiej syntezy mowy w przeglądarce.
 
 Nowe zdarzenia dotyczą DJ-a Kasety w pubie, Wieśka na Tarczowej i pana Henia przy SP 35.
+
+## Przysługi po sąsiedzku
+
+Po pomocy albo oddaniu 3 zł i przeprosinach wybierz „Przysługa” w rozmowie z sąsiadem. W menu Cele → Sąsiedzkie sprawy znajdziesz także osoby z wcześniejszego zapisu. Można nieść jedną przesyłkę naraz. Nie ma limitu czasu. Po wczytaniu gry wybierz w Celach „Zanieś … · Prowadź”. Każdy z ośmiu nadawców zleca dostawę raz. Nagroda wynosi 4 zł i punkt reputacji.

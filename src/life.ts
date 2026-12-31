@@ -1,3 +1,5 @@
+import {favours} from './favours'
+import {readParcel,available,accept,deliver} from './parcel'
 import {rumour} from './rumours'
 import {receiptMystery} from './ankaReceipt'
 import {creditLimit,products,payTab,purchase,readAnka,type Product} from './ankaCredit'
@@ -51,7 +53,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const fresh=()=>({stories:readStories(),loan:0,due:0,collection:0,queue:0,anka:readAnka(),receiptClues:0,goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ const fresh=()=>({parcel:readParcel(readStories()),stories:readStories(),loan:0,due:0,collection:0,queue:0,anka:readAnka(),receiptClues:0,goods43:0,galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
  const guard=guardPatrol()
  let storyDelay=16
  let progress=fresh()
@@ -63,6 +65,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   try{
    const data=JSON.parse(gameStorage.getItem('osiedle96')||'{}')
    progress={...progress,...data,stories:readStories(data?.stories),anka:readAnka(data?.anka)}
+   progress.parcel=readParcel(progress.stories,data?.parcel)
    // Older visits tracked only the shop debt and Darek's favour.
    // The old antenna value belongs to the TV in flat 37, not the landing.
    progress.society={...createSociety(),darek:progress.galazka,debt:progress.debt,...data?.society}
@@ -365,6 +368,12 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   save()
   toast(locals[Number(s.active)]![0]+' ma sprawę · Cele → Prowadź')
  }
+ function guideParcel(){
+  const item=favours[progress.parcel.from]
+  if(!item)return
+  tracking=false;target=5+item.to;close()
+  toast('Zanieś '+item.delivery+' · '+locals[item.to]![0])
+ }
  function visit(id:number,note=''){
   const e=encounters.find(e=>e.npc===id)
   const name=locals[id]![0]
@@ -388,6 +397,25 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    if(progress.cash>=3)choices.push(['Oddaj 3 zł i przeproś',()=>settle('repair')])
    else text+='<br>Wróć z 3 zł, żeby wyrównać rachunek.'
   }
+  const parcel=progress.parcel
+  const carrying=favours[parcel.from]
+  if(carrying?.to===id){
+   choices.unshift(['Przekaż '+carrying.delivery,()=>{
+    if(!deliver(progress,id))return
+    save()
+    page(name,carrying.thanks+'<br><b>+4 zł · Reputacja +1</b>',[['Porozmawiaj',()=>visit(id)],['Dalej',close]])
+   }])
+  }
+  if(available(progress,id)){
+   const task=favours[id]!
+   choices.push(['Przysługa · '+task.title,()=>{
+    page(task.title,(s.results[id]==='repair'?task.repair:task.help)+'<br><br>Zanieś '+task.delivery+' · '+locals[task.to]![0]+'<br><b>4 zł · Reputacja +1</b>',[
+     ['Biorę przesyłkę',()=>{if(accept(progress,id)){save();guideParcel()}}],
+     ['Wróć',()=>visit(id)]
+    ])
+   }])
+  }else if(parcel.from===id)choices.push(['Prowadź do odbiorcy',guideParcel])
+  else if(parcel.done.includes(id))text+='<br>„Dzięki za dostarczenie przesyłki!”'
   choices.push([locals[id]![4],begin],['Może później',close])
   page(name,note+(text?text+'<br><br>':'')+(s.active===id?'Możesz też wrócić do tej sprawy później.':intro[id]!),choices)
  }
@@ -396,7 +424,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   for(const {npc,title} of encounters){
    const outcome=progress.stories.results[npc]
    if(!outcome)continue
-   const label=outcome==='help'?'Pomoc':outcome==='repair'?'Pogodzeni':'Do oddania 3 zł'
+   const label=available(progress,npc)?'Nowa przysługa':progress.parcel.done.includes(npc)?'Doręczono':outcome==='help'?'Pomoc':outcome==='repair'?'Pogodzeni':'Do oddania 3 zł'
    entries.push([locals[npc]![0]+' · '+label,()=>{
     tracking=false;target=5+npc;close();toast(title+' · '+locals[npc]![0])
    }])
@@ -412,6 +440,8 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(e)quick.push([locals[e.npc]![0]+' · '+e.title+' · Prowadź',()=>{
    tracking=false;target=5+e.npc;close();toast(e.title+' · '+locals[e.npc]![0])
   }])
+  const parcel=favours[progress.parcel.from]
+  if(parcel)quick.unshift(['Zanieś '+parcel.delivery+' · '+locals[parcel.to]![0]+' · Prowadź',guideParcel])
   if(progress.stories.last!==-1)quick.push(['Sąsiedzkie sprawy',storyLog])
   if(tracking)quick.push(['Wróć do poprzedniego celu',()=>{tracking=false;close()}])
 

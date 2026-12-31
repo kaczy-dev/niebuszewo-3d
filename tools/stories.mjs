@@ -70,6 +70,32 @@ try{
  await visit(id)
  await tap('Oddaj 3 zł i przeproś')
  assert.equal((await wallet()).rep,13)
+ const before=(await wallet()).cash
+ const senders=[id,...Array.from({length:8},(_,i)=>i+1).filter(n=>n!==id)]
+ for(const [index,sender] of senders.entries()){
+  if(index)await visit(sender)
+  await dialog.getByRole('button',{name:/^Przysługa ·/}).tap()
+  await tap('Biorę przesyłkę')
+  assert.equal((await wallet()).parcel.from,sender)
+  if(!index){
+   assert.ok(await page.evaluate(()=>qa.flushSave()))
+   await start()
+   assert.equal((await wallet()).parcel.from,sender)
+  }
+  await key('Q')
+  const guide=dialog.getByRole('button',{name:/^Zanieś .*Prowadź$/})
+  const label=await guide.textContent()
+  const dest=locals.findIndex(row=>row&&label.includes('· '+row[0]+' ·'))
+  assert.ok(dest>0&&dest!==sender,label)
+  await guide.tap()
+  await visit(dest)
+  await dialog.getByRole('button',{name:/^Przekaż /}).tap()
+  await tap('Dalej')
+  assert.equal((await wallet()).parcel.done.length,index+1)
+ }
+ assert.equal((await wallet()).cash,before+32)
+ assert.equal((await wallet()).rep,21)
+ console.log('8 follow-ups, in-transit reload, navigation and rewards OK')
  assert.deepEqual(errors,[])
  console.log('8 stories, personal memory, reputation, reload and apology OK')
 }finally{await browser.close();await server?.close()}

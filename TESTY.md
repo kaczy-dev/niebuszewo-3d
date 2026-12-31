@@ -236,3 +236,7 @@ tools/stories.mjs przechodzi pięć zdarzeń w losowej kolejności w emulacji 39
 ## Codzienne zajęcia i rozmowy
 
 191 testów jednostkowych. tools/stories.mjs sprawdza osiem zdarzeń, podsłuchuje dwie kwestie w okolicy (-14, 9) po pierwszym oszustwie, wczytuje zapis, sprawdza utratę zaufania i przeprosiny. tools/events.mjs sprawdza odbiór i doręczenie przesyłki. Test rozmowy sprawdza napisy.
+
+## Przysługi po sąsiedzku
+
+195 testów jednostkowych. tools/stories.mjs sprawdza osiem historii i osiem dostaw, odświeżenie po odebraniu przesyłki, wskazanie odbiorcy w Celach oraz nagrody. Próba w Chrome 390 × 844 przenosi gracza pod wskazany adres przez qa.warp, nie sprawdza przejścia całej trasy pieszo.
