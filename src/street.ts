@@ -1,3 +1,4 @@
+import {gameStorage} from './save'
 import * as T from 'three'
 import type {Solid} from './places'
 
@@ -75,7 +76,7 @@ export function street(scene:T.Scene,solid:Solid){
   wall.fillRect((i*37.137)%512,(i*168.311)%192,1+i%3,1+i%2)
  }
  try{
-  const data=localStorage.getItem('mural96')
+  const data=gameStorage.getItem('mural96')
   if(data){const img=new Image();img.onload=()=>{mural.p.drawImage(img,0,0);mural.map.needsUpdate=true};img.src=data}
  }catch{}
  for(const [color,arr] of groups){

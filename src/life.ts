@@ -8,6 +8,8 @@ import type {Vector3} from 'three'
 import {cabinets,station} from './arcade'
 import {locals,spots} from './pub'
 import {resolveDeed,type Relations,type Deed} from './social'
+import {gameStorage} from './save'
+import {createSociety,society} from './society'
 
 export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:string)=>void,streetData:ReturnType<typeof street>,vehicles:Goal[],sharedBike?:Goal){
  const box=document.createElement('dialog');box.id='quest';document.body.append(box)
@@ -41,8 +43,19 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  let muted=false,active=false,hidden=-1,job=-1,timer=0,ride=false,seat=false
  let target=0
  const titles=['Sprint','Celność','Rytm']
- const progress={galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[]}
- function refresh(){try{Object.assign(progress,JSON.parse(localStorage.getItem('osiedle96')||'{}'))}catch{}}
+ const fresh=()=>({galazka:false,antenna:0,letter:0,tape:0,neon:false,cash:20,goods:0,debt:false,rep:0,relations:{} as Relations,xp:[0,0,0],done:[] as number[],society:createSociety()})
+ let progress=fresh()
+ function refresh(){
+  progress=fresh()
+  hidden=job=-1;target=0
+  try{
+   const data=JSON.parse(gameStorage.getItem('osiedle96')||'{}')
+   progress={...progress,...data}
+   // Older visits tracked only the shop debt and Darek's favour.
+   // The old antenna value belongs to the TV in flat 37, not the landing.
+   progress.society={...createSociety(),darek:progress.galazka,debt:progress.debt,...data?.society}
+  }catch{progress=fresh()}
+ }
  refresh()
  const goals:[string,number,number][]=[['Pub Pod Sumem',-27,14],['Klatka 43',0,1.7],['Boisko',field.x,field.z],['Plac zabaw',25,20],sharedBike??['Rower',2.4,.64],...locals.map(([name,x,z])=>[name,x,z] as [string,number,number])]
  const djGoal=goals.length
@@ -61,7 +74,8 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
  const dist=(x:number,z:number)=>Math.hypot(feet.x-x,feet.z-z,feet.y)
  function nearby(){return locals.findIndex(([,x,z],i)=>i===2&&hidden>=0?dist(spots[hidden]![0],spots[hidden]![1])<2.6:dist(x,z)<2.45)}
  function bench(){return [14,27,37,48].find(z=>dist(Math.sign(feet.x)*20,z)<1.9)}
- const save=()=>{try{localStorage.setItem('osiedle96',JSON.stringify(progress))}catch{}}
+ const save=()=>{try{gameStorage.setItem('osiedle96',JSON.stringify(progress))}catch{toast('Nie udało się zapisać postępu.')}}
+ const community=society(()=>progress.society,save)
  const machines=cabinets(box,page,close)
  function close(){machines.cancel();clearInterval(timer);box.close();resume()}
  function page(title:string,body:string,buttons:[string,()=>void][]){
@@ -79,13 +93,13 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   const title='Darek Gałązka'
   const reply=(text:string)=>page(title,text+'<br><b>Portfel '+progress.cash+' zł</b>',[['Na razie, Darek!',close]])
   if(progress.galazka){
-   reply('Pamiętam, kto postawił! Masz u mnie miejsce pod daszkiem. Jak pada, to nawet dwa.')
+   reply(community.line(title)??'Pamiętam, kto postawił! Masz u mnie miejsce pod daszkiem. Jak pada, to nawet dwa.')
    return
   }
   const offer=(price:number,line:string)=>{
    if(progress.galazka)return
    if(progress.cash<price){reply('Ty też bez grosza? Przesuń się, będziemy zbierać na zmianę.');return}
-   progress.cash-=price;progress.rep++;progress.galazka=true;save()
+   progress.cash-=price;progress.rep++;progress.galazka=true;community.record('darek');save()
    reply(line+'<br>Reputacja +1')
   }
   page(title,'Sąsiedzie, poratujesz piwem albo złotówką? Zbieram na otwarcie własnego lokalu. Na razie mam próg.<br><b>Portfel '+progress.cash+' zł</b>',[
@@ -179,14 +193,14 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ;(box.querySelector('.meter i') as HTMLElement).style.left=pos()*100+'%'
   },20)
  }
- function shop(line='Batonik kosztuje 2 zł.'){
+ function shop(line=community.line('Pani Basia')??'Batonik kosztuje 2 zł.'){
   const options:[string,()=>void][]=[]
   if(progress.debt){
-   options.push(['Oddaj batonik',()=>{progress.goods--;progress.rep++;progress.debt=false;save();shop('Towar wrócił na półkę. Zaufanie powoli wraca.')}])
-   if(progress.cash>=2)options.push(['Spłać dług',()=>{progress.cash-=2;progress.rep+=2;progress.debt=false;save();shop('Rachunek wyrównany.')}])
+   if(progress.goods>0)options.push(['Oddaj batonik',()=>{progress.goods--;progress.rep++;progress.debt=false;community.record('shop-repaid');save();shop('Towar wrócił na półkę. Zaufanie powoli wraca.')}])
+   if(progress.cash>=2)options.push(['Spłać dług',()=>{progress.cash-=2;progress.rep+=2;progress.debt=false;community.record('shop-repaid');save();shop('Rachunek wyrównany.')}])
   }else{
    if(progress.cash>=2)options.push(['Kup · 2 zł',()=>{progress.cash-=2;progress.goods++;save();shop('Smacznego!')}])
-   options.push(['Ukradnij',()=>{progress.goods++;progress.rep-=2;progress.debt=true;save();shop('Basia zauważyła kradzież. Reputacja −2. Oddaj towar lub zapłać.')}])
+   options.push(['Ukradnij',()=>{progress.goods++;progress.rep-=2;progress.debt=true;community.record('shop-theft');save();shop('Basia zauważyła kradzież. Reputacja −2. Oddaj towar lub zapłać.')}])
    if(progress.goods)options.push(['Zjedz batonik',()=>{progress.goods--;save();shop('Został tylko papierek.')}])
   }
   page('ANKA · Pani Basia',line+'<br><b>'+progress.cash+' zł · Batoniki '+progress.goods+' · Reputacja '+progress.rep+'</b>'+(progress.debt?'<br>Do uregulowania · 2 zł':''),options)
@@ -204,7 +218,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    }],
    ['Cofnij',()=>{const image=undo.pop();if(image)ctx.putImageData(image,0,0);back.disabled=!undo.length}],
    ['Wyczyść',()=>{remember();clear()}],
-   ['Zapisz na ścianie',()=>{p.drawImage(c,0,0);map.needsUpdate=true;close();try{localStorage.setItem('mural96',canvas.toDataURL())}catch{toast('Napis pozostanie tylko w tej sesji.')}}]
+   ['Zapisz na ścianie',()=>{p.drawImage(c,0,0);map.needsUpdate=true;close();try{gameStorage.setItem('mural96',canvas.toDataURL())}catch{toast('Napis pozostanie tylko w tej sesji.')}}]
   ])
   const c=box.querySelector<HTMLCanvasElement>('#spray')!,ctx=c.getContext('2d')!,color=box.querySelector<HTMLInputElement>('#ink')!
   function clear(){ctx.fillStyle='#414751';ctx.fillRect(0,0,512,192)}
@@ -389,7 +403,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
    ['NOWY ROK',()=>{close();begin()}],['Może później',close]
   ])
  }
- return {refresh,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {refresh,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

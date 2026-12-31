@@ -280,3 +280,18 @@ it('reserves the selected resident in a crowd without an automatic conversation'
  halls.update(.05,false,false)
  expect(halls.approach).toHaveLength(0)
 })
+
+import {createSociety,society} from './society'
+it('remembers Janek after reopening the stairwell without a second payout',()=>{
+ const feet=new Vector3(-1.43,9*2.88,-.86),reward=vi.fn(),say=vi.fn()
+ const state=createSociety()
+ for(let n=0;n<2;n++){
+  const h=landing(new Scene(),feet,say,reward)
+  h.bindSociety(society(n?structuredClone(state):state,()=>{}))
+  h.update(.1,true,false)
+  h.talk()
+  h.update(2.2,true,true,false,true)
+ }
+ expect(reward).toHaveBeenCalledTimes(1)
+ expect(state.antenna).toBe('done')
+})

@@ -1,3 +1,4 @@
+import type {Society} from './society'
 import * as T from 'three'
 import {person} from './people'
 
@@ -104,17 +105,18 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   let readyAt=0
   let call:'idle'|'find'|'report'|'done'='idle'
   let laundry:'waiting'|'dropped'|'found'|'done'='waiting'
+  let community:Society|undefined
   let aerial:'idle'|'tuning'|'clear'|'done'='idle',steady=0
   function aerialLine(name:string,manual:boolean){
     if(name!=='Pan Janek')return
-    if(aerial==='idle'&&manual)aerial='tuning'
+    if(aerial==='idle'&&manual){aerial='tuning';community?.beginAntenna()}
     if(aerial==='tuning')return 'Telewizor już działa, ale zasłaniasz sygnał! Kucnij przy mnie na dwie sekundy. Nie wstawaj, aż będzie 100%.'
     if(aerial==='clear'){
       aerial='done'
-      reward?.()
+      if(!community||community.record('antenna'))reward?.()
       return 'Jest obraz! '+(reward?'Masz piątaka. ':'')+'Tylko czemu bramkarz sprzedaje proszek do prania?'
     }
-    if(aerial==='done')return 'To była reklama. Teraz mam mecz, ale sąsiad z góry komentuje szybciej niż telewizor.'
+    if(aerial==='done')return community?.line(name)??'To była reklama. Teraz mam mecz, ale sąsiad z góry komentuje szybciej niż telewizor.'
   }
   let pegs:T.InstancedMesh|undefined
   function laundryLine(name:string,manual:boolean){
@@ -242,7 +244,7 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
     focusUntil=time+3.8
     nextChat=time+12;reply=false
     greeted=true
-    const line=aerialLine(name,manual)??laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)
+    const line=aerialLine(name,manual)??laundryLine(name,manual)??cassette(name,manual)??phone(name,manual)??community?.line(name)
     if(line)say(name,line)
     else if(manual&&name==='Irena'&&delivery<3){
       if(delivery===2){
@@ -410,6 +412,10 @@ export function landing(scene:T.Scene,feet:T.Vector3,say:(name:string,line:strin
   }
   return {
     update,
+    bindSociety(value:Society){
+      community=value
+      aerial=value.antennaStage;steady=0
+    },
     approach,
     waitFor(actor?:T.Group){selected=actor&&approach.includes(actor)?actor:undefined},
     get action(){

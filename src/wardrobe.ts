@@ -1,3 +1,4 @@
+import {gameStorage} from './save'
 import * as T from 'three'
 import {person,animatePeople} from './people'
 
@@ -37,7 +38,7 @@ export function wardrobe(scene:T.Scene,resize:()=>void,restore:()=>void){
  const models=new Map<string,T.Group>()
  let chosen=0,index=0,angle=-.35
  try{
-  const saved=Number(localStorage.getItem('outfit96'))
+  const saved=Number(gameStorage.getItem('outfit96'))
   if(Number.isInteger(saved)&&outfits[saved])chosen=saved
  }catch{}
  function model(slot:number,look:number){
@@ -69,7 +70,7 @@ export function wardrobe(scene:T.Scene,resize:()=>void,restore:()=>void){
  }
  document.querySelector<HTMLButtonElement>('#wear')!.onclick=()=>{
   chosen=index
-  try{localStorage.setItem('outfit96',String(chosen))}catch{}
+  try{gameStorage.setItem('outfit96',String(chosen))}catch{}
   close()
  }
  document.querySelector<HTMLButtonElement>('#cancelLook')!.onclick=close

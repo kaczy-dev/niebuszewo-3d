@@ -1,4 +1,5 @@
 import type {DataConnection,Peer} from 'peerjs'
+import {socialFeed,socialId,socialLedger,type SocialHooks,type SocialKind,type SocialWire} from './syncSocial'
 import {peerBadge} from './peerMarkers'
 import {field} from './pitchFrame'
 import {deckHeight} from './roofSpace'
@@ -120,9 +121,9 @@ export function rendezvous(){
  }
 }
 
-type Packet={type:string,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[],meeting?:Invitation}
+type Packet={type:string,worldId?:string,history?:SocialWire[],socialSeq?:number,notice:SocialWire,kind:unknown,id:unknown,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[],meeting?:Invitation}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
- action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void){
+ action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void,hooks?:SocialHooks){
  let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
  const guests=new Map<number,DataConnection>(),players=new Map<number,Pose>()
  const ready=new Set<number>()
@@ -133,6 +134,43 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  const send=(c:DataConnection|undefined,data:object)=>{if(c?.open&&c.dataChannel.bufferedAmount<64000)c.send(data)}
  // Signals are separate one-shot packets. No extra data on the pose stream.
  const gate=signalGate(),meeting=rendezvous()
+ const actors=new Map<number,string>()
+ const feed=socialFeed(e=>hooks?.event(e))
+ let ledger:ReturnType<typeof socialLedger>|undefined,home='',resyncAfter=0
+ function hostLedger(){
+  if(!hooks)return
+  const world=hooks.worldId()
+  if(!ledger||home!==world){
+   home=world
+   ledger=socialLedger(hooks.store)
+   feed.reset()
+   feed.restore(ledger.snapshot(hooks.characterId()))
+  }
+  return ledger
+ }
+ function publish(actor:string,id:number,p:Pose,kind:unknown,request:unknown){
+  if(!hooks)return false
+  const project=hostLedger()?.accept(actor,id,p,kind,request)
+  if(!project)return false
+  feed.receive(project(hooks.characterId()))
+  for(const [player,c] of guests)send(c,{type:'notice',notice:project(actors.get(player)??'')})
+  return true
+ }
+ function social(kind:SocialKind){
+  if(!hooks)return false
+  const id=crypto.randomUUID()
+  if(slot<=0)return publish(hooks.characterId(),0,read(),kind,id)
+  if(!link?.open)return false
+  // Reliable channel, unlike disposable movement samples. The host checks
+  // against the last pose it accepted for this connection, not this message.
+  link.send({type:'social',id,kind})
+  return true
+ }
+ function requestHistory(){
+  if(performance.now()<resyncAfter||!link?.open)return
+  resyncAfter=performance.now()+1000
+  send(link,{type:'history'})
+ }
  const banner=document.createElement('div'),choices=document.createElement('div')
  banner.id='teamSignal';banner.setAttribute('role','status')
  choices.id='teamChoices';choices.hidden=true
@@ -233,10 +271,12 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  function leave(message=''){
   ++attempt;clearInterval(timer);timer=0
   closeChoices();gate.clear();meeting.clear();clearTimeout(hideTimer);banner.textContent=''
-  const was=slot>=0
+  const was=slot>=0,visiting=slot>0
+  actors.clear();feed.reset();ledger=undefined;resyncAfter=0
   for(const c of guests.values())send(c,{type:'end'})
   guests.clear();players.clear();ready.clear();slot=-1;link=undefined
   peer?.destroy();peer=undefined
+  if(visiting)hooks?.exit()
   if(was)reset()
   ui(message)
  }
@@ -253,7 +293,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
     for(const c of guests.values())send(c,{type:'gathered'})
    }
    if(!guests.size)return
-   const frame={type:'frame',players:Array.from(players),ready:Array.from(ready),world:snapshot()}
+   const frame={type:'frame',socialSeq:ledger?.sequence,players:Array.from(players),ready:Array.from(ready),world:snapshot()}
    for(const c of guests.values())send(c,frame)
   }else{
    if(performance.now()-last>15000){leave('Utracono połączenie. Dołącz ponownie kodem.');return}
@@ -261,26 +301,46 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   }
  }
  function accept(c:DataConnection,token:number){
-  let id=-1,previous=0
-  const drop=()=>{if(guests.get(id)===c){guests.delete(id);players.delete(id);gate.clear(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
+  let id=-1,previous=0,historyAfter=0,active=false
+  const drop=()=>{if(guests.get(id)===c){guests.delete(id);actors.delete(id);players.delete(id);gate.clear(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
   c.on('close',drop);c.on('error',drop)
   c.on('open',()=>{
    if(token!==attempt||slot!==0){c.close();return}
    id=[1,2,3,4].find(i=>!guests.has(i))??-1
    if(id<0){send(c,{type:'full'});setTimeout(()=>c.close(),500);return}
+   const actor=c.metadata?.characterId
+   if(hooks&&socialId(actor)){
+    if(actor===hooks.characterId()||Array.from(actors.values()).includes(actor)){
+     send(c,{type:'duplicate'});setTimeout(()=>c.close(),500);return
+    }
+    actors.set(id,actor)
+   }
    guests.set(id,c);players.set(id,[id*1.1,0,6,0,0,0,0,0,0,0,-1]);ui()
-   send(c,{type:'welcome',slot:id,meeting:meeting.invitation(performance.now())})
+   send(c,{type:'welcome',slot:id,worldId:hooks?.worldId(),history:hostLedger()?.snapshot(actors.get(id)??''),meeting:meeting.invitation(performance.now())})
   })
   c.on('data',data=>{
    const m=data as Packet
    if(!m||guests.get(id)!==c)return
    // The connection determines the sender. Ignore any client-supplied slot.
+   if(m.type==='history'){
+    if(hooks&&performance.now()>=historyAfter){
+     historyAfter=performance.now()+800
+     send(c,{type:'history',history:hostLedger()?.snapshot(actors.get(id)??'')})
+    }
+    return
+   }
+   if(m.type==='social'){
+    const actor=actors.get(id),p=players.get(id)
+    // Dialogue pauses movement; require a genuine prior playing sample.
+    if(actor&&active&&p&&performance.now()-previous>=140&&publish(actor,id,p,m.kind,m.id))previous=performance.now()
+    return
+   }
    if(m.type==='signal'){relay(id,m.signal,m.pose);return}
    if(!pose(m.pose))return
    if(m.type==='move'){
     players.set(id,m.pose)
     vehicleUpdate(id,m.pose)
-    if(m.playing===true)ready.add(id)
+    if(m.playing===true){ready.add(id);active=true}
     else ready.delete(id)
     return
    }
@@ -292,12 +352,24 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  function receive(data:unknown){
   const m=data as Packet
   if(!m)return
+  if(m.type==='duplicate')return leave('Ta postać już jest w pokoju. Wybierz inną.')
   if(m.type==='full')return leave('Pokój pełny · zajęto 5 z 5 miejsc.')
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
   if(m.type==='welcome'&&slot<0&&[1,2,3,4].includes(m.slot)){
-   slot=m.slot;welcome(slot);players.set(slot,read());last=performance.now()
+   if(hooks){
+    if(!socialId(m.worldId)||!Array.isArray(m.history))return leave('Wersje gry są różne. Odśwież obie strony.')
+    hooks.enter(m.worldId)
+   }
+   slot=m.slot
+   if(hooks&&!feed.restore(m.history))return leave('Błąd historii osiedla.')
+   welcome(slot);players.set(slot,read());last=performance.now()
    meeting.restore(m.meeting,last)
    ui();return
+  }
+  if(slot>0&&hooks){
+   if(m.type==='history'){feed.restore(m.history);return}
+   if(m.type==='notice'){if(!feed.receive(m.notice))requestHistory();return}
+   if(m.type==='frame'&&typeof m.socialSeq==='number'&&m.socialSeq>feed.sequence)requestHistory()
   }
   if(slot>0&&m.type==='gathered'){
    if(meeting.timeLeft(performance.now()))show(0,'gathered')
@@ -350,9 +422,9 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
    node.on('disconnected',()=>{if(!node.destroyed&&token===attempt)setTimeout(()=>{if(node.disconnected&&!node.destroyed)node.reconnect()},1500)})
    node.on('open',()=>{
     if(token!==attempt||timer)return
-    if(host){slot=0;players.set(0,read());ui()}
+    if(host){slot=0;players.set(0,read());hostLedger();ui()}
     else{
-     const c=link=node.connect(name,{reliable:true,serialization:'json'})
+     const c=link=node.connect(name,{reliable:true,serialization:'json',metadata:{characterId:hooks?.characterId()}})
      c.on('data',data=>{if(token===attempt&&link===c)receive(data)})
      c.on('close',()=>fail('Rozłączono. Możesz dołączyć ponownie.'))
      c.on('error',()=>fail('Połączenie niedostępne.'))
@@ -383,6 +455,6 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  button('dismiss').onclick=()=>panel.close()
  addEventListener('pagehide',()=>leave())
  ui()
- return {meetingAt:(hall:number)=>meeting.at(hall,performance.now()),players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
+ return {social,meetingAt:(hall:number)=>meeting.at(hall,performance.now()),players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
   send:(type:string,power=0)=>send(link,{type,power,pose:read()})}
 }

@@ -1,3 +1,4 @@
+import {initSave,gameStorage,saveGame} from './save'
 import {targetLabel} from './targetLabel'
 import {entrance43} from './entrance43'
 import {preparePitch} from './preparePitch'
@@ -59,7 +60,7 @@ async function init(){
  performance.mark('boot-init')
  const pitchReady=preparePitch(touch)
  const renderer=new WebGPURenderer({antialias:!touch,forceWebGL:params.has('gl')})
- const engines=Promise.all([R.init(),renderer.init()])
+ const engines=Promise.all([R.init(),renderer.init(),initSave()])
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.085,360)
  // Build the sky and start the bicycle request while WASM and GPU initialise.
  const environmentReady=environment(scene,touch)
@@ -172,6 +173,7 @@ async function init(){
  }
  const city=life(feet,()=>{menu(true);el('#menu').hidden=true},run,notify,district,fleet.goals.slice(0,2),fleet.goals[2])
  const yard=courtyard(scene,feet,city.reward,city.galazka)
+ yard.halls.bindSociety(city.community)
  const party=newYear(scene,feet)
  city.addGoals([partyGoal,...yard.neighbours96.goals])
  let oldPeriod=0,oldView=0
@@ -329,7 +331,49 @@ async function init(){
  },()=>playing,(id,p)=>{
   if(!p||sport.playing||climate.active||p[9])fleet.release(id)
   else fleet.remote(id,p[10],p[0],p[1],p[2],p[3])
+ },{
+  store:gameStorage,characterId:()=>saveGame.characterId,worldId:()=>saveGame.homeId,
+  enter:id=>{checkpoint();switchWorld(id)},
+  exit:()=>{switchWorld(saveGame.homeId);restoreWorld()},
+  event:e=>{if(!e.replay&&!e.local)notify(e.label)}
  })
+ city.community.onRecord(kind=>lobby.social(kind))
+ function switchWorld(id:string){
+  saveGame.selectWorld(id);city.refresh();yard.halls.bindSociety(city.community)
+  tv.visible=city.antenna===2
+ }
+ let savingAt=0
+ function checkpoint(){
+  if(!started||party.active||sport.playing||climate.active)return
+  if(!lobby.guest)gameStorage.setItem('world96',JSON.stringify({
+   season:climate.season,period:climate.period,rain:climate.rain,vehicles:fleet.states.map(([,x,y,z,a])=>[-1,x,y,z,a])
+  }))
+  if(ground&&!entry&&!city.riding&&!fleet.moving&&!city.sitting&&Math.abs(feet.x)<130&&Math.abs(feet.z)<130)
+   gameStorage.setItem('position96',JSON.stringify([feet.x,feet.y,feet.z,yaw]))
+  if(saveGame.status==='error')notify('Zapis niedostępny · sprawdź wolne miejsce')
+ }
+ function restoreWorld(){
+  tv.visible=city.antenna===2
+  try{
+   const w=JSON.parse(gameStorage.getItem('world96')||'null')
+   if(w){
+    if([0,1,2,3].includes(w.season))climate.set(w.season)
+    if([0,1,2].includes(w.period))climate.timeOfDay(w.period)
+    if(typeof w.rain==='boolean'&&w.rain!==climate.rain)climate.toggleRain()
+    if(Array.isArray(w.vehicles)&&w.vehicles.length===fleet.states.length&&w.vehicles.every((v:number[])=>Array.isArray(v)&&v.length===5&&v[0]===-1&&v.every(Number.isFinite)))fleet.mirror(w.vehicles,-2)
+    seasonUI()
+   }
+   const pos=JSON.parse(gameStorage.getItem('position96')||'null')
+   if(!Array.isArray(pos)||pos.length!==4||!pos.every(Number.isFinite))return
+   const [x,y,z,a]=pos
+   if(Math.abs(x)>130||Math.abs(z)>130||y<-.1||y>35)return
+   const hit=world.castRay(new R.Ray({x,y:y+.42,z},{x:0,y:-1,z:0}),.95,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)
+   if(!hit||world.intersectionWithShape({x,y:y+.93,z},new T.Quaternion(),new R.Capsule(.52,.28),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule)){warp(0,0,6);return}
+   warp(x,y,z,a)
+  }catch{notify('Nie udało się odczytać miejsca powrotu')}
+ }
+ window.addEventListener('pagehide',()=>{checkpoint();void saveGame.flush()})
+
  function syncPeers(delta:number){
   fleet.smooth(delta)
   if(lobby.slot===0&&!sport.playing){
@@ -639,7 +683,7 @@ async function init(){
  msg('#quality',low?'Grafika · płynność':'Grafika · wysoka')
  resize();addEventListener('resize',()=>{resize();if(!playing)draw(0)})
  function menu(on:boolean){
-  if(on)lobby.closeChoices()
+  if(on){checkpoint();lobby.closeChoices()}
   if(on){
    seasonUI()
    ;(el('#room') as HTMLButtonElement).disabled=!lobby.active&&(sport.playing||climate.active||party.active||fleet.moving||city.riding)
@@ -902,6 +946,7 @@ async function init(){
    fiszu.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-5*delta))
    fiszu.userData.collect=clock>=receiptUntil&&feet.y<1&&feet.z>-.18&&feet.z<3.6&&Math.abs(feet.x)<1.55
   }
+  if(playing)city.community.tick(delta)
   yard.halls.waitFor(walkingTarget.focus)
   yard.neighbours96.waitFor(walkingTarget.focus)
   yard.update(delta,playing&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
@@ -1028,6 +1073,7 @@ async function init(){
    return
   }
   if(!playing)return
+  if(now>savingAt){savingAt=now+8000;checkpoint()}
   if(params.has('qa')){frames.push(diff);if(frames.length>12000)frames.shift()}
   if(diff>500){count=sec=missedFrames=0}
   else{sec+=diff;count++;if(low&&diff>42)missedFrames++}
@@ -1052,7 +1098,7 @@ async function init(){
  shade.apply(scene)
  // Queue programs before the very first WebGL draw, otherwise the driver
  // synchronously links the menu's materials one at a time.
- world.step();seasonUI();draw(0,true)
+ world.step();restoreWorld();seasonUI();draw(0,true)
  performance.mark('boot-scene')
  // WebGL links new material variants synchronously on first sight. Warm the
  // whole visible district before play, including objects behind the camera.
