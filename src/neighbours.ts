@@ -1,3 +1,4 @@
+import {localWalk,routine} from './routines'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {person} from './people'
@@ -97,13 +98,14 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  const routes:Point[][]=[
   [[-12,3.5],[-17,3.5],[-17,12],[-17,3.5]],
   [[17.1,13],[17.1,24]],
-  [[-26.5,9],[-26.5,3.4],[-21,3.4],[-26.5,3.4]],
+  [[-26.5,9],[-26.5,3.4],[-18.6,3.4],[-26.5,3.4]],
   [[-18.5,21],[-18.5,10]]
  ]
  const locals=[0xa34b89,0x325986,0xb25233,0x637237].map((shirt,i)=>{
   const actor=person(shirt,34+i)
   actor.name=names[13+i]
-  return {actor,walk:stroll(actor,routes[i],.76+i*.09)}
+  actor.position.set(routes[i][0][0],.023,routes[i][0][1])
+  return {actor,walk:localWalk(routes[i],.76+i*.09)}
  })
  residents.push(king,gigi,rudzik,pupil,coach,darek,...traders,...locals.map(l=>l.actor))
  const chalk=new T.Mesh(new T.BoxGeometry(.13,.035,.035),new T.MeshStandardMaterial({color:0xffe786}))
@@ -215,9 +217,24 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  function finishEvent(){
   recipient=-1;rest=32;eventGoal[0]=''
  }
+ let period=()=>0,news:()=>[string,string]=()=>['Co słychać?','Po staremu.']
+ let exchange:{a:number,b:number,reply:string,due:number}|undefined
+ let nextChat=0,previous='',banter=0
+ const smallTalk=[
+  ['Kto ostatni widział mój trzepak?','Stoi tam od budowy bloku. Spróbuj wyjrzeć przez okno.'],
+  ['Znowu winda stoi?','Nie, teraz odpoczywa. Od wtorku.'],
+  ['Dzisiaj u Fisza wieczór poezji.','Znowu czyta na głos listę dłużników?'],
+  ['Basia mówi, że jutro będzie kawa.','To dobrze, bo kolejka już jest.']
+ ] as const
+ const pairs=[[0,3],[0,2]] as const
  function chat(j:number){
   nextVoice=clock+6
-  if(j!==recipient){say(names[j+13],gossip[j][visits[13+j]++%2]);return}
+  if(j!==recipient){
+   const visit=visits[13+j]++
+   const personal=recall(names[j+13])
+   say(names[j+13],personal&&visit%2===0?personal:visit%3===0?routine(j,period())[3]:visit%3===1?news()[0]:gossip[j][visit%2])
+   return
+  }
   const task=errands[event]
   if(j===event){
    recipient=task[3];remaining=100;pointEvent()
@@ -347,9 +364,45 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    event=event<0?Math.floor(Math.random()*4):(event+1+Math.floor(Math.random()*3))%4
    recipient=event;remaining=90;announced=false
   }
+  const phaseOfDay=period()
+  if(exchange){
+   const {a,b,due,reply}=exchange
+   if(!outdoors||near===13+a||near===13+b||waiting||feet.distanceToSquared(locals[b].actor.position)>144||clock>due+5)exchange=undefined
+   else if(clock>=due&&canSpeak&&clock>=nextVoice){
+    say(names[13+b],reply);nextVoice=clock+5;exchange=undefined
+   }
+  }else if(outdoors&&canSpeak&&near<0&&!waiting&&clock>=nextChat&&clock>=nextVoice){
+   for(const [a,b] of pairs){
+    const p=locals[a].actor.position,q=locals[b].actor.position
+    if(p.distanceToSquared(q)>8||feet.distanceToSquared(p)>100||feet.distanceToSquared(q)>100)continue
+    const [opening,response]=news()
+    const repeat=opening===previous
+    const topic=smallTalk[banter%smallTalk.length]!
+    if(repeat)banter++
+    previous=opening
+    say(names[13+a],repeat?topic[0]:opening)
+    exchange={a,b,due:clock+4,reply:repeat?topic[1]:response}
+    nextVoice=clock+4;nextChat=clock+32
+    break
+   }
+  }
   locals.forEach(({actor,walk},j)=>{
-   walk(dt,near===13+j||waiting===actor,feet)
-   actor.userData.wave=outdoors&&recipient===j&&actor.position.distanceToSquared(feet)<100&&clock%5<1.6
+   const p=actor.position,x=p.x,z=p.z
+   const other=exchange&&(exchange.a===j?exchange.b:exchange.b===j?exchange.a:-1)
+   const chatting=other!==undefined&&other>=0
+   const paused=near===13+j||waiting===actor
+   const speed=walk.step(p,dt,phaseOfDay,j,paused||chatting)
+   const look=paused?feet:chatting?locals[other!].actor.position:null
+   if(look||p.x!==x||p.z!==z){
+    const turn=(look?Math.atan2(look.x-p.x,look.z-p.z):Math.atan2(p.x-x,p.z-z))-actor.rotation.y
+    actor.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-7*dt))
+   }
+   actor.userData.speed=damp(actor.userData.speed,speed,9,dt)
+   const task=walk.busy&&!paused&&!chatting?routine(j,phaseOfDay)[2]:0
+   actor.userData.collect=task===3||chatting&&exchange?.a===j&&clock%3<1
+   actor.userData.dance=task===2
+   actor.userData.lookYaw=walk.busy&&!paused&&!chatting ? .47*Math.sin(clock*1.6):0
+   actor.userData.wave=task===1&&clock%4<1.5||outdoors&&recipient===j&&p.distanceToSquared(feet)<100&&clock%5<1.6
   })
   if(recipient>=0){
    if(outdoors)remaining-=dt
@@ -466,7 +519,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  const stash=new T.Vector3(.13,.104,.116)
  function capture(){
   return {event,recipient,remaining,rest,lesson,homework,won,visits,trainerTime,score,lastLine,
-   positions:locals.map(({actor})=>[actor.position.x,actor.position.z])}
+   walks:locals.map(l=>l.walk.capture()),positions:locals.map(({actor})=>[actor.position.x,actor.position.z])}
  }
  function restore(v:ReturnType<typeof capture>,seconds:number){
   if(!v)return
@@ -481,8 +534,9 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   locals.forEach(({actor,walk},j)=>{
    const p=v.positions?.[j]
    if(p?.length===2&&p.every(Number.isFinite))actor.position.set(p[0],.023,p[1])
+   walk.restore(v.walks?.[j])
    // Bound offline catch-up even after a long absence.
-   for(let i=0;i<Math.floor(seconds%90);i++)walk(1,false,feet)
+   for(let i=0;i<Math.floor(seconds%90);i++)walk.step(actor.position,1,period(),j,false)
   })
   finishEvent()
   if(Number.isInteger(v.event)&&errands[v.event]&&(v.recipient===v.event||v.recipient===errands[v.event][3])){
@@ -493,7 +547,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   }
   rest=Math.max(2,Math.min(32,(v.rest||6)-seconds))
  }
- return {bindRecall(fn:typeof recall){recall=fn},capture,restore,train,eventGoal,goals,update,talk,encounter,
+ return {bindRecall(fn:typeof recall,story:typeof news,time:typeof period){recall=fn;news=story;period=time},capture,restore,train,eventGoal,goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
   get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},
@@ -504,5 +558,5 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    if(residents[i]===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95)return 'Podnieś kredę'
    return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]
   },
-  get state(){return {trainerTime,drinks,eventGoal,goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
+  get state(){return {exchange,activities:locals.map((l,i)=>[routine(i,period())[3],l.walk.busy]),trainerTime,drinks,eventGoal,goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

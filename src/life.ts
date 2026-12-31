@@ -1,3 +1,4 @@
+import {rumour} from './rumours'
 import {receiptMystery} from './ankaReceipt'
 import {creditLimit,products,payTab,purchase,readAnka,type Product} from './ankaCredit'
 import {collectFee} from './entrance43'
@@ -563,7 +564,7 @@ export function life(feet:Vector3, pause:()=>void,resume:()=>void,toast:(s:strin
   if(Number.isInteger(v.target)&&goals[v.target])target=v.target
   if(Number.isInteger(v.hidden)&&spots[v.hidden]){hidden=v.hidden;job=2}
  }
- return {streetStory,remember,guard,get late(){return progress.loan>0&&Date.now()>=progress.due},capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
+ return {rumours:()=>rumour(progress.stories,progress.rep),streetStory,remember,guard,get late(){return progress.loan>0&&Date.now()>=progress.due},capture,restore,setEvent(goal:Goal){streetEvent=goal},refresh,trader,community,social,galazka,fee:()=>collectFee(progress,save),get reputation(){return progress.rep},invitation,janek,tune,get antenna(){return progress.antenna},action,interact,journal,gestures,play,addGoals(people:Goal[]){goals.splice(djGoal+4,0,...people)},
   get mail(){return progress.letter},
   letter(){
    if(progress.letter===0){progress.letter=1;toast('Zanieś list Leonowi na 4. piętro')}

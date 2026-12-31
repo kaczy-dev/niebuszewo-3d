@@ -53,5 +53,38 @@ export const encounters=[
   exploit:'Schowaj część do kieszeni',
   thanks:'Dzięki za odzyskanie oszczędności. Żona przeniosła lokatę do fotela. Teraz siedzę na kapitale!',
   regret:'Żona policzyła monety z dywanu. Mówi, że takiej prowizji jak twoja nie bierze żaden bank.'
+ },
+ {
+  npc:1,
+  title:'Dedykacja z magnetofonu',
+  story:'Mam puścić życzenia dla jubilatki. Na drugiej stronie ojciec chrapie. Ktoś przy barze płaci za stronę B!',
+  trusted:'Masz, pilnuj magnetofonu. Tobie mogę powierzyć nawet przycisk nagrywania.',
+  wary:'O tamtej sztuczce słyszałem. Tym razem przekręcam kasetę osobiście.',
+  help:'Puść życzenia ze strony A',
+  exploit:'Weź kasę i puść chrapanie',
+  thanks:'Jubilatka płakała ze szczęścia. Ojciec przespał całą imprezę, tym razem bez mikrofonu.',
+  regret:'Po twojej dedykacji ojca wołają na bis. Matka wystawiła mi rachunek za zatyczki do uszu.'
+ },
+ {
+  npc:7,
+  title:'Balkonowa prognoza',
+  story:'Z balkonu widzę, że leje za rogiem. Daj znać sąsiadom, żeby zdjęli pranie. Gość z pralni płaci za milczenie.',
+  trusted:'Łap mój megafon. Tylko nie obudź jamnika z parteru.',
+  wary:'Po tym, co opowiadają na ławce, sam przypilnuję, żeby ostrzeżenie poszło w świat.',
+  help:'Krzyknij o ulewie',
+  exploit:'Przyjmij kasę od pralni',
+  thanks:'Wszystko zdjęli na czas! Tylko jamnik do teraz szczeka, jak ktoś rozwiesza skarpety.',
+  regret:'Pralnia dziękuje za interes. Ja ci nie dziękuję. Moje kalesony nadal schną.'
+ },
+ {
+  npc:8,
+  title:'Dzwonek na wagary',
+  story:'Zepsuł się szkolny dzwonek. Masz tu gwizdek. Zagwiżdż za pięć minut. Ósma B już robi zrzutkę, żeby było wcześniej.',
+  trusted:'Ty jeden na tym osiedlu wiesz, ile trwa pięć minut. Nawet nauczyciele mają z tym problem.',
+  wary:'Stoper mam w ręce. Po ostatnich numerach wolę pilnować czasu.',
+  help:'Poczekaj do końca lekcji',
+  exploit:'Weź zrzutkę i zagwiżdż',
+  thanks:'Idealnie w punkt! Wuefista z rozpędu ustawił całą radę pedagogiczną w dwuszeregu.',
+  regret:'Pamiętam ten gwizdek. Ósma B była już w domu, a ja jeszcze tłumaczyłem dyrektorce, czemu.'
  }
 ] as const

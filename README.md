@@ -266,6 +266,12 @@ W ANCE przy kasie wybierz „Podejrzany paragon”. W pubie porozmawiaj z Fiszem
 
 ## Sąsiedzkie sprawy
 
-Podczas spaceru pojawia się jedna z pięciu losowych spraw. Możesz też otworzyć Cele (Q) i wybrać imię sąsiada z przyciskiem „Prowadź”. Nierozstrzygnięta sprawa czeka po wyjściu z gry. Po pierwszym wyborze w Celach znajdziesz „Sąsiedzkie sprawy” z drogą do każdej poznanej osoby.
+Podczas spaceru pojawia się jedna z ośmiu losowych spraw. Możesz też otworzyć Cele (Q) i wybrać imię sąsiada z przyciskiem „Prowadź”. Nierozstrzygnięta sprawa czeka po wyjściu z gry. Po pierwszym wyborze w Celach znajdziesz „Sąsiedzkie sprawy” z drogą do każdej poznanej osoby.
 
-Za pomoc dostajesz 2 punkty reputacji oraz 2 zł (3 zł od reputacji +3). Oszustwo przynosi 3 zł i kosztuje 3 punkty reputacji. Przy reputacji −3 lub niższej sąsiedzi pilnują pieniędzy. Oddanie 3 zł i przeprosiny przywracają 2 punkty. Każdą z pięciu historii można rozstrzygnąć raz na zapis świata.
+Za pomoc dostajesz 2 punkty reputacji oraz 2 zł (3 zł od reputacji +3). Oszustwo przynosi 3 zł i kosztuje 3 punkty reputacji. Przy reputacji −3 lub niższej sąsiedzi pilnują pieniędzy. Oddanie 3 zł i przeprosiny przywracają 2 punkty. Każdą z ośmiu historii można rozstrzygnąć raz na zapis świata.
+
+## Dzień na osiedlu
+
+Jola, Witek, Renia i Zbyszek zmieniają zajęcia w zależności od pory dnia. Na trasie między blokiem a pubem Jola zatrzymuje się przy Zbyszku lub Reni. Z kilku metrów usłyszysz ich rozmowę o ostatnim rozstrzygnięciu z Sąsiedzkich spraw. Druga osoba odpowiada w zależności od reputacji. Dialogi mają napisy, a głos zależy od obsługi polskiej syntezy mowy w przeglądarce.
+
+Nowe zdarzenia dotyczą DJ-a Kasety w pubie, Wieśka na Tarczowej i pana Henia przy SP 35.

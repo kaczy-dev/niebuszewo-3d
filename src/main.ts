@@ -195,7 +195,7 @@ async function init(){
  yard.halls.bindSociety(city.community)
  const party=newYear(scene,feet)
  city.setEvent(yard.neighbours96.eventGoal)
- yard.neighbours96.bindRecall(city.remember)
+ yard.neighbours96.bindRecall(city.remember,city.rumours,()=>climate.period)
  city.addGoals([partyGoal,...yard.neighbours96.goals])
  let oldPeriod=0,oldView=0
  function beginParty(){

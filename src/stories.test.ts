@@ -15,8 +15,8 @@ it('keeps pending stories on reload, pays once and never repeats',()=>{
   expect(decide(p,id,'help')).toBe(false)
   expect(memory(p,id)).toEqual(encounters.find(e=>e.npc===id)!.thanks)
  }
- expect(seen.size).toBe(5)
- expect(p.cash).toBe(13)
+ expect(seen.size).toBe(8)
+ expect(p.cash).toBe(22)
  expect(offer(p.stories)).toBe(false)
 })
 it('protects wary residents and lets the player make amends once',()=>{

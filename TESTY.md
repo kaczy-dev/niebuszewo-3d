@@ -232,3 +232,7 @@ Pomiar przed zmianą i po niej zaokrąglono do ms. Kolejne uruchomienia podają 
 ## Pamięć sąsiadów
 
 tools/stories.mjs przechodzi pięć zdarzeń w losowej kolejności w emulacji 390 × 844. Sprawdza brak opcji oszustwa przy niskiej reputacji, wspomnienie po odświeżeniu, nawigację przez Sąsiedzkie sprawy i przeprosiny. tools/events.mjs sprawdza istniejące dostawy. Testy jednostkowe obejmują starsze zapisy relacji i jednorazowe nagrody.
+
+## Codzienne zajęcia i rozmowy
+
+191 testów jednostkowych. tools/stories.mjs sprawdza osiem zdarzeń, podsłuchuje dwie kwestie w okolicy (-14, 9) po pierwszym oszustwie, wczytuje zapis, sprawdza utratę zaufania i przeprosiny. tools/events.mjs sprawdza odbiór i doręczenie przesyłki. Test rozmowy sprawdza napisy.
