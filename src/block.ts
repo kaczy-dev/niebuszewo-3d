@@ -921,6 +921,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     c.font='900 148px Arial';c.fillText('TU MIESZKA',512,158,917)
     c.font='900 130px Arial';c.fillText('SZEF OSIEDLA',512,292,925)
     c.fillStyle='#a5130e';c.font='900 192px Arial';c.fillText('- FISZU',512,463,905)
+    // Stitched hems and soft folds painted into the existing cloth atlas.
+    c.strokeStyle='#7b58368c';c.lineWidth=2;c.setLineDash([6,5]);c.strokeRect(8,8,1008,496)
+    c.setLineDash([])
+    const folds=c.createLinearGradient(0,0,1024,24)
+    for(let i=0;i<=40;i++){
+      const light=Math.sin(i*1.7)+.4*Math.cos(i*3)
+      folds.addColorStop(i/40,light<0?'rgba(75,47,19,'+(-light*.125)+')':'rgba(255,249,221,'+(light*.11)+')')
+    }
+    c.fillStyle=folds;c.fillRect(0,0,1024,512)
     for(const x of [44,980])for(const y of [44,468]){
       c.fillStyle='#766855';c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill()
       c.fillStyle='#2d2119';c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fill()
@@ -981,7 +990,20 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           const fiszu=s===1&&f===7&&i===9
           if(fiszu){
             banner.position.set(x,y+.54,z+1.714)
-            for(const a of [-1,1])box(x+a*1.41,y+1.25,z+1.64,.019,.19,.19,ivory)
+            // The four eyelets sit 44 texels in from the cloth edges.
+            // Loop the top cords over the handrail and hook the hem under the slab.
+            for(const a of [-1,1]){
+              const u=x+a*1.408
+              box(u,y+1.24,z+1.764,.026,.214,.026,0x594734)
+              box(u,y+1.343,z+1.622,.026,.026,.31,0x594734)
+              box(u,y+1.26,z+1.48,.026,.171,.026,0x594734)
+              for(const h of [1.143,-.083]){
+                box(u,y+h,z+1.71,.033,.031,.13,0x594734)
+                box(u,y+h,z+1.77,.057,.048,.045,0x92704a)
+              }
+              box(u,y-.083,z+1.57,.026,.026,.21,0x594734)
+              box(u,y-.035,z+1.478,.026,.109,.026,0x594734)
+            }
           }
           box(x,y+.1,z+s*.79,3.15,.2,1.64,0x99978c,render)
           // Recessed loggias have pale slab edges, a chartreuse apron and a
@@ -990,7 +1012,17 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           const fade=((i*19+f*f*7+i*f+3*s)%17)/68
           const shield=new THREE.Color((i+f*7)%11===0?0xe9e5d4:i%2?0x99a54c:0xa8b25e)
           box(x,y+.606,z+s*1.52,apronWidth,.76,.082,shield.lerp(fadedPaint,fade),parapet)
-          box(x,y+.106,z+s*1.618,3.16,.174,.046,ivory)
+          // Uneven concrete repairs, metal flashing and drainage below each
+          // balcony. Keep the existing instance batches and the layout seed.
+          const lip=new THREE.Color(ivory).multiplyScalar(.79+.018*(finishSeed%12))
+          box(x,y+.106,z+s*1.618,3.16,.174,.046,lip,render)
+          box(x,y+.2,z+s*1.63,3.16,.022,.073,0x868379)
+          if(s===1&&f<=8&&!fiszu){
+            const outlet=x+(i%2?1.24:-1.24)
+            box(outlet,y+.17,z+1.697,.105,.065,.18,0x857a66)
+            box(outlet,y+.17,z+1.79,.084,.044,.008,0x35312c)
+            box(outlet,y+.081,z+1.644,.087,.113,.008,0x998267,stone)
+          }
           box(x,y+.996,z+s*1.52,2.98,.034,.105,0x99978c)
           // A few owners have fitted sliding panes within the balcony reveal.
           if((i*3+f*5)%13===2){

@@ -25,7 +25,7 @@ Odbiór wymaga zapisania pochodzenia każdej zmiany historycznej oraz par ujęć
 - [ ] Dopasować kadr do narożników dachu i osi przeszklonej klatki. Nałożyć obrysy. Na innym, niewykorzystanym przy dopasowaniu pionie balkonów zmierzyć odchylenie u dołu i u góry kadru.
 - [ ] Policzyć kondygnacje od parteru. Porównać szerokość wnęki balkonu po prawej stronie klatki z szerokością sąsiedniego okna. Sprawdzić tę proporcję na dwóch piętrach widocznych w obu ujęciach.
 - [ ] W skośnym ujęciu porównać wysunięcie płyt i bocznych ścianek. Gdy zdjęcie nie pokazuje ich krawędzi, odłożyć korektę głębokości do uzyskania drugiego ujęcia.
-- [ ] Po zmianach sprawdzić w grze czytelność baneru Fiszu z chodnika i jego mocowanie w zbliżeniu `profile-fiszum` (x = 4,8 m, y = 19,65 m, z = 7,3 m). Pominąć fikcyjny baner przy pomiarach zgodności z fotografią.
+- [x] Sprawdzono baner Fiszu w Chrome na komputerze i w emulacji 390 × 844. W `tools/lucznicza.mjs` ujęcie `bannerStreet` sprawdza kadr z chodnika, `bannerPitch` pokazuje widok z boiska, a `bannerDetail` mocowanie z pozycji (4,8 m, 19,65 m, 7,3 m). Na małym ekranie z chodnika dobrze widać podpis FISZU, górne wiersze łatwiej odczytać z boiska. Fikcyjnego baneru nie uwzględniamy w pomiarach elewacji.
 
 ## P0. Ustalić koszt bieżącej wersji
 
