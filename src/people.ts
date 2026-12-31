@@ -142,6 +142,10 @@ function finger(side:number,digit:number){
   return mesh
 }
 
+// Only vertex colours vary between hands. Clone before tailor adds
+// actor-specific colour attributes and merges the pieces into the forearm.
+const hands=[-1,1].map(side=>[palm(side),...Array.from({length:4},(_,i)=>finger(side,i))])
+
 // Flat tread, bevelled rubber edge and a toe that rolls upward.
 // Keep the contact points in animateActor aligned with these rings.
 function shoeSole(){
@@ -776,8 +780,7 @@ export function person(shirt:number,identity?:number){
       if(sport)forearm.taper(fabric,0,-.133,0,.054,.034,.269)
       else forearm.folded(fabric,-.133,0,.054,.034,.269,1,s)
       if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
-      forearm.custom(palm(s),skin)
-      for(let digit=0;digit<4;digit++)forearm.custom(finger(s,digit),skin)
+      for(const piece of hands[s>0?1:0])forearm.custom(piece.clone(),skin)
       forearm.oval(skin,-s*.021,-.305,.032,.014,.042,.016,-.3,-s*.24)
       return forearm.finish()
     })

@@ -1024,7 +1024,15 @@ async function init(){
    if(o.userData.warmup&&!o.visible){hidden.push(o);o.visible=true}
   })
   scene.traverseVisible(o=>{if(o.frustumCulled){culled.push(o);o.frustumCulled=false}})
-  try{await renderer.compileAsync(scene,camera)}
+  let progress=0
+  try{await renderer.compileAsync(scene,camera,null,event=>{
+   if(!event.total)return
+   const percent=Math.floor(20*event.loaded/event.total)*5
+   if(percent>progress){
+    progress=percent
+    msg('#status','Materiały osiedla · '+percent+'%')
+   }
+  })}
   catch(error){console.warn('Shader warmup',error)}
   finally{
    for(const o of culled)o.frustumCulled=true
@@ -1032,6 +1040,7 @@ async function init(){
   }
  }
  performance.mark('boot-shaders')
+ msg('#status','Ustawianie kamery…')
  // compileAsync links shaders but does not exercise every instance buffer.
  // Draw a small overview from the pitch before showing the menu. Keep the
  // same camera and target so the driver can reuse the render pipelines.
