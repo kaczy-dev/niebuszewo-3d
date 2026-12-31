@@ -93,6 +93,14 @@ try{
    const detour=await state()
    console.log('after bench',detour)
    assert.ok(Math.hypot(detour.x-end[0],detour.z-end[2])<.3)
+   if(!mobile){
+    await p.evaluate(()=>qa.warp(0,0,6))
+    await p.waitForTimeout(600)
+    await p.mouse.dblclick(width*.5,height*.64)
+    await p.waitForFunction(()=>qa.state().walkTarget&&qa.state().speed>4)
+    await p.mouse.click(width*.5,height*.64,{button:'right'})
+    assert.equal((await state()).walkTarget,null)
+   }
    assert.deepEqual(errors,[])
    console.log('point and click OK',mobile)
   }catch(e){if(await p.evaluate(()=>!!window.qa))console.log(await state());await shot('walkIssue');throw e}

@@ -1126,6 +1126,40 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     box(liftX,y+.021,-3.169,1.24,.04,.32,chrome)
     enamelPlate(liftX,y+2.406,-3.329,.96,.29,['WINDA   •   '+(f||'P')],'#243e39','#fff3d4')
     if(f)enamelPlate(-2.44,y+1.69,-3.32,.46,.49,[f?String(f):'P'],'#2d4d47','#fff2c8')
+    if(!f){
+      const sheet=document.createElement('canvas')
+      sheet.width=768;sheet.height=640
+      const ink=sheet.getContext('2d')!
+      ;['Łysy z 9','Fiszu Szatan','Benio z 1 tu był','Zete','Kaczy','Ems'].forEach((tag,i)=>{
+        ink.save();ink.translate([28,260,32,390,45,470][i],[124,206,337,403,547,569][i])
+        ink.rotate([-.14,.052,-.08,.12,-.2,-.12][i])
+        ink.font='italic 900 '+[99,83,84,108,116,94][i]+'px cursive'
+        ink.fillStyle=['#132234','#862c29','#181619'][i%3]
+        ink.fillText(tag,0,0,i===2?670:i===1?476:i===5?255:340)
+        ink.fillRect(7,12,Math.min(257,tag.length*42),5)
+        for(let j=0;j<4;j++)ink.fillRect(18+j*34,13,2,7+14*Math.sin(i+j)**2)
+        ink.restore()
+      })
+      const map=new THREE.CanvasTexture(sheet);map.colorSpace=THREE.SRGBColorSpace
+      const tags=new THREE.Mesh(new THREE.PlaneGeometry(1.46,1.18),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+      tags.position.set(-2.56,.69,-3.334);scene.add(tags)
+      for(let j=0;j<16;j++){
+        const x=(j%2?1:-1)*(.97+Math.abs(Math.sin(j*3.1))*1.6),z=-.47-(j*1.173)%2.52
+        box(x,.025,z,.065,.016,.018,ivory)
+        box(x+.041,.025,z,.022,.017,.018,0xbc7d36)
+      }
+      for(const x of [-2.84,1.34,2.38]){
+        const glass=x<0?0x21482e:0x5c311c
+        box(x,.074,-.74,.117,.117,.254,glass)
+        box(x,.074,-.57,.061,.061,.104,glass)
+        box(x,.074,-.74,.12,.12,.12,0xe3c68a)
+      }
+    }
+    if(!f){
+      box(-3.104,1.04,-1.85,.048,2.06,1.04,0x32534b,paint)
+      enamelPlate(-3.07,1.56,-1.85,.91,.39,['↓ PIWNICA','BILARD  •  KLUB'],'#173630','#ffd383',Math.PI/2)
+      box(-3.01,.92,-2.16,.11,.08,.19,0xe6be78)
+    }
     if(!f)enamelPlate(-2.44,y+2.12,-3.32,1.48,.57,['↓ PIWNICA    •    BILARD','7  DOMÓWKA    /    9  TV'],'#27443e','#ffe6ab')
     if(f===7)enamelPlate(-2.44,y+1.15,-3.32,1.18,.31,['← DOMÓWKA  29'],'#743353','#ffe5be')
     if(f===9)enamelPlate(-2.44,y+1.15,-3.32,1.08,.291,['←  MIESZKANIE 37'],'#864032','#fff2dc')

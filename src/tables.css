@@ -1,0 +1,20 @@
+dialog.table43{box-sizing:border-box;width:min(96vw,580px);max-height:94dvh;margin:auto;overflow:auto;background:#132929;color:#f7ecd5;padding:14px;border:1px solid #977b53;border-radius:16px;text-align:center;font:15px/1.35 system-ui;touch-action:pan-y}
+.table43::backdrop{background:#071413ce}
+.table43 header{display:flex;align-items:center;justify-content:space-between;font-weight:bold}
+.table43 p{margin:8px 0}
+.table43 button{color:#152a28;background:#ffd384;min-height:44px;padding:8px 13px;border:0;border-radius:9px;font-weight:bold;margin:3px;touch-action:manipulation}
+.table43 button:disabled{opacity:.55}
+.table43 canvas{position:relative;inset:auto;z-index:0;display:block;margin:auto;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.table43 input{width:46%;vertical-align:middle;accent-color:#ffc364}
+.turn43{color:#ffd384;font-weight:bold}
+.chess43{display:grid;grid-template-columns:repeat(8,1fr);margin:auto;width:min(100%,61dvh);aspect-ratio:1}
+.chess43 button{font: min(8vw,5.7dvh) / 1 "Segoe UI Symbol",serif;color:#111;min-width:0;min-height:0;margin:0;padding:0;border-radius:0;background:#f1d5a5}
+.chess43 .dark{background:#72948a}
+.chess43 .white{color:white;text-shadow:0 1px 2px black}
+.chess43 button:disabled{opacity:1}
+.chess43 .legal{background:#f5ae45;box-shadow:inset 0 0 0 2px #bf7215}
+.pile43{font-size:20px}
+.hand43 button{font-size:19px;background:ivory;min-height:70px;padding:6px}
+@media(max-height:500px){.table43 header{font-size:13px}.table43 p{margin:2px}.table43 canvas{max-width:83dvh}.table43{padding:5px}}
+.table43 p{font:500 14px/1.35 system-ui}.table43 p.turn43,.table43 p.pile43{font-weight:750;font-size:16px}
+.chess43{grid-template-rows:repeat(8,minmax(0,1fr));grid-template-columns:repeat(8,minmax(0,1fr))}

@@ -17,11 +17,11 @@ export function basement(scene:T.Scene,world:R.World){
   return m
  }
  const wood=0x613622,green=0x22624d
- const balls:T.Mesh[]=[]
+
  function build(){
   ready=true;scene.add(room)
   box(0,-8.1,-22,14,.2,12,0x806758,true)
-  box(0,-3.9,-22,14,.2,12,0xb5ab96,true)
+  box(0,-3.35,-22,14,.2,12,0xb5ab96,true)
   for(const s of [-1,1]){
    box(7*s,-6,-22,.2,4,12,0xd4caae,true)
    box(0,-6,-22+6*s,14,4,.2,0xd4caae,true)
@@ -29,7 +29,23 @@ export function basement(scene:T.Scene,world:R.World){
    box(0,-7.3,-22+5.88*s,14,1.4,.06,green)
    for(let i=0;i<3;i++)box(6.55*s-i*.22,-4.42,-22,.14,.14,12,0x94563e)
   }
-  for(let i=0;i<6;i++)box(0,-8+.09*(6-i),-16.35-i*.4,2,.18*(6-i),.41,0x948978,true)
+  for(let i=0;i<10;i++){
+   const h=.18*(10-i),z=-16.33-i*.34
+   box(0,-8+h/2,z,2,h,.345,0x948978,true)
+   box(0,-7.995+h,z-.14,1.98,.012,.04,0xe3c68d)
+   for(const side of [-1,1])if(i%3===0)box(side,-7.55+h,z,.06,.9,.06,0x384843,true)
+  }
+  for(const x of [-1,1])box(x,-6.11,-17.86,.075,.08,3.8,wood).rotation.x=-.487
+  const label=document.createElement('canvas');label.width=512;label.height=128
+  const pen=label.getContext('2d')!
+  pen.fillStyle='#153b35';pen.fillRect(0,0,512,128);pen.font='bold 62px Arial';pen.fillStyle='#ffe2a0'
+  pen.fillText('↑  PARTER  43',32,87)
+  const sign=new T.Mesh(new T.PlaneGeometry(1.95,.49),new T.MeshBasicMaterial({map:new T.CanvasTexture(label)}))
+  sign.position.set(0,-4.7,-16.13);sign.rotation.y=Math.PI;room.add(sign)
+  for(const x of [-1.4,1.4]){
+   box(x,-7.3,-17.2,.52,1.4,1.7,wood,true)
+   for(let j=0;j<5;j++)box(x,-6.58,-17.8+j*.29,.49,.055,.23,0xa47c51)
+  }
   for(let i=0;i<17;i++){
    const lamp=box(i*.75-6,-5.22+.24*Math.cos(i*.79),-27.72,.14,.16,.14,[0xff7432,0x58aaff,0xff5682][i%3])
    lamp.material.emissive.copy(lamp.material.color)
@@ -78,7 +94,7 @@ export function basement(scene:T.Scene,world:R.World){
   for(const x of [-.69,.69])for(const z of [-24,-22.6,-21.2])box(x,-7.1,z,.12,.02,.12,0x121414)
   for(let i=0;i<7;i++){
    const b=new T.Mesh(sphere,new T.MeshLambertMaterial({color:[0xfffafa,0xffaf14,0xdb2523,0x252ccd,0x111111,0xa34998,0x49b8cd][i]}))
-   b.scale.setScalar(.05);room.add(b);balls.push(b)
+   b.scale.setScalar(.05);room.add(b);b.position.set(i?((i-1)%3-1)*.12:0,-7.05,i?-23.1-Math.floor((i-1)/3)*.13:-21.6)
   }
   box(0,-7.46,-27.38,2.5,1,1,wood,true)
   for(const x of [-.75,.75]){
@@ -86,7 +102,7 @@ export function basement(scene:T.Scene,world:R.World){
    box(x,-6.59,-27.06,.42,.42,.06,0x101010)
   }
  }
- let shot=0
+ const point=new T.Vector3()
  function update(active:boolean,dt:number){
   if(!active&&!ready)return
   if(!ready)build()
@@ -102,7 +118,7 @@ export function basement(scene:T.Scene,world:R.World){
   smoke.forEach((p,i)=>{
    const u=(elapsed*.56+i*.37)%1
    const hand=p.parent!
-   const point=new T.Vector3(0,0,.5)
+   point.set(0,0,.5)
    hand.localToWorld(point)
    point.y+=.46*u;point.x+=Math.sin(i+elapsed*3)*u*.06
    p.position.copy(hand.worldToLocal(point))
@@ -110,12 +126,6 @@ export function basement(scene:T.Scene,world:R.World){
    p.scale.set(r/.012,r/.012,r/.11)
    residents[i].userData.lookYaw=.24*Math.sin(elapsed+i)
   })
-  shot=Math.max(0,shot-dt)
-  const t=shot?1-shot/2:0
-  balls.forEach((b,i)=>{
-   const roll=Math.min(1,Math.max(0,(t-.25)*1.6))
-   b.position.set(i?((i-1)%3-1)*.12+Math.sin(i*4)*roll*.54:0,-7.05,i?-23.1-Math.floor((i-1)/3)*.13+Math.cos(i*3)*roll*.7:-21.6-Math.min(1,t*4)*1.35)
-  })
  }
- return {update,shoot(){if(!shot)shot=2}}
+ return {update}
 }

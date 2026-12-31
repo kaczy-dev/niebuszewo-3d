@@ -1,3 +1,4 @@
+import type {TableHost,Reply,TableRequest} from './tableHost'
 import type {DataConnection,Peer} from 'peerjs'
 import {socialFeed,socialId,socialLedger,type SocialHooks,type SocialKind,type SocialWire} from './syncSocial'
 import {peerBadge} from './peerMarkers'
@@ -121,7 +122,7 @@ export function rendezvous(){
  }
 }
 
-type Packet={type:string,worldId?:string,history?:SocialWire[],socialSeq?:number,notice:SocialWire,kind:unknown,id:unknown,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[],meeting?:Invitation}
+type Packet={table?:TableRequest,reply?:Reply,type:string,worldId?:string,history?:SocialWire[],socialSeq?:number,notice:SocialWire,kind:unknown,id:unknown,signal:number,slot:number,players:[number,Pose][],pose:Pose,world:Snapshot,power:number,playing:boolean,ready:number[],meeting?:Invitation}
 export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:number)=>void,
  action:(id:number,p:Pose,kind:string,power:number)=>void,reset:()=>void,welcome:(slot:number)=>void,playing:()=>boolean,vehicleUpdate:(id:number,pose?:Pose)=>void,hooks?:SocialHooks){
  let peer:Peer|undefined,link:DataConnection|undefined,slot=-1,code='',timer=0,last=0,attempt=0
@@ -137,6 +138,22 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  const actors=new Map<number,string>()
  const feed=socialFeed(e=>hooks?.event(e))
  let ledger:ReturnType<typeof socialLedger>|undefined,home='',resyncAfter=0
+ let tableHost:TableHost|undefined
+ let receiveTable:((reply:Reply)=>void)|undefined
+ let chain=Promise.resolve()
+ function tableAction(id:number,request:TableRequest){
+  if(slot>0){link?.send({type:'table',table:request});return}
+  const token=attempt,conn=guests.get(id)
+  chain=chain.then(async()=>{
+   const {TableHost}=await import('./tableHost')
+   if(token!==attempt||slot!==0||id!==0&&(!conn||guests.get(id)!==conn))return
+   tableHost??=new TableHost((p,reply)=>{
+    if(!p)receiveTable?.(reply)
+    else guests.get(p)?.send({type:'table',reply})
+   })
+   tableHost.receive(id,request)
+  }).catch(()=>{receiveTable?.('Nie udało się otworzyć stołu.')})
+ }
  function hostLedger(){
   if(!hooks)return
   const world=hooks.worldId()
@@ -269,6 +286,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   button('room').textContent=active?'Online · '+players.size+'/5':'Multiplayer'
  }
  function leave(message=''){
+  tableHost=undefined;receiveTable?.('Pokój zamknięty.')
   ++attempt;clearInterval(timer);timer=0
   closeChoices();gate.clear();meeting.clear();clearTimeout(hideTimer);banner.textContent=''
   const was=slot>=0,visiting=slot>0
@@ -302,7 +320,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  }
  function accept(c:DataConnection,token:number){
   let id=-1,previous=0,historyAfter=0,active=false
-  const drop=()=>{if(guests.get(id)===c){guests.delete(id);actors.delete(id);players.delete(id);gate.clear(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
+  const drop=()=>{if(guests.get(id)===c){tableHost?.leave(id);guests.delete(id);actors.delete(id);players.delete(id);gate.clear(id);meeting.clear(id);ready.delete(id);vehicleUpdate(id);ui()}}
   c.on('close',drop);c.on('error',drop)
   c.on('open',()=>{
    if(token!==attempt||slot!==0){c.close();return}
@@ -321,6 +339,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
   c.on('data',data=>{
    const m=data as Packet
    if(!m||guests.get(id)!==c)return
+   if(m.type==='table'&&m.table){tableAction(id,m.table);return}
    // The connection determines the sender. Ignore any client-supplied slot.
    if(m.type==='history'){
     if(hooks&&performance.now()>=historyAfter){
@@ -352,6 +371,7 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  function receive(data:unknown){
   const m=data as Packet
   if(!m)return
+  if(m.type==='table'&&m.reply&&slot>0){receiveTable?.(m.reply);return}
   if(m.type==='duplicate')return leave('Ta postać już jest w pokoju. Wybierz inną.')
   if(m.type==='full')return leave('Pokój pełny · zajęto 5 z 5 miejsc.')
   if(m.type==='end')return leave('Gospodarz zakończył sesję.')
@@ -455,6 +475,6 @@ export function room(read:()=>Pose,snapshot:()=>Snapshot,apply:(s:Snapshot,id:nu
  button('dismiss').onclick=()=>panel.close()
  addEventListener('pagehide',()=>leave())
  ui()
- return {social,meetingAt:(hall:number)=>meeting.at(hall,performance.now()),players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
+ return {table:(r:TableRequest)=>tableAction(0,r),listenTables(fn?:typeof receiveTable){receiveTable=fn},social,meetingAt:(hall:number)=>meeting.at(hall,performance.now()),players,ready,signal,toggleChoices,closeChoices,get slot(){return slot},get guest(){return slot>0},get active(){return slot>=0},
   send:(type:string,power=0)=>send(link,{type,power,pose:read()})}
 }

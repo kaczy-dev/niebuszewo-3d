@@ -439,6 +439,11 @@ async function init(){
   warp(2.22,n*floorHeight,-2.03,Math.PI/2)
   notify(n===7?'Piętro 7 · Domówka w mieszkaniu 29':n===9?'Piętro 9 · Mieszkanie 37 na wprost':n===11?'Piętro 11 · Drzwi 45–46':n?'Piętro '+n:'Parter')
  },height=>{feet.y=height})
+ let lights43=0,stories43=0,duetUntil=0
+ function openTable(kind:'Karty'|'Szachy'|'Bilard'){
+  menu(true);el('#menu').hidden=true;pauseAudio(false)
+  import('./tables').then(({tables})=>tables(kind,lobby,run)).catch(()=>{run();notify('Nie udało się otworzyć stołu. Odśwież grę.')})
+ }
  function buildingAction(use=false){
   if(onRoof()){
    if(Math.hypot(feet.x,feet.z+1.55)<2.95){
@@ -482,6 +487,14 @@ async function init(){
     if(use){gesture=0;warp(-2.2,20.16,-1.85,-Math.PI/2);sound('door',true)}
     return 'Na klatkę'
    }
+   if(x< -13){
+    if(use){lights43=(lights43+1)%3;sound('clap',true);notify(['Światła · Kolor','Światła · Bursztyn','Światła · Błękit'][lights43])}
+    return 'Zmień światła'
+   }
+   if(z< -6.9){
+    if(use){gesture=2;gestureUntil=duetUntil=clock+14;sound('clap',true);yard.say('Anka','Dobra, teraz wszyscy tak jak ty!')}
+    return 'Poprowadź taniec'
+   }
    if(use){gesture=gesture===2?0:2;gestureUntil=clock+120;if(gesture)sound('clap',true)}
    return gesture===2?'Przestań':'Tańcz'
   }
@@ -490,23 +503,27 @@ async function init(){
    return 'Domówka · 29'
   }
   if(below()){
-   if(z> -19.3&&Math.abs(x)<1.65){
+   if(z> -18.1&&Math.abs(x)<1.1){
     if(use){gesture=0;warp(.3,0,-1.7,Math.PI);sound('door',true)}
     return 'Na parter'
    }
    if(Math.abs(x)>2.48&&Math.abs(z+22)<3.85){
-    if(use)notify(x<0?'Ela, Basia i Iza · Gramy w tysiąca. Na razie mamy siedem złotych.':'Hanka i Kaśka · Szach! Króla nie chowaj do kieszeni!')
+    if(use)openTable(x<0?'Karty':'Szachy')
     return x<0?'Karty':'Szachy'
+   }
+   if(z< -25.7&&Math.abs(x)>2.6){
+    if(use)yard.say('Basia',['Zbyszek twierdzi, że gra w szachy od dziecka. Dalej czeka na swój ruch.','Klucz do piwnicy? W doniczce na siódmym. Tylko nie podlewaj!','Na parkiecie w 29 idź pod tylną ścianę. Możesz poprowadzić taniec.'][stories43++%3])
+    return 'Plotki'
    }
    if(z< -24.8){
     if(use){gesture=gesture===2?0:2;gestureUntil=clock+120}
     return gesture===2?'Przestań':'Tańcz'
    }
-   if(use){cellar.shoot();sound('billiard',true)}
-   return 'Rozbij bile'
+   if(use)openTable('Bilard')
+   return 'Bilard'
   }
-  if(y<.55&&x>-.5&&x<1.6&&z<-.78&&z> -2.45&&liftFloor(x,y,z)<0){
-   if(use){cellar.update(true,0);warp(0,-6.92,-16.68);sound('door',true);notify('Zejdź po schodach · parkiet za bilardem')}
+  if(y<.55&&(near(-3.08,-1.85,1.22)||x>-.5&&x<1.6&&z<-.78&&z> -2.45&&liftFloor(x,y,z)<0)){
+   if(use){cellar.update(true,0);warp(0,-6.2,-16.55);sound('door',true);notify('Zejdź po schodach · parkiet za bilardem')}
    return 'Piwnica'
   }
   if(Math.abs(y-9*floorHeight)<.3&&near(-3.23,-1.85,1.56)){
@@ -599,11 +616,11 @@ async function init(){
  stops.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
   stops.close()
   if(i===5)return
-  const [x,y,z,a]=[[0,-8,-19.8,0],[.3,0,-1.7,0],[-5,20.16,-2.36,1.14],[-4.55,25.92,-1.85,Math.PI/2],[0,0,28,Math.PI]][i]
+  const [x,y,z,a]=[[0,-8,-20.3,0],[.3,0,-1.7,0],[-5,20.16,-2.36,1.14],[-4.55,25.92,-1.85,Math.PI/2],[0,0,28,Math.PI]][i]
   if(i===0)cellar.update(true,0)
   if(i===2)disco(true,clock)
   warp(x,y,z,a);run()
-  notify(['Karty po lewej · szachy po prawej · parkiet za stołem','Piwnica przy wejściu · winda po prawej','Domówka · wybierz Tańcz na parkiecie','Mieszkanie 37 · telewizor w salonie','Wybierz Mecz 3×3, żeby spotkać trenera'][i])
+  notify(['Bilard · Karty po lewej · szachy po prawej','Piwnica przy wejściu · winda po prawej','Tańcz · przy kolumnach zmienisz światła','Mieszkanie 37 · telewizor w salonie','Wybierz Mecz 3×3, żeby spotkać trenera'][i])
  })
  el('#night').onclick=()=>{
   if(night.active){finishNight();run();return}
@@ -843,13 +860,19 @@ async function init(){
  function canWalkToPoint(){
   return playing&&!night.active&&!fleet.moving&&!city.riding&&!city.sitting&&!climate.sledding&&!party.active
  }
+ let lastClick=-1000,clickX=0,clickY=0,runToPoint=false
+ function ballInReach(){
+  if(!atPitch())return false
+  const p=sport.ball.translation()
+  return Math.hypot(feet.x-p.x,feet.z-p.z)<1.95&&Math.abs(feet.y-p.y)<1.55
+ }
  let tap:{id:number,x:number,y:number,time:number}|undefined
  // A second finger can land on a HUD button outside the canvas.
  addEventListener('pointerdown',e=>{if(!e.isPrimary)tap=undefined},true)
  canvas.addEventListener('pointerdown',e=>{
   tap=undefined
   if(!canWalkToPoint()||!e.isPrimary||e.button!==0)return
-  if(e.pointerType==='mouse'&&atPitch())return
+  if(e.pointerType==='mouse'&&ballInReach())return
   tap={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}
  })
  canvas.addEventListener('pointermove',e=>{
@@ -861,13 +884,18 @@ async function init(){
   if(!start||start.id!==e.pointerId||e.timeStamp-start.time>400||!canWalkToPoint())return
   if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return
   const locked=!!document.pointerLockElement
+  if(e.pointerType==='mouse'&&walkingTarget.active&&e.timeStamp-lastClick<360&&Math.hypot(e.clientX-clickX,e.clientY-clickY)<14){
+   runToPoint=true;lastClick=-1000;notify('Bieg do celu');return
+  }
+  runToPoint=false;lastClick=e.timeStamp;clickX=e.clientX;clickY=e.clientY
   walkingTarget.select(locked?innerWidth/2:e.clientX,locked?innerHeight/2:e.clientY,entry||sport.playing?undefined:feet.z>0?yard.neighbours96.approach:inside()&&!insideFlat()?yard.halls.approach:undefined)
  })
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('mousedown',e=>{
   if(!playing||touch&&e.isTrusted||e.target instanceof Element&&e.target.closest('#roomBadge,#teamChoices'))return
   if(night.active){if(e.button===0)night.attack(feet);return}
-  if(fleet.moving||party.active||climate.active||!atPitch()||city.riding||city.sitting)return
+  if(e.button===2&&walkingTarget.active){walkingTarget.stop();runToPoint=false;return}
+  if(fleet.moving||party.active||climate.active||!ballInReach()||city.riding||city.sitting)return
   if(e.button===0)charge=0
   if(e.button===2)strikeBall(.48,true)
  })
@@ -921,7 +949,7 @@ async function init(){
   const grip=inside()||atPitch()?1:climate.season===2?.62:climate.rain?.83:1
   if(walkingTarget.active){
    if(!canWalkToPoint()||move.lengthSq()>.0001||keys.has('KeyS')||keys.has('KeyW'))walkingTarget.stop()
-   else walkingTarget.drive(dt,move,speed,grip)
+   else walkingTarget.drive(dt,move,runToPoint&&!crouch&&!inside()?7.2+city.boost:speed,grip)
   }
   if(fleet.moving)yaw=fleet.drive(k('KeyW')-k('KeyS')-stick.z,turn,dt,move,keys.has('Space'),grip)
   else if(city.sitting){motor.reset(yaw);move.setScalar(0)}
@@ -1035,7 +1063,7 @@ async function init(){
   if(playing&&!night.active)city.community.tick(delta)
   yard.halls.waitFor(walkingTarget.focus)
   yard.neighbours96.waitFor(walkingTarget.focus)
-  disco(inDisco(),clock)
+  disco(inDisco(),clock,lights43,clock<duetUntil&&gesture===2)
   if(playing&&inDisco()&&clock>lastClap){sound('clap',true);lastClap=clock+7+Math.random()*5}
   if(playing&&!night.active&&feet.z>0&&Math.hypot(feet.x-4.72,feet.y-3,feet.z-1)<12&&Math.floor(clock/.94)>lastStrike){
    lastStrike=Math.floor(clock/.94);sound('hammer',false,.25)
@@ -1129,7 +1157,7 @@ async function init(){
   }
   const prompt=act&&!sport.playing?(touch?'':('E   '+act)):atDoor()&&!inReach()?'E   '+(open?'Zamknij drzwi':'Otwórz drzwi')
     :atPitch()&&!sport.playing?'E   Zagraj 3 na 3'
-    :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?(touch?'Dotknij ziemi, aby podejść':'Kliknij ziemię, aby podejść · L blokuje mysz'):''
+    :clock<9&&feet.lengthSq()<100&&!yard.speaking&&!inside()&&!atPitch()?(touch?'Dotknij ziemi, aby podejść':'Kliknij, aby iść · 2× bieg · PPM stop'):''
   const socialName=socialAllowed()&&yard.neighbours96.socialName
   if(touch)el('#keyKeyY').hidden=night.active||!socialName
   msg('#action',climate.active?climate.progress:hints&&!city.riding&&!city.sitting?touch&&prompt.startsWith('E ')?'':prompt+(!touch&&socialName?' · Y   '+socialName+' · Wybór':''):'')

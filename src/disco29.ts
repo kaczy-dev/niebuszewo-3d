@@ -3,6 +3,7 @@ import {person} from './people'
 
 export function disco29(scene:T.Scene){
  const room=new T.Group(),crowd:T.Group[]=[],lights:T.MeshLambertMaterial[]=[]
+ const spots:T.PointLight[]=[]
  const cube=new T.BoxGeometry()
  function box(x:number,y:number,z:number,w:number,h:number,d:number,color:number){
   const m=new T.Mesh(cube,new T.MeshLambertMaterial({color}))
@@ -24,7 +25,7 @@ export function disco29(scene:T.Scene){
   for(let j=0;j<3;j++){
    const color=[0xff427b,0x53ceff,0xff9832][j]
    const l=new T.PointLight(color,10,6)
-   l.position.set(-7-j*3,22.4,-4.9);room.add(l)
+   l.position.set(-7-j*3,22.4,-4.9);room.add(l);spots.push(l)
    const m=box(-7-j*3,2.64,-4.9,2.6,.09,.15,color)
    m.emissive.setHex(color);lights.push(m)
   }
@@ -35,7 +36,7 @@ export function disco29(scene:T.Scene){
    scene.add(dancer);crowd.push(dancer)
   }
  }
- return (active:boolean,t:number)=>{
+ return (active:boolean,t:number,mode=0,lead=false)=>{
   if(!crowd.length){if(!active)return;setup()}
   room.visible=active
   crowd.forEach((m,i)=>{
@@ -44,8 +45,12 @@ export function disco29(scene:T.Scene){
    const x=-6.5-i%4*2.15+.22*Math.sin(t*2+i)
    const z=-2.2-Math.floor(i/4)*2.65+.21*Math.cos(t*2+i)
    m.position.set(x,20.18,z)
-   m.rotation.y=Math.atan2(-9.6-x,-4.9-z)+.35*Math.sin(t+i)
+   m.rotation.y=lead?Math.sin(t*3)*.65:Math.atan2(-9.6-x,-4.9-z)+.35*Math.sin(t+i)
   })
-  if(active)lights.forEach((l,i)=>l.emissiveIntensity=.9+.65*Math.sin(t*4+i*2))
+  if(active)lights.forEach((l,i)=>{
+   const color=mode===1?0xff9944:mode===2?0x428cff:[0xff427b,0x53ceff,0xff9832][i]
+   spots[i].color.setHex(color);l.emissive.setHex(color)
+   l.emissiveIntensity=.9+.65*Math.sin(t*4+i*2)
+  })
  }
 }
