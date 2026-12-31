@@ -30,6 +30,7 @@ for(const mobile of [false,true]){
  assert.ok((await p.evaluate(()=>qa.metrics().triangles))>1000)
  await frame('avenue43',0,10.8,1.21,.17)
  await frame('goal43',0,mobile?26:22,0,.14)
+ await frame('pavilion',-10,17,Math.PI/2,.04)
  await frame('row41',-17,10.8,.4,.18)
  await p.evaluate(()=>{document.querySelector('#hud').hidden=false})
  await warp(4.45,13.4)

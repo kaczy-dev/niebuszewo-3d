@@ -49,6 +49,79 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
   box(-27+s*1.14,1.37,11.83,.14,2.74,.18,0x316a59)
   box(-27+s*5.82,.57,17,.14,1.1,10,wood)
  }
+ // Courtyard side of the pavilion. Bake plaster, runoff and the faded
+ // painted advert into one opaque surface, shared by both quality modes.
+ {
+  const c=document.createElement('canvas');c.width=1024;c.height=384
+  const g=c.getContext('2d')!
+  let seed=4396
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const wash=g.createLinearGradient(0,0,0,384)
+  wash.addColorStop(0,'#705843');wash.addColorStop(.23,'#d7b888')
+  wash.addColorStop(.82,'#ceb18a');wash.addColorStop(1,'#826952')
+  g.fillStyle=wash;g.fillRect(0,0,1024,384)
+  g.fillStyle='#755046';g.fillRect(0,325,1024,59)
+  for(let i=0;i<270;i++){
+   const x=random()*1024,h=25+random()*175
+   const streak=g.createLinearGradient(0,0,0,h)
+   streak.addColorStop(0,'#47331f22');streak.addColorStop(1,'#47331f00')
+   g.fillStyle=streak;g.fillRect(x,0,1+random()*9,h)
+  }
+  g.save();g.translate(505,198);g.rotate(-.045)
+  g.font='italic 900 106px Georgia';g.textAlign='center'
+  g.fillStyle='#f0daae';g.fillText('uFISZA',4,4,375)
+  g.fillStyle='#853e32';g.fillText('uFISZA',0,0,375)
+  g.font='bold 22px Arial';g.fillStyle='#42483c';g.fillText('BILARD   •   DYSKOTEKA',0,41)
+  g.restore()
+  // Static reflections, clipped to the two recessed openings.
+  for(const center of [186,838]){
+   g.save();g.beginPath();g.rect(center-102,89,204,120);g.clip()
+   const sky=g.createLinearGradient(0,89,0,209)
+   sky.addColorStop(0,'#91a7ab');sky.addColorStop(1,'#334244')
+   g.fillStyle=sky;g.fillRect(center-102,89,204,120)
+   g.translate(center,123);g.transform(1,center===186?.11:-.09,0,1,0,0)
+   g.fillStyle='#63655d';g.fillRect(-110,0,220,110)
+   for(let j=0;j<4;j++){
+    g.fillStyle='#838079';g.fillRect(-110,j*24,220,2)
+    for(let k=-4;k<=4;k++){
+     g.fillStyle=(j+k)%3?'#3b4548':'#505351'
+     g.fillRect(k*28-7,j*24+5,15,14)
+    }
+   }
+   for(let k=0;k<65;k++){
+    g.fillStyle='#182a2399';g.beginPath()
+    g.arc(random()*210-105,80-random()*35,random()*14,0,Math.PI*2);g.fill()
+   }
+   g.restore()
+  }
+  const pixels=g.getImageData(0,0,1024,384)
+  for(let i=0;i<pixels.data.length;i+=4){
+   const grain=(random()-.5)*36+(random()<.014?42:0)
+   for(let j=0;j<3;j++)pixels.data[i+j]+=grain
+  }
+  g.putImageData(pixels,0,0)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+  const side=new T.Mesh(new T.PlaneGeometry(10,3.5),new T.MeshStandardMaterial({map,roughness:1}))
+  side.position.set(-20.87,1.75,17);side.rotation.y=Math.PI/2;side.receiveShadow=true;club.add(side)
+  box(-20.84,.56,17,.09,.07,10,wood)
+  for(const z of [12.26,21.74]){
+   box(-20.77,1.78,z,.11,3.5,.11,metal)
+   for(const y of [.34,1.8,3.24])box(-20.79,y,z,.2,.06,.15,wood)
+  }
+  for(const z of [13.82,20.18]){
+   for(const a of [-1,1]){
+    box(-20.835,2.14,z+a, .1,1.25,.1,wood)
+    box(-20.835,2.14,z+a*.325,.1,1.25,.055,wood)
+    box(-20.835,2.14+a*.59,z,.1,.08,2.08,wood)
+   }
+   for(let k=-1;k<=1;k++){
+
+    box(-20.737,2.37,z+k*.65,.03,.046,.61,wood)
+   }
+   box(-20.74,1.5,z,.28,.08,2.21,metal)
+   box(-20.74,2.8,z,.28,.08,2.21,wood)
+  }
+ }
  box(-27,3.08,12,2.3,.86,.3,cream,true)
  box(-27,2.76,11.36,5,.12,1.75,0x94332b)
  sign('PUB   •   uFISZA',-27,3.34,11.68,6,.94,Math.PI)
