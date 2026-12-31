@@ -122,6 +122,18 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  const goals:Goal[]=names.map(name=>[name,0,0])
  const walkLeon=stroll(leon,[[10,3.54],[15,3.54],[15,4.36],[-14,4.36],[-14,3.54]],1.04)
  const walkMatan=stroll(matan,[[-23,3.4],[-22,3.4],[-18.45,3.4],[-18.45,53],[-17.6,53],[-17.6,4],[-26.5,4],[-26.5,10],[-27.48,10],[-27.48,3.4]],1.18)
+ let trainerTime=0,drinks=0,score='',lastLine=-1
+ const bench=new T.Group()
+ const reserve=person(0x244d9b,78)
+ reserve.userData.pose='sit'
+ reserve.position.set(12.45,.025,30.64);reserve.rotation.y=-Math.PI/2
+ bench.visible=reserve.visible=false
+ scene.add(bench,reserve)
+ const plank=new T.BoxGeometry()
+ for(const [x,y,z,w,h,d] of [[12.45,.43,30,.56,.11,3.8],[12.72,.79,30,.08,.51,3.8],[12.45,.2,28.6,.41,.4,.15],[12.45,.2,31.4,.41,.4,.15]]){
+  const piece=new T.Mesh(plank,new T.MeshLambertMaterial({color:y>.3?0x84472b:0x444746}))
+  piece.position.set(x,y,z);piece.scale.set(w,h,d);bench.add(piece)
+ }
  const walkBruno=stroll(bruno,[[18.35,21],[18.35,55.55],[-17,55.55],[-17,54.7],[17.46,54.7],[17.46,4],[18.35,4]],1.26)
  const labels=names.map((name,i)=>{
   const c=document.createElement('canvas');c.width=384;c.height=76
@@ -214,6 +226,44 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    finishEvent();reward();say(names[j+13],task[2]+' +5 zł')
   }
  }
+ function train(dt:number,match:boolean,result:string,live:boolean){
+  if(!match&&!trainerTime)return
+  if(!trainerTime){
+   score=result;tucked=false;hide=0
+   bruno.userData.speed=0
+   bruno.position.set(12.45,.025,30)
+   bruno.rotation.y=-Math.PI/2
+  }
+  trainerTime+=live?dt:0
+  bench.visible=feet.distanceToSquared(bruno.position)<55**2
+  reserve.visible=bench.visible&&drinks<5
+  if(drinks>=5)return
+  const phase=trainerTime%16
+  const slap=Math.max(0,1-Math.abs(phase-8)*3)
+  bruno.userData.pose='sit'
+  bruno.userData.sip=phase>12&&phase<14
+  bruno.userData.slap=slap
+  reserve.userData.lookPitch=slap*.6
+  reserve.userData.lean=slap*.32
+  cig.scale.y=1-(trainerTime%7)/9
+  bruno.userData.puff=phase<11?Math.max(0,Math.sin(trainerTime*1.65)):0
+  const line=Math.floor(trainerTime/16)
+  if(match&&live&&(score!==result||line>lastLine&&phase>=7.8)){
+   if(bench.visible&&feet.distanceToSquared(bruno.position)<24**2){
+    say('Trener Bruno',score!==result?'Gol! Widzicie, jak się słucha trenera?!':
+     ['Ty, drewniaku! Podaj, zanim ci korzenie wyrosną!','Kryj go! Co ty, miejsce w kolejce trzymasz?!','Na skrzydło, gamonie! To nie wycieczka do spożywczaka!'][line%3])
+   }
+   score=result;lastLine=line
+  }
+  drinks=Math.floor((trainerTime+2)/16)
+  if(drinks>=5){
+   bruno.userData.pose=undefined;bruno.userData.smoker=false;bruno.userData.puff=0;bruno.userData.sip=false
+   bruno.rotation.set(Math.PI/2,0,0)
+   bruno.position.set(12.45,.72,29.05)
+   cig.visible=false;reserve.visible=false
+   if(bench.visible&&live)say('Trener Bruno','Przerwa taktyczna. Budzić mnie po finale…')
+  }
+ }
  function nearest(){
   if(waiting&&waiting.visible&&feet.distanceToSquared(waiting.position)<=2.1**2)return residents.indexOf(waiting)
   let best=-1,limit=2.25
@@ -226,6 +276,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
  function talk(){
   const i=nearest()
   if(i<0)return false
+  if(i===3&&trainerTime){say('Bruno',drinks>=5?'Chrrr… spalony…':'Podawaj przed zawodnika, a nie za niego!');return true}
   if(i>=13){chat(i-13);return true}
   if(i>=10){trader?.(i-10);return true}
   let line=conversations[i][visits[i]++%2]
@@ -349,7 +400,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    leon.rotation.y=near===1?Math.atan2(feet.x-leon.position.x,feet.z-leon.position.z):Math.cos(landingTime*.67)>0?Math.PI/2:-Math.PI/2
    leon.userData.speed=near===1?0:Math.abs(.9*Math.cos(landingTime*.67))
   }else walkLeon(dt,near===1||waiting===leon,feet)
-  walkMatan(dt,near===2||waiting===matan,feet);walkBruno(dt,near===3||waiting===bruno||clock<tipUntil,clock<tipUntil?coach.position:feet)
+  walkMatan(dt,near===2||waiting===matan,feet);if(!trainerTime)walkBruno(dt,near===3||waiting===bruno||clock<tipUntil,clock<tipUntil?coach.position:feet)
   patrol(dt,near===4||waiting===king,feet)
   callWalk(dt,near===5||waiting===gigi,feet)
   const callDistance=gigi.position.distanceToSquared(feet)
@@ -360,7 +411,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    nextVoice=clock+19
   }
   const d=bruno.position.distanceTo(feet)
-  if(d<4)tucked=true
+  if(!trainerTime&&d<4)tucked=true
   if(d>6)tucked=false
   hide=damp(hide,tucked?1:0,5,dt)
   bruno.userData.hide=hide
@@ -411,7 +462,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   })
  }
  const stash=new T.Vector3(.13,.104,.116)
- return {eventGoal,goals,update,talk,encounter,
+ return {train,eventGoal,goals,update,talk,encounter,
   approach:residents.slice(1),
   waitFor(actor?:T.Group){waiting=actor},
   get distance(){const i=nearest();return i<0?Infinity:residents[i].position.distanceTo(feet)},
@@ -422,5 +473,5 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    if(residents[i]===pupil&&homework===1&&chalk.position.distanceTo(feet)<.95)return 'Podnieś kredę'
    return i<0?'':i===6&&watch!==undefined?'Stop':names[i].split(' · ')[0]
   },
-  get state(){return {eventGoal,goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
+  get state(){return {trainerTime,drinks,eventGoal,goals,lesson,hide,floor,stored:can.parent===pocket,phase:clock%28}}}
 }

@@ -1029,6 +1029,7 @@ async function init(){
    lastStrike=Math.floor(clock/.94);sound('hammer',false,.25)
   }
   cellar.update(below(),delta)
+  yard.neighbours96.train(delta,sport.playing,sport.score,playing&&!night.active)
   yard.update(delta,playing&&!below()&&!night.active&&!party.active&&!sport.playing&&!climate.active&&!fleet.moving&&!city.riding&&!city.sitting,!entry&&!insideFlat(),gesture===1,crouch,avatar.userData.land,gesture===2)
   avatar.visible=started&&fleet.index!==0
   syncPeers(delta)

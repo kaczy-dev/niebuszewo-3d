@@ -1038,6 +1038,11 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         elbows[i].rotation.x=-1.05+strike*.48
         upper.rotation.y-=strike*.32
       }
+      if(i===1&&root.userData.slap){
+        arms[i].rotation.z=1.96*root.userData.slap
+        arms[i].rotation.x=-.24
+        elbows[i].rotation.x=-.28
+      }
       if(i===1&&root.userData.hammer!==undefined){
         arms[i].rotation.x=-.26-1.6*root.userData.hammer
         elbows[i].rotation.x=-.17-.85*root.userData.hammer
@@ -1045,7 +1050,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       }
       if(i===0&&root.userData.smoker){
         arms[i].rotation.z=-.23
-        elbows[i].rotation.x=-.76-.12*Math.sin(time*2.7)
+        const puff=root.userData.puff??0
+        arms[i].rotation.x-=puff*.85
+        elbows[i].rotation.x=-.76-.12*Math.sin(time*2.7)-puff*1.32
       }
     }
 }

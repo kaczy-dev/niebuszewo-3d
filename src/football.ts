@@ -245,12 +245,21 @@ export function football(scene:THREE.Scene,world:RAPIER.World,_solid:Solid,perso
           if(b.side<0||!b.group.visible) continue
           const dx=b.p.x-p.x,dz=b.p.z-p.z,d=Math.hypot(dx,dz)
           if(d<=1.3)continue
-          const rank=(dx*xAim+dz*zAim)/d-d*.025
+          const alignment=(dx*xAim+dz*zAim)/d
+          let blocked=false
+          for(const rival of bots){
+            if(rival.side>0||!rival.group.visible)continue
+            const rx=rival.p.x-p.x,rz=rival.p.z-p.z
+            const along=(rx*dx+rz*dz)/(d*d)
+            if(along>.04&&along<.96&&Math.abs(rx*dz-rz*dx)<1.25*d){blocked=true;break}
+          }
+          const rank=alignment-d*.017-(blocked?.43:0)
           if(rank>best){
             best=rank
-            x=dx
-            z=dz
             speed=clamp(5+d*1.05,8,24)
+            const lead=Math.min(.57,d/speed*.76)
+            x=clamp(b.p.x+b.velocity.x*lead,-10.4,10.4)-p.x
+            z=clamp(b.p.z+b.velocity.z*lead,13.7,46.3)-p.z
           }
         }
       }
