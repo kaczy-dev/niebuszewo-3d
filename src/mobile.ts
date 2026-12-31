@@ -10,7 +10,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  const pad=document.createElement('div')
  pad.id='touch';hud.append(pad)
  pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div><div class="zoomKeys"></div>'
- const input={x:0,z:0,autoSprint:true,reset:resetTouches}
+ const input={x:0,z:0,autoSprint:true,reset:resetTouches,get looking(){return fingers.size>0}}
  const grip=document.querySelector<HTMLInputElement>('#leftHand')!
  const sprint=document.querySelector<HTMLInputElement>('#autoSprint')!
  try{

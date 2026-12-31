@@ -36,7 +36,7 @@ for(const mobile of [true]){
  await screen(390,844);await shot('phoneMenu')
  await p.locator('#go').tap();await hit('KeyG')
  await p.waitForTimeout(480);await shot('phoneTop')
- await hit('KeyG');await hit('KeyV')
+ await hit('KeyG');assert.equal((await state()).mode,1)
  const c=await p.context().newCDPSession(p)
  const send=(type,touchPoints=[])=>c.send('Input.dispatchTouchEvent',{type,touchPoints})
  const point=async(id,n=1)=>{const a=await p.locator(id).boundingBox();return {x:a.x+a.width/2,y:a.y+a.height/2,id:n}}

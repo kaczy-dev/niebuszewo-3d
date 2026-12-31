@@ -839,6 +839,9 @@ async function init(){
   const hero=sport.playing?(red(lobby.slot)?redHero:blueHero):clothes.model(-1,clothes.selected)
   if(hero!==avatar){avatar.visible=false;avatar=hero}
   const alpha=T.MathUtils.clamp(elapsed/dt,0,1)
+  if(walkingTarget.active&&!atPitch()&&!fleet.moving&&!stick.looking&&!keys.has('KeyC')){
+   yaw+=rig.follow(yaw,motor.facing,delta)
+  }
   const viewYaw=fleet.moving?T.MathUtils.lerp(lastYaw,yaw,alpha):yaw
   avatar.position.lerpVectors(last,feet,alpha)
   const cameraBase=avatar.position.y
@@ -979,9 +982,18 @@ async function init(){
  const traceFrames=params.has('qa')&&params.has('profile')
  let renderStart=0
  let missedFrames=0
+ document.addEventListener('visibilitychange',()=>{
+  prev=performance.now()
+  elapsed=0;last.copy(feet);lastYaw=yaw;lastGait=gait
+  sec=count=missedFrames=0
+  if(document.hidden){
+   tap=undefined;keys.clear();charge=-1;walkingTarget.stop()
+   if(playing)menu(true)
+  }
+ })
  function frame(now:number){
   requestAnimationFrame(frame)
-  const diff=now-prev;prev=now
+  const diff=Math.max(0,now-prev);prev=now
   if(elevator.active){
    elevator.update(Math.min(.15,diff*.001))
    if(elevator.active)renderer.render(elevator.studio,elevator.lens)

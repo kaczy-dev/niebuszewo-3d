@@ -474,6 +474,7 @@ export function person(shirt:number,identity?:number){
   const upper=joint(hips,0,.04)
   upper.name='chest'
   const head=joint(upper,0,.624,.012)
+  head.name='neckPivot'
   const legs:THREE.Group[]=[],knees:THREE.Group[]=[],arms:THREE.Group[]=[],elbows:THREE.Group[]=[]
   const sport=shirt===0x2864c0 || shirt===0xc03126
   const skin=[0xe5a87f,0xf2bc92,0xbf8157,0xd99570][variant%4]
@@ -904,7 +905,13 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     upper.rotation.z+=.18*skid
     if(actor.older&&!pose)upper.rotation.x+=.053
     if(root.userData.window)upper.rotation.x=.4
-    const lookYaw=THREE.MathUtils.clamp(root.userData.lookYaw??0,-.65,.65)
+    // The motor filters turn load into lean. Use that same signal to
+    // look through the bend while keeping the runner's gaze nearer level.
+    const curve=root===hero&&!pose&&!firstPerson
+      ?THREE.MathUtils.clamp(lean,-.32,.32)*(1-air)*(1-danceWeight)*(1-skid)*(1-squat)*
+        THREE.MathUtils.smoothstep(pace,.8,3.8):0
+    upper.rotation.y+=curve*.37
+    const lookYaw=THREE.MathUtils.clamp((root.userData.lookYaw??0)+curve*1.12,-.65,.65)
     const lookPitch=THREE.MathUtils.clamp(root.userData.lookPitch??0,-.3,.3)
     // Let the eyes lead, then turn the neck and finally the shoulders.
     // Keep feet planted and leave scripted poses in control.
@@ -949,7 +956,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     }
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
-    head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)
+    head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)-curve*.68
     for(let i=0;i<2;i++){
       const side=i===0?-1:1,base=3+i*5
       const pedal=ride?.39*side*Math.sin(phase*6.28):0

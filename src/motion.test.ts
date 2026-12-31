@@ -205,3 +205,32 @@ it('eases the last planted step and does not drift after letting go',()=>{
  for(let i=0;i<5;i++)drive(m,0)
  expect(m.speed).toBe(0)
 })
+
+it('stops within a doorway approach while preserving longer stops on snow',()=>{
+ function stopDistance(speed:number,grip:number){
+  const m=motion()
+  for(let i=0;i<60;i++)drive(m,speed,true,grip)
+  let distance=0
+  for(let i=0;i<40;i++){drive(m,0,true,grip);distance+=m.speed*dt}
+  expect(m.speed).toBe(0)
+  return distance
+ }
+ expect(stopDistance(3,1)).toBeLessThan(.11)
+ const sprint=stopDistance(7,1)
+ expect(sprint).toBeGreaterThan(.45)
+ expect(sprint).toBeLessThan(.62)
+ expect(stopDistance(7,.62)).toBeGreaterThan(sprint*1.5)
+})
+
+it('plants and turns before the first opposite sprint stride',()=>{
+ const m=motion(),v=new Vector3()
+ m.reset(-Math.PI/2)
+ for(let i=0;i<30;i++)drive(m,7)
+ for(let i=0;i<11;i++){
+  m.update(dt,v.set(-7,0,0),0,true,true,1,false,false)
+  m.resolve(v,dt,0)
+ }
+ expect(v.x).toBeLessThan(0)
+ expect(m.speed).toBeLessThan(1)
+ expect(Math.sin(m.facing)).toBeGreaterThan(0)
+})

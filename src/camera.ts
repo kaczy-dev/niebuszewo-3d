@@ -23,18 +23,24 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   const check=document.querySelector<HTMLInputElement>('#'+key)!
   check.checked=settings[key];check.onchange=()=>{settings[key]=check.checked;save()}
  }
- let mode=0,foot=0,ride=1,mounted=false,car=false
- const previous=[0,1]
+ let mode=1,foot=1,ride=1,mounted=false,car=false
+ const previous=[1,1]
+ let releaseDelay=0,compressed=false
  let shotLift=0,arm=0,side=1,orbit=0,hold=0,fov=73,heading=0,close=true
  const zooms=[1,1,1,1,1]
  const title=()=>car?['Z dachu','Za autem','Z boku','Szeroki','Z góry'][mode]:labels[mode]
  function context(driving:boolean,auto:boolean){
   if(driving!==mounted){
-   mounted=driving;mode=mounted?ride:foot;orbit=hold=0;arm=0
+   mounted=driving;mode=mounted?ride:foot;snap()
   }
   car=auto
  }
+ function snap(){
+  orbit=hold=arm=releaseDelay=0
+  compressed=false
+ }
  function select(n:number){
+  compressed=false;releaseDelay=0
   if(mode!==4)previous[Number(mounted)]=mode
   mode=(n+labels.length)%labels.length
   if(mounted)ride=mode
@@ -50,11 +56,19 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
  }
  function rotate(dx:number,dy:number){
   const factor=settings.sensitivity*.01*Math.min(1,1/zooms[mode])
+  if(!mounted)hold=1.35
   if(mounted){
    orbit=T.MathUtils.euclideanModulo(orbit-dx*factor+Math.PI,2*Math.PI)-Math.PI
    hold=1.5
   }
   return {yaw:mounted?0:-dx*factor,pitch:dy*factor*(settings.inverted?1:-1)}
+ }
+ // Automatic routes use world-space directions. Spring only on those routes
+ // so that strafing by hand never turns into a circle as heading changes.
+ function follow(yaw:number,facing:number,dt:number){
+  if(hold>0||mounted||mode!==1||dt<=0)return 0
+  const difference=Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw))
+  return clamp(damp(0,difference,3.8,dt),-1.85*dt,1.85*dt)
  }
  function update(eye:T.Vector3,yaw:number,pitch:number,dt:number,field:boolean,rear:boolean,motionFov=0,charging=false){
   hold-=dt
@@ -92,16 +106,24 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
    offset.x*=scale;offset.z*=scale;offset.y=Math.sin(angle)
   }
   // Sweep a volume so the near plane also clears corners and door frames.
+  // Protect near-plane corners on wide phones, including when zoomed out.
+  const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360)
+  probe.radius=Math.max(.16,Math.hypot(camera.near,halfHeight,halfHeight*camera.aspect))
   const hit=world.castShape(camera.position,rotation,offset,probe,0,reach,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
   const limit=hit?Math.max(0,hit.time_of_impact-.025):reach
-  arm=Math.min(limit,damp(arm,limit,10,dt))
-  close=arm<(car?2:.62)
+  // Pull in instantly, but let a thin door jamb pass before easing back.
+  // Hysteresis prevents repeated avatar flashes on the visibility boundary.
+  if(limit<arm-.035)releaseDelay=.08
+  else releaseDelay=Math.max(0,releaseDelay-dt)
+  arm=Math.min(limit,releaseDelay>0?arm:damp(arm,limit,8,dt))
+  compressed=arm<(car?2:.62)+(compressed?.13:0)
+  close=compressed
   if(close){camera.rotation.x=pitch;return}
   camera.position.addScaledVector(offset,arm)
   camera.rotation.x-=Math.min(1,arm/2)*(lift*(.47+portrait*.36)+extra)
  }
- return {context,select,overhead:()=>select(mode===4?previous[Number(mounted)]:4),zoom,rotate,update,reset,swap(){side*=-1;return select(2)+(side<0?' · lewe':' · prawe')},
+ return {context,follow,select,overhead:()=>select(mode===4?previous[Number(mounted)]:4),zoom,rotate,update,reset,swap(){side*=-1;return select(2)+(side<0?' · lewe':' · prawe')},
   get mode(){return mode},get heading(){return heading},get bob(){return settings.bob},
   get close(){return close},get zoomFactor(){return zooms[mode]},get distance(){return close?0:arm},
-  get orbit(){return orbit},snap(){orbit=hold=arm=0}}
+  get orbit(){return orbit},snap}
 }

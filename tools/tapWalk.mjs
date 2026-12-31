@@ -19,6 +19,7 @@ try{
    if(mobile)await p.locator('#go').tap()
    else await p.locator('#go').click()
    await p.waitForFunction(()=>qa.state().ground)
+   await p.keyboard.press("1")
    if(mobile){
     for(const [x,y,z,angle,targetY,targetZ] of [[-.92,0,-2.16,0,1.44,-7.4],[.92,1.44,-7.45,Math.PI,2.88,-2.3],[.92,2.88,-2.15,0,1.44,-7.42],[-.92,1.44,-7.46,Math.PI,0,-2.21]]){
      await p.evaluate(args=>qa.warp(...args),[x,y,z,angle])

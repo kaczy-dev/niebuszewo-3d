@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import * as T from 'three'
-import {crowdRenderer,person} from './people'
+import {animatePeople,crowdRenderer,person} from './people'
 
 afterEach(()=>{vi.unstubAllGlobals()})
 
@@ -153,4 +153,26 @@ it('changes only the mouth for a greeting and restores its resting surface exact
  state[4]=0
  face!.userData.eyes()
  expect(pos.array.every((v,i)=>v===rest[i])).toBe(true)
+})
+
+it('looks through a running bend and levels the head without steering the feet',()=>{
+  const hero=person(0x2864c0,4)
+  const chest=hero.getObjectByName('chest')!,head=hero.getObjectByName('neckPivot')!
+  const run=(lean:number)=>{
+    Object.assign(hero.userData,{speed:5,lean,gait:.25})
+    for(let i=0;i<36;i++)animatePeople(1/60,hero,false)
+  }
+  run(.24)
+  const right=head.rotation.y,shoulders=chest.rotation.y
+  expect(head.rotation.z).toBeCloseTo(-.24*.68)
+  run(-.24)
+  expect(right-head.rotation.y).toBeGreaterThan(.28)
+  expect(shoulders-chest.rotation.y).toBeCloseTo(.48*.37)
+  expect(head.rotation.z).toBeCloseTo(.24*.68)
+  expect(hero.rotation.y).toBe(0)
+  run(0)
+  expect(head.rotation.z).toBeCloseTo(0)
+  hero.userData.skid=1
+  run(.24)
+  expect(head.rotation.z).toBeCloseTo(0)
 })

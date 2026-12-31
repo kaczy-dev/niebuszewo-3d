@@ -48,12 +48,19 @@ export function motion(){
   if(!ground||bike||!crouch||speed<1.6)skid=0
   skid=Math.max(0,skid-delta)
   if(skid>0)wish.setScalar(0)
-  const reversing=velocity.dot(wish)<0
+  const projection=velocity.dot(wish)
+  const reversing=projection<0
   const decel=speed>goal||reversing
   // Ease the last footfall on release while keeping a firm planted turn
   // when the stick crosses the centre. Both are limited by ground grip.
   const running=MathUtils.smoothstep(speed,1.5,7)
-  const stopping=reversing?30:24+6*MathUtils.smoothstep(speed,0,3)
+  // Distinguish a deliberate stop or about-face from easing the thumb
+  // back to walking speed. Keep the existing analogue response in between.
+  const release=1-MathUtils.smoothstep(goal,0,.8)
+  const opposition=reversing?-projection/(speed*goal):0
+  const plant=MathUtils.smoothstep(opposition,.35,.95)
+  const stopping=(reversing?30:24+6*MathUtils.smoothstep(speed,0,3))
+    +Math.max(8*release,10*plant)
   const rate=skid>0?10*grip:ground?(bike?(decel?12:7):(decel?stopping:21))*grip:goal?6:1
   // Recover balance after a drop, without delaying braking or a buffered jump.
   const balance=ground&&!bike&&!decel&&!launch?1-.44*landing/.22:1
@@ -68,7 +75,7 @@ export function motion(){
    intended+=Math.atan2(Math.sin(offset),Math.cos(offset))*.58*running
   }
   const difference=Math.atan2(Math.sin(intended-facing),Math.cos(intended-facing))
-  const limit=delta*(bike?5:!ground?7:free?12-3.5*running:12)
+  const limit=delta*(bike?5:!ground?7:free?12-3.5*running+plant*5:12)
   const turn=clamp(difference*(1-Math.exp(-delta*19)),-limit,limit)
   facing+=turn
   // Plant the outside foot on a reversal. Bank into running curves only
