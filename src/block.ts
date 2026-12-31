@@ -1297,6 +1297,15 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   plaque(.65,.62,-3.328,.25,.115,['GAZ'],'#dfbc61','#201e18')
   box(0,H-.09,-1.7,6.8,.18,3.4,plaster,render)
   batch()
+  // Exterior boot scraper, set just above the paving. Use the existing
+  // metal batch and leave the walking surface and door sweep unchanged.
+  box(0,.028,.79,1.08,.014,.58,0x282521)
+  for(const a of [-1,1]){
+    box(.53*a,.039,.79,.023,.02,.59,0x645849)
+    box(0,.039,.79+.285*a,1.04,.02,.02,0x645849)
+  }
+  for(let i=-10;i<=10;i++)box(i*.05,.039,.79,.013,.012,.55,i%3?0x777368:0x62584e)
+  for(let i=-3;i<=3;i++)box(0,.045,.79+i*.078,1.04,.008,.012,0x827c6f)
   // Painted vestibule, cantilevered concrete canopy and post boxes.
   box(0,2.64,-.1,1.8,.48,.24,0x897f70,render,true)
   // The stair bay already fills the space above 2.61 m. Extend the
@@ -1310,16 +1319,16 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   for(const a of [-1,1]){
     box(a*1.65,1.31,.154,1.49,2.62,.142,0xaeb886,channel)
     box(a*.947,1.2,.09,.093,2.4,.34,green)
-    box(a*1.89,2.295,.905,.089,.092,1.45,green,metal,false,-.35)
-    box(a*1.89,2.052,.247,.155,.253,.044,green)
-    for(const y of [1.968,2.136])box(a*1.89,y,.277,.034,.034,.022,chrome)
+    box(a*2.06,2.295,.905,.089,.092,1.45,green,metal,false,-.35)
+    box(a*2.06,2.052,.247,.155,.253,.044,green)
+    for(const y of [1.968,2.136])box(a*2.06,y,.277,.034,.034,.022,chrome)
     box(a*1.65,.175,.237,1.49,.35,.05,0x554f48,stone)
   }
   box(0,2.44,.09,1.99,.081,.34,green)
   // Solid enamel sign backs close the gap behind the address plates.
-  box(1.67,1.85,.229,1.026,.646,.016,0x14273b)
+  box(1.51,1.85,.229,.926,.646,.016,0x14273b)
   box(-1.64,1.77,.229,.816,.326,.014,0x233a31)
-  plaque(1.67,1.85,.238,1.02,.64,['Łucznicza','43'],'#173d68','#faf4dc')
+  plaque(1.51,1.85,.238,.92,.64,['Łucznicza','43'],'#173d68','#faf4dc')
   plaque(-1.64,1.77,.237,.81,.32,['KLATKA  I','m. 1 – 46'],'#374b43','#efe8d4')
   box(1.31,1.19,.286,.33,.52,.11,dark)
   box(1.31,1.19,.347,.302,.493,.026,chrome)
@@ -1366,6 +1375,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   }
   leaf(.9,1.70,0,1.67,1.24,.022,wired)
   leaf(.9,.53,0,1.79,1.04,.067)
+  // Pressed sheet-metal door panel and the lock escutcheon move with the leaf.
+  for(const a of [-1,1]){
+    for(const x of [.15,1.65])leaf(x,.672,a*.04,.025,.66,.019)
+    for(const y of [.344,1])leaf(.9,y,a*.04,1.48,.022,.019)
+    leaf(1.6,.742,a*.055,.078,.115,.024,handle)
+  }
   for(const y of [.22,1.125,2.19])leaf(.01,y,.063,.056,.147,.053,handle)
   for(const a of [-1,1]){
     leaf(.9,.162,a*.038,1.65,.23,.012,handle)

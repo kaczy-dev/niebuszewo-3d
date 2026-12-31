@@ -162,7 +162,20 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(let n=0;n<6;n++)box(-111,.028,9+n*6,3.7,.01,.095,0xd4cfbb)
   for(let n=0;n<6;n++)shadow(-106+n*2.35,50,5.4,2.45)
   surface(-27,7.5,2.28,9,.017,paving,2.4)
-  surface(0,6,2.6,12,.018,paving,2.4)
+  // Short precast edging between the cross paths. Keep the centre clear
+  // and avoid a coplanar strip over the OSM pavement at the junctions.
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const z=5.19+i*.96
+      const x=side*(1.343+.006*Math.sin(i*3+side))
+      const top=.063+.006*Math.cos(i*2+side)
+      box(x,(top-.02)/2,z,.096,top+.02,.947,[0xafa997,0x99978c,0xaba899][(i+side+1)%3],0,stone)
+      box(x+.067*side,.025,z,.043,.023,.955,0x655f46)
+    }
+  }
+  // A continuous paved apron under the full entrance canopy.
+  surface(0,1.5,4.84,3,.018,paving,2.4)
+  surface(0,7.5,2.6,9,.018,paving,2.4)
   for(const x of [-36.5,36.5])surface(x,29,4,43,.012,asphalt,3.6)
   for(const x of [-36.5,36.5]) for(let z=8;z<=50;z+=6)
     box(x,.02,z,3.8,.01,.09,0xd5cfaf)
