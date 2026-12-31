@@ -1,4 +1,4 @@
-import {MathUtils, type Scene, type Vector3} from 'three'
+import {MathUtils, type Object3D, type Scene, type Vector3} from 'three'
 import {approachSpeed} from './locomotion'
 import {person} from './people'
 
@@ -40,9 +40,11 @@ export function pedestrians(scene:Scene){
   const goal=(start+1)%route.length
   model.rotation.y=Math.atan2(route[goal][0]-x,route[goal][1]-z)
   scene.add(model)
-  return {model,route,goal,pace,speed:pace,pause:0,greeting:0,cooldown:0,met:false,waitYaw:0}
+  const outside=(v:Vector3)=>v.y<2&&v.z>0&&!(route===shopping&&v.z<50)&&!(route===pubWalk&&v.z>12)
+  const facing=(v:Vector3)=>Math.abs(turn(model.rotation.y,Math.atan2(v.x-model.position.x,v.z-model.position.z)))<1.38
+  return {outside,facing,model,route,goal,pace,speed:pace,pause:0,greeting:0,cooldown:0,met:false,waitYaw:0,watch:0,partner:null as Vector3|null,replyDelay:0}
  })
- return (dt:number,feet:Vector3,rain:boolean)=>{
+ return (dt:number,feet:Vector3,rain:boolean,gesture=0,peers?:readonly Object3D[])=>{
   if(dt<=0)return
   for(const w of walkers){
    const {model,route}=w
@@ -53,15 +55,32 @@ export function pedestrians(scene:Scene){
    const dx=x-pos.x,dz=z-pos.z,length=Math.hypot(dx,dz)
    const forwardX=dx/(length||1),forwardZ=dz/(length||1)
    const px=feet.x-pos.x,pz=feet.z-pos.z
-   const playerYaw=Math.atan2(px,pz)
-   const inSight=feet.y<2&&feet.z>0&&distance<16&&
-    !(route===shopping&&feet.z<50)&&!(route===pubWalk&&feet.z>12)
+   // Pick one nearby performer. Only visible peers from this room are eligible.
+   const {outside,facing}=w
+   let focus=feet,signal=gesture,best=gesture&&distance<16&&outside(feet)&&facing(feet)?distance:16
+   if(peers&&model.visible)for(const peer of peers){
+    if(!peer.visible||(!peer.userData.wave&&!peer.userData.dance))continue
+    const d=pos.distanceToSquared(peer.position)
+    if(d>=best||!outside(peer.position)||!facing(peer.position))continue
+    focus=peer.position;signal=peer.userData.dance?2:1;best=d
+   }
+   const playerYaw=Math.atan2(focus.x-pos.x,focus.z-pos.z)
+   const inSight=outside(focus)&&pos.distanceToSquared(focus)<16
    const canSee=inSight&&Math.abs(turn(model.rotation.y,playerYaw))<1.38
    w.pause=Math.max(0,w.pause-dt)
    w.greeting=Math.max(0,w.greeting-dt)
    w.cooldown=Math.max(0,w.cooldown-dt)
    if(distance>36)w.met=false
-   if(canSee&&distance<7&&!w.met&&!w.cooldown){
+   w.replyDelay=Math.max(0,w.replyDelay-dt)
+   if(w.partner!==focus){w.partner=focus;w.watch=0;w.greeting=0}
+   const watching=canSee&&signal===2&&!rain&&best>1.2&&best<12
+   w.watch=watching?w.watch+dt:0
+   const dancing=w.watch>.7+(w.pace-1)*.8&&w.watch<5.5
+   model.userData.dance=dancing
+   if(dancing)w.greeting=0
+   else if(canSee&&signal===1&&!w.replyDelay&&!w.greeting){
+    w.greeting=1.48;w.replyDelay=4;w.met=true;w.cooldown=13
+   }else if(canSee&&focus===feet&&distance<7&&!w.met&&!w.cooldown){
     w.met=true;w.greeting=1.38;w.cooldown=13
    }
    if(!inSight)w.greeting=0
@@ -80,13 +99,13 @@ export function pedestrians(scene:Scene){
     avoid+=(side<0?1:-1)*urgency
     brake=Math.min(brake,1-.75*urgency)
    }
-   if(inSight&&distance<5)passing(px,pz,.97)
+   if(distance<5&&outside(feet))passing(px,pz,.97)
    for(const other of walkers){
     if(w===other)continue
     const p=other.model.position
     if(pos.distanceToSquared(p)<4)passing(p.x-pos.x,p.z-pos.z,.78)
    }
-   const halted=w.pause>0||w.greeting>0
+   const halted=w.pause>0||w.greeting>0||dancing
    const pace=w.pace*(rain?1.19:1)
    const target=approachSpeed(length,pace*brake,!!wait)
    w.speed=MathUtils.damp(w.speed,halted?0:target,halted?10:5,dt)
@@ -94,7 +113,7 @@ export function pedestrians(scene:Scene){
    const moveX=w.speed*forwardX+sidestep*forwardZ
    const moveZ=w.speed*forwardZ-sidestep*forwardX
    const speed=Math.hypot(moveX,moveZ)
-   const yaw=w.greeting?playerYaw:w.pause?w.waitYaw:Math.atan2(moveX,moveZ)
+   const yaw=w.greeting||dancing?playerYaw:w.pause?w.waitYaw:Math.atan2(moveX,moveZ)
    model.rotation.y+=MathUtils.clamp(turn(model.rotation.y,yaw),-4.3*dt,4.3*dt)
    const stride=halted?1:MathUtils.clamp(Math.cos(turn(model.rotation.y,yaw)),0,1)
    pos.x+=moveX*dt*stride;pos.z+=moveZ*dt*stride
@@ -103,7 +122,7 @@ export function pedestrians(scene:Scene){
    model.userData.lean=MathUtils.damp(model.userData.lean??0,-banking*speed*.16,8,dt)
    const glance=canSee?MathUtils.clamp(turn(model.rotation.y,playerYaw),-.65,.65):0
    model.userData.lookYaw=MathUtils.damp(model.userData.lookYaw||0,glance,7,dt)
-   const tilt=canSee?MathUtils.clamp((1.63*(model.scale.y-1)-feet.y)/Math.max(1,Math.sqrt(distance)),-.24,.24):0
+   const tilt=canSee?MathUtils.clamp((1.63*(model.scale.y-1)-focus.y)/Math.max(1,pos.distanceTo(focus)),-.24,.24):0
    model.userData.lookPitch=MathUtils.damp(model.userData.lookPitch||0,tilt,7,dt)
   }
  }

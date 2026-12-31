@@ -60,7 +60,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
  const sunOffset=new T.Vector3(34,43,22)
  const evening=streetLights(scene)
  let previous=-1,shadowAge=0
- return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean)=>{
+ return (dt:number,camera:T.PerspectiveCamera,feet:T.Vector3,light:boolean,level:number,rain:boolean,period:number,low:boolean,gesture=0,peers?:readonly T.Object3D[])=>{
   const resolution=low?1024:2048
   const bounds=sun.shadow.camera
   const resized=sun.shadow.mapSize.x!==resolution
@@ -99,7 +99,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
   bulb.position.set(0,level*2.88+2.42,-2.4)
   torch.position.copy(camera.position);torch.intensity=light?45:0
   camera.getWorldDirection(torch.target.position).add(camera.position)
-  walk(dt,feet,rain)
+  walk(dt,feet,rain,gesture,peers)
  }
 }
 
