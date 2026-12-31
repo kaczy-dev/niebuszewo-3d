@@ -29,9 +29,14 @@ export function basement(scene:T.Scene,world:R.World){
    box(0,-7.3,-22+5.88*s,14,1.4,.06,green)
    for(let i=0;i<3;i++)box(6.55*s-i*.22,-4.42,-22,.14,.14,12,0x94563e)
   }
+  // A continuous collision surface prevents the capsule catching on adjacent risers.
+  const tilt=-Math.atan2(1.8,3.4)
+  world.createCollider(R.ColliderDesc.cuboid(1,.08,Math.hypot(1.8,3.4)/2)
+   .setTranslation(0,-7.10,-17.86)
+   .setRotation({x:Math.sin(tilt/2),y:0,z:0,w:Math.cos(tilt/2)}))
   for(let i=0;i<10;i++){
    const h=.18*(10-i),z=-16.33-i*.34
-   box(0,-8+h/2,z,2,h,.345,0x948978,true)
+   box(0,-8+h/2,z,2,h,.345,0x948978)
    box(0,-7.995+h,z-.14,1.98,.012,.04,0xe3c68d)
    for(const side of [-1,1])if(i%3===0)box(side,-7.55+h,z,.06,.9,.06,0x384843,true)
   }
@@ -42,6 +47,17 @@ export function basement(scene:T.Scene,world:R.World){
   pen.fillText('↑  PARTER  43',32,87)
   const sign=new T.Mesh(new T.PlaneGeometry(1.95,.49),new T.MeshBasicMaterial({map:new T.CanvasTexture(label)}))
   sign.position.set(0,-4.7,-16.13);sign.rotation.y=Math.PI;room.add(sign)
+  for(const [x,title] of [[-4.6,'KARTY  /  ELA'],[0,'BILARD  /  IZA'],[4.6,'SZACHY  /  HANKA']] as const){
+   const board=label.cloneNode() as HTMLCanvasElement
+   const ctx=board.getContext('2d')!
+   ctx.fillStyle='#153b35';ctx.fillRect(0,0,512,128)
+   ctx.strokeStyle='#e2b974';ctx.lineWidth=5;ctx.strokeRect(7,7,498,114)
+   ctx.fillStyle='#ffe2a0';ctx.textAlign='center';ctx.font='bold 54px Arial'
+   ctx.fillText(title,256,84,460)
+   const plate=new T.Mesh(new T.PlaneGeometry(1.75,.438),new T.MeshBasicMaterial({map:new T.CanvasTexture(board)}))
+   plate.position.set(x,-5.24,-20.97);room.add(plate)
+   for(const dx of [-.68,.68])box(x+dx,-4.41,-20.97,.018,1.23,.018,wood)
+  }
   for(const x of [-1.4,1.4]){
    box(x,-7.3,-17.2,.52,1.4,1.7,wood,true)
    for(let j=0;j<5;j++)box(x,-6.58,-17.8+j*.29,.49,.055,.23,0xa47c51)

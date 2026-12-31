@@ -62,7 +62,7 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
   const note=text(v.note||rules[kind])
   function move(m:Move){
    if(!mine)return
-   if(local){if(local.play(0,m))render(local.view(0))}
+   if(local){if(local.play(v.side,m))render(local.view(v.side))}
    else link.table({version:v.version,move:m})
   }
   if(kind==='Szachy'){
@@ -143,9 +143,23 @@ export function tables(kind:Kind,link:Link,resume:()=>void){
    }else paint(v.balls,true)
   }
   if(local&&!mine&&!v.result)timer=window.setTimeout(()=>{
-   if(local&&local.play(1,local.bot()))render(local.view(0))
+   if(local&&local.play(1-v.side,local.bot()))render(local.view(v.side))
   },kind==='Bilard'?1900:650)
-  if(v.result)btn(main,'Nowa partia',menu)
+  if(v.result){
+   if(local)btn(main,'Rewanż · zamień strony',()=>{last=-1;local=new Match(kind);render(local.view(1-v.side))})
+   else{
+    const waiting=v.rematch.includes(v.side)
+    btn(main,waiting?'Czekasz na zgodę rywala':v.rematch.length?'Przyjmij rewanż':'Zaproponuj rewanż',()=>link.table({rematch:true,version:v.version}),waiting)
+   }
+   btn(main,'Wybór przeciwnika',menu)
+  }else{
+   const fold=btn(main,'Poddaj partię',()=>{
+    if(fold.textContent==='Poddaj partię'){fold.textContent='Potwierdź poddanie';return}
+    if(local){local.result='Partia poddana';render(local.view(v.side))}
+    else link.table({resign:true,version:v.version})
+   })
+   fold.className='fold43'
+  }
  }
  menu();d.showModal()
 }

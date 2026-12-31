@@ -18,3 +18,5 @@ dialog.table43{box-sizing:border-box;width:min(96vw,580px);max-height:94dvh;marg
 @media(max-height:500px){.table43 header{font-size:13px}.table43 p{margin:2px}.table43 canvas{max-width:83dvh}.table43{padding:5px}}
 .table43 p{font:500 14px/1.35 system-ui}.table43 p.turn43,.table43 p.pile43{font-weight:750;font-size:16px}
 .chess43{grid-template-rows:repeat(8,minmax(0,1fr));grid-template-columns:repeat(8,minmax(0,1fr))}
+
+.table43 button.fold43{display:block;margin:10px auto 0;background:transparent;color:#ebcdb9;border:1px solid #6b7064;font-size:13px}

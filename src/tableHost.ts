@@ -1,5 +1,5 @@
 import {Match,type Kind,type Move,type View} from './tableRules'
-type Request={join?:Kind,leave?:boolean,version?:number,move?:Move}
+type Request={join?:Kind,leave?:boolean,rematch?:boolean,resign?:boolean,version?:number,move?:Move}
 export type Reply=View|string
 type Table={seats:number[],game:Match}
 export class TableHost{
@@ -25,10 +25,24 @@ export class TableHost{
    if(table.seats.length>1)return this.send(id,'Stół zajęty. Spróbuj później.')
    table.seats.push(id)
    table.seats.forEach((p,i)=>this.send(p,table.game.view(i)))
-  }else if(r.move){
+  }else if(r.move||r.rematch||r.resign){
    for(const t of this.tables.values()){
     const side=t.seats.indexOf(id)
-    if(side<0||t.seats.length!==2||t.game.version!==r.version||!t.game.play(side,r.move))continue
+    if(side<0||t.seats.length!==2||t.game.version!==r.version)continue
+    if(r.rematch){
+     if(!t.game.result||t.game.rematch.includes(side))continue
+     t.game.rematch.push(side)
+     if(t.game.rematch.length===2){
+      const version=t.game.version+1
+      t.seats.reverse()
+      t.game=new Match(t.game.kind)
+      t.game.version=version
+     }
+    }else if(r.resign){
+     if(t.game.result)continue
+     t.game.result='Gracz '+(side+1)+' poddał partię'
+     t.game.version++
+    }else if(!r.move||!t.game.play(side,r.move))continue
     t.seats.forEach((p,i)=>this.send(p,t.game.view(i)))
    }
   }

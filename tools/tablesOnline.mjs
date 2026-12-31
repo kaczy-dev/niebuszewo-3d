@@ -53,6 +53,12 @@ try{
    for(const sq of ['e7','e5'])await guest.locator('[data-square='+sq+']').click()
    await host.locator('.turn43').filter({hasText:'Twój ruch'}).waitFor()
   }
+  await host.locator('.fold43').click()
+  await host.getByText('Potwierdź poddanie').click()
+  await guest.getByText('Zaproponuj rewanż').click()
+  await host.getByText('Przyjmij rewanż').click()
+  await guest.locator('.turn43').filter({hasText:'Twój ruch'}).waitFor()
+  await host.locator('.turn43').filter({hasText:'Ty · 2'}).waitFor()
   await host.getByText('Wstań',{exact:true}).click()
   await guest.getByText(/odszedł od stołu/).waitFor()
   await guest.getByText('Wstań',{exact:true}).click()

@@ -41,6 +41,14 @@ try{
  await page.waitForTimeout(500)
  await page.screenshot({path:'../../work/basement.png'})
  console.log(await page.evaluate(()=>[qa.state().y,qa.state().z]))
+ await page.keyboard.down('s')
+ try{await page.waitForFunction(()=>qa.state().z> -17.9,null,{timeout:10000})}
+ finally{await page.keyboard.up('s')}
+ await page.waitForTimeout(500)
+ assert.match(await action.innerText(),/Na parter/)
+ await action.tap()
+ await page.waitForFunction(()=>Math.abs(qa.state().y)<.2)
+ console.log('Round trip OK')
  await step(0,-8,-20)
  await action.tap()
  await page.getByText('Wstań',{exact:true}).tap()

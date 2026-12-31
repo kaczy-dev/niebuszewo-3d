@@ -31,6 +31,11 @@ try{
    else await d.getByText('Dobierz',{exact:true}).tap()
   }
   await d.locator('.turn43').filter({hasText:'Twój ruch'}).waitFor()
+  await d.locator('.fold43').tap()
+  await d.getByText('Potwierdź poddanie').tap()
+  await d.getByText(/Rewanż/).tap()
+  await d.locator('.turn43').filter({hasText:'Ty · 2'}).waitFor()
+  await d.locator('.turn43').filter({hasText:'Twój ruch'}).waitFor()
   await d.getByText('Wstań').tap()
   console.log('NPC OK',x)
  }

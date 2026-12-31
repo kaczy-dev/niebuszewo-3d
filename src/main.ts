@@ -158,6 +158,8 @@ async function init(){
  const disco=disco29(scene)
  const inDisco=()=>feet.x< -3.4&&feet.x> -16&&feet.z> -9.7&&feet.z<0&&Math.abs(feet.y-20.16)<1.55
  let lastStrike=0,lastClap=0
+ const cellarExit:Goal=['Schody na parter',0,-16.55]
+ const discoExit:Goal=['Wyjście na klatkę',-3.55,-1.85]
  const cellar=basement(scene,world)
  const below=()=>feet.y< -4&&feet.y> -9&&Math.abs(feet.x)<7.2&&feet.z< -15.8&&feet.z> -28.2
  const insideFlat=()=>feet.x< -3.4&&feet.x> -15.8&&feet.z> -9.6&&feet.z<0&&feet.y>9*floorHeight-.5&&feet.y<10*floorHeight
@@ -506,6 +508,10 @@ async function init(){
    if(z> -18.1&&Math.abs(x)<1.1){
     if(use){gesture=0;warp(.3,0,-1.7,Math.PI);sound('door',true)}
     return 'Na parter'
+   }
+   if(z> -19.65&&Math.abs(x)<1.1){
+    if(use)notify('Wejdź po stopniach do tabliczki PARTER')
+    return 'Schody ↑'
    }
    if(Math.abs(x)>2.48&&Math.abs(z+22)<3.85){
     if(use)openTable(x<0?'Karty':'Szachy')
@@ -1099,7 +1105,7 @@ async function init(){
   const location=atlasFrame.locate(entry,entry?town.entryAngles.get(entry):undefined,feet)
   const [east,south]=toOSM(location.x,location.z)
   if(!travelling)town.update(east,south)
-  const destination=climate.active?climate.goal:city.goal
+  const destination=below()?cellarExit:inDisco()?discoExit:climate.active?climate.goal:city.goal
   const mapYaw=rig.heading+atlasFrame.angle
   gps(east,south,mapYaw-Math.PI/2,!sport.playing&&hints&&!insideFlat(),toOSM(destination[1],destination[2]),lobby.active?atlasFrame.peers(markers.dots):undefined,atlasFrame.meeting(lobby.meetingAt(roomId())))
   if(performance.now()>nextStreet){

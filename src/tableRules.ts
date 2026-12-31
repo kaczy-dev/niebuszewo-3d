@@ -51,6 +51,7 @@ export class Match{
  score=[0,0]
  turn=0
  version=0
+ rematch:number[]=[]
  result=''
  note=''
  passes=0
@@ -60,7 +61,7 @@ export class Match{
  }
  get top(){return this.pile[this.pile.length-1]}
  view(side:number){
-  return {kind:this.kind,side,turn:this.turn,version:this.version,result:this.result,note:this.note,
+  return {rematch:[...this.rematch],kind:this.kind,side,turn:this.turn,version:this.version,result:this.result,note:this.note,
    hand:this.hands[side],other:this.hands[1-side].length,top:this.top,score:this.score,balls:this.balls,shot:this.shot,fen:this.chess.fen()}
  }
  play(side:number,m:Move){
