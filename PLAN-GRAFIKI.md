@@ -71,6 +71,12 @@ Skręt bioder i ramion wynika z fazy biegu. Powitanie ma opóźniony ruch przedr
 
 Testy src/camera.test.ts porównują 30, 60 i 120 kroków na sekundę. Testy src/people.test.ts obejmują przerwanie powitania i zmianę szczegółowości biegnącej grupy. W Chrome sprawdzić tools/camera.mjs, tools/neighbours.mjs i MOTION_ONLY=1 node tools/touch.mjs. Pozostaje pomiar czasu klatek przy szybkim przybliżaniu na fizycznym telefonie.
 
+### P0. Widok drzew i przybliżenie z boiska
+
+Uruchom node tools/zoomTrees.mjs w Chrome. Trzy konteksty WebGL 2 w rozmiarze 390 × 844. Pierwsze 20 klatek po przeniesieniu pod drzewa, 8 klatek przerwy po zmianie miejsca, następnie 84 klatki z przybliżeniem i oddaleniem w pierwszej osobie, powrót pod drzewa. Test wywołuje zdarzenia kółka myszy. Gest dwoma palcami sprawdza tools/camera.mjs.
+
+W lokalnym porównaniu z b99bd7e mediana najdłuższej klatki widoku drzew spadła z 28,4 do 25,3 ms. Maksymalna liczba trójkątów spadła z 455339 do 421995. Podczas zoomu liczba trójkątów spadła z 511122 do 500244, a mediana 95. percentyla czasu klatki pozostała na poziomie 18,6 ms. W profilu płynnym pełny cień NPC ma krótszy zasięg, a dalekie postacie zachowują cień kontaktowy. Wyniki nie zastępują próby na telefonie.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |

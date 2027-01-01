@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
-  detailScale:number,shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
+  distant:boolean,detailScale:number,shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
   cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
@@ -480,6 +480,15 @@ function dress(target:THREE.Group,key:string,build:()=>THREE.Mesh){
   target.add(mesh)
 }
 
+// Scene traversal normally recomputes every bone and every accessory even
+// when the silhouette batch has already sampled the joints it needs.
+// Explicit updateWorldMatrix calls for hands, feet and props still work.
+class ActorRig extends THREE.Group{
+  override updateMatrixWorld(force?:boolean){
+    if(this.visible&&this.parent?.visible!==false)super.updateMatrixWorld(force)
+  }
+}
+
 export function person(shirt:number,identity?:number){
   const style=identity??shirt%7
   const older=[0x916944,0x345869,0x696b79,0x346080,0x797c83].includes(shirt)
@@ -497,7 +506,8 @@ export function person(shirt:number,identity?:number){
   const variant=identity??actors.length
   const id=actors.length
   const root=new THREE.Group()
-  const hips=joint(root,0,.92)
+  const hips=new ActorRig()
+  hips.position.y=.92;root.add(hips)
   const upper=joint(hips,0,.04)
   upper.name='chest'
   const head=joint(upper,0,.624,.012)
@@ -817,7 +827,7 @@ export function person(shirt:number,identity?:number){
   root.userData.kick=0
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
-  actors.push({detailScale:.94+.12*((id*.618034)%1),casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
+  actors.push({distant:false,detailScale:.94+.12*((id*.618034)%1),casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
     blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0,collect:0,sip:0})
   return root
 }
@@ -1109,8 +1119,21 @@ function tempoCrouch(speed:number){return speed>.22?clips.Crouch_Fwd:clips.Crouc
 // both representations, so stride and gesture phases survive a LOD change.
 export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)=>number){
  const shell=new THREE.LatheGeometry([
-  new THREE.Vector2(0,-.5),new THREE.Vector2(.41,-.38),new THREE.Vector2(.5,.32),new THREE.Vector2(0,.5)
+  new THREE.Vector2(0,-.5),new THREE.Vector2(.39,-.38),
+  new THREE.Vector2(.47,.02),new THREE.Vector2(.5,.32),new THREE.Vector2(0,.5)
  ],7)
+ // Drop the zero-area faces at the two poles. The extra contour ring
+ // then costs the same 42 triangles per part as the old straight shell.
+ const faces:number[]=[]
+ for(let sector=0;sector<7;sector++){
+  const start=sector*5
+  for(let row=0;row<4;row++){
+   const a=start+row,b=a+5
+   if(row>0)faces.push(a,b,a+1)
+   if(row<3)faces.push(a+1,b,b+1)
+  }
+ }
+ shell.setIndex(faces)
  // Bake the same falloff as the full figure into the shared silhouette.
  // Use position coordinates so the wrapped seam gets identical colours.
  const points=shell.getAttribute('position'),tones=new Float32Array(points.count*3)
@@ -1160,18 +1183,22 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
    const height=Math.max(0,ball.y-.135)
    contact(ball.x,ball.z,.52+height*.18)
   }
-  const limit=(low?11:25)/Math.tan(camera.fov*Math.PI/360)
+  const lens=1/Math.tan(camera.fov*Math.PI/360)
+  // Preserve walking and medium portrait distances. At the long end of
+  // a pinch, taper the extra range instead of expanding a whole city block.
+  const limit=low?11*(lens<=2.4?lens:2.4+Math.log1p(lens-2.4)*.68):25*lens
   for(const a of actors){
    const {root,hips,upper,head,shirt,skin,hair,shorts,sport}=a
    if(!root.visible)continue
    if(root.parent!==scene){
+    hips.visible=true;a.distant=false
     animateActor(a,dt,hero,firstPerson,false)
     continue
    }
    const distance=root.position.distanceToSquared(camera.position)
    // Keep contact shading further out, with hysteresis at the edge of the
    // mobile shadow range so a turning camera does not churn render lists.
-   const casting=!low||root===hero||distance<(a.casting?10:8)**2
+   const casting=!low||root===hero||distance<(a.casting?7:5.8)**2
    if(a.casting!==casting){
     for(const mesh of a.casters)mesh.castShadow=casting
     a.casting=casting
@@ -1179,14 +1206,16 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
    // Phase detail switches across a crowd at the same depth. Retain the
    // same skeleton, gait phase and gesture clock across both models.
    const detailLimit=low?limit*a.detailScale:limit
-   const far=root!==hero&&!root.userData.window&&distance>(detailLimit*(hips.visible?1:.86))**2&&batch.count+maxParts<=batch.instanceMatrix.count
+   const far=root!==hero&&!root.userData.window&&distance>(detailLimit*(a.distant?.86:1))**2&&batch.count+maxParts<=batch.instanceMatrix.count
    // Keep contact shading on stable, flat surfaces.
    const pos=root.position
+   a.distant=far
    hips.visible=!far
    // Off-camera non-casters need clocks only, even before reaching far LOD.
    if(low&&(far||!casting)){
     body.center.copy(pos);body.center.y+=1
     if(!view.intersectsSphere(body)){
+     hips.visible=false
      animateActor(a,dt,hero,firstPerson,true)
      continue
     }
@@ -1211,9 +1240,9 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
    upper.updateWorldMatrix(false,false)
    head.updateWorldMatrix(false,false)
    segment(hips,0,0,.4,.27,.29,shorts)
-   segment(upper,.23,0,.51,.64,.34,shirt)
-   segment(head,0,0,.258,.39,.255,skin)
-   segment(head,.113,-.028,.29,.232,.28,hair)
+   segment(upper,.225,0,.49,.566,.329,shirt)
+   segment(head,.019,.012,.237,.308,.234,skin)
+   segment(head,.125,-.018,.252,.166,.245,hair)
    if(a.cap)segment(head,.115,.124,.28,.036,.219,hair)
    else if(a.longHair)segment(head,-.028,-.106,.296,.36,.176,hair)
    for(let i=0;i<2;i++){

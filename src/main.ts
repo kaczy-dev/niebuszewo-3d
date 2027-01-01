@@ -1221,14 +1221,14 @@ async function init(){
   renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
-  updateDetail(camera.position,low,camera.fov,low?budget.foliageRange:1)
+  const visibleArea=updateDetail(camera,low,low?budget.foliageRange:1)
   const eyePos=camera.position
   // Only cull the street through opaque interior walls, never through the lobby door.
   const enclosed=insideFlat()&&eyePos.y>25.9&&eyePos.y<28.65&&eyePos.x< -3.4&&eyePos.x> -15.7&&eyePos.z<-.4&&eyePos.z> -9.45
   const stairs=!onRoof()&&Math.abs(eyePos.x)<3.3&&eyePos.z<-.45&&eyePos.z> -8.3&&
    (eyePos.y>2.88||camera.matrixWorld.elements[10]>.85)
   town.occlude(enclosed||stairs)
-  updateFacade(camera.position)
+  updateFacade(camera.position,visibleArea)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
   env(delta,camera,feet,torch||night.active,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
   if(notice<=0)msg('#notice',!entry&&feet.y<1&&feet.z>-.18&&feet.z<3.3&&Math.abs(feet.x)<1.15?'Fiszu · Haracz za wejście do 43 · 2 zł':'')
@@ -1375,7 +1375,7 @@ async function init(){
    camera.position.set(-19,1.65,30)
    camera.lookAt(-44,9,30)
    camera.aspect=2;camera.fov=78;camera.updateProjectionMatrix()
-   updateDetail(camera.position,true,camera.fov)
+   updateDetail(camera,true)
    env(0,camera,feet,false,0,climate.rain,climate.period,true)
    renderCrowd(camera,avatar,true,0,rig.close,sport.sync(1))
    renderer.setViewport(0,0,96,48)
@@ -1384,7 +1384,7 @@ async function init(){
    renderer.setViewport(viewport)
    camera.position.copy(position);camera.quaternion.copy(orientation)
    camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
-   updateDetail(camera.position,true,fov)
+   updateDetail(camera,true)
   }
  }
  // On mobile the first playable frame doubles as the menu background.

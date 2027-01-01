@@ -241,3 +241,32 @@ it('staggers mobile detail changes at equal depth without restarting the run',()
   render(camera,hero,true,1/60,false,ball)
   expect(hips.rotation.y).not.toBe(angle)
 })
+
+it('skips hidden bones during scene traversal and restores the current pose on return',()=>{
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})})
+  const scene=new T.Scene(),hero=new T.Group(),npc=person(0x2864c0,4)
+  scene.add(npc)
+  npc.userData.speed=4
+  const camera=new T.PerspectiveCamera(70,1,.1,100),ball=new T.Vector3()
+  camera.position.set(0,1.5,11)
+  const update=crowdRenderer(scene,()=>0)
+  const joint=npc.getObjectByName('hand')!
+  const track=vi.spyOn(joint,'updateMatrixWorld')
+  const frame=()=>{update(camera,hero,true,1/60,false,ball);scene.updateMatrixWorld()}
+  frame()
+  expect(track).toHaveBeenCalledOnce()
+  const before=joint.matrixWorld.clone()
+  camera.rotation.y=Math.PI
+  for(let i=0;i<18;i++)frame()
+  expect(track).toHaveBeenCalledOnce()
+  camera.rotation.y=0
+  frame()
+  expect(track).toHaveBeenCalledTimes(2)
+  expect(joint.matrixWorld.equals(before)).toBe(false)
+  camera.position.z=45
+  frame()
+  expect(track).toHaveBeenCalledTimes(2)
+  camera.position.z=5
+  frame()
+  expect(track).toHaveBeenCalledTimes(3)
+})

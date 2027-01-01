@@ -334,15 +334,21 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         phi+.48*roll,(-lift*1.65+.19*lobe)*tilt,(.52*roll+.18*tier)*tilt)
     }
   }
-  // Three silver birches on the grass strip beside the 37–43 footpath.
+  // Silver birches on the grass strip beside the 37–43 footpath.
   // One shared wrap for white bark, short lenticels and dark peeling scars.
   const silverMap=texture(128,(c,s)=>{
+    // Vertical fibres and peeling lenticels, with no change to the estate seed.
     c.fillStyle='#dedbd1';c.fillRect(0,0,s,s)
+    for(let i=0;i<96;i++){
+      c.fillStyle=i%3?'#7d796e14':'#fffdf536'
+      c.fillRect(i*37%s,0,1+i%3,s)
+    }
     for(let i=1;i<=360;i++){
       const x=i*71%s,y=i*31%127
       c.fillStyle=i%13===0?'#423e3a':i%4?'#746f6038':'#fff9ee83'
       c.fillRect(x,y,2+i%11,i%13===0?2:1)
       if(i%13===0){
+        c.fillStyle='#fffae5';c.fillRect(x+1,y+2,6+i%5,1)
         c.fillStyle='#62584b'
         c.fillRect(x+3,y-2,3+i%5,3)
       }
@@ -996,18 +1002,29 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       scene.add(mesh)
     }
   }
+  const plantView=new THREE.Frustum(),plantProjection=new THREE.Matrix4()
   let previousLow=false
-  function updateDetail(eye:THREE.Vector3,low:boolean,fov:number,rangeScale=1){
+  function updateDetail(camera:THREE.PerspectiveCamera,low:boolean,rangeScale=1){
+    const {position:eye,fov}=camera
+    if(low){
+      camera.updateWorldMatrix(true,false)
+      plantProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      plantView.setFromProjectionMatrix(plantProjection,camera.coordinateSystem)
+    }
     // Use the nearest edge of each cluster so close trees retain their
     // silhouette. A zoomed lens restores detail before the player approaches.
-    const magnification=Math.max(rangeScale,.74/Math.tan(fov*Math.PI/360)*rangeScale)
+    const lens=Math.max(1,.74/Math.tan(fov*Math.PI/360))
+    const magnification=rangeScale*(lens>1.55?1.55+.45*Math.log1p(lens-1.55):lens)
     for(const mesh of crowns){
       const limit=(mesh.geometry===volume?36:31)*magnification
       mesh.geometry=low&&!withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,limit)?distantVolume:volume
     }
     for(const mesh of sprigs){
       const range=(mesh.visible?52:46)*magnification
+      // Keep distance hysteresis independent of the view direction. Only
+      // skip non-shadow casters. Their bounds include the maximum wind bend.
       mesh.visible=!low||withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,range)
+      mesh.count=low&&!plantView.intersectsBox(mesh.boundingBox!)?0:mesh.instanceMatrix.count
     }
     if(previousLow!==low){
       // The solid canopy still casts and receives shadows. Avoid PCF on
@@ -1018,8 +1035,9 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     // A fully faded patch is underground. Keep seasonal visibility independent.
     for(const mesh of patches){
-      mesh.count=withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,22)?mesh.instanceMatrix.count:0
+      mesh.count=withinDetail(eye,mesh.boundingSphere!,mesh.boundingBox!,22)&&(!low||plantView.intersectsBox(mesh.boundingBox!))?mesh.instanceMatrix.count:0
     }
+    return low?plantView:undefined
   }
   return {yardReady:painter.ready(),lawn:grass,wind,updateDetail,paths}
 }

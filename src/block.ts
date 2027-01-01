@@ -4,7 +4,7 @@ import * as THREE from 'three'
 
 type Solid = (x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
 
-export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group,updateFacade:(eye:THREE.Vector3)=>void}{
+export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeight:number,upperFloors:THREE.Group,updateFacade:(eye:THREE.Vector3,view?:THREE.Frustum)=>void}{
   const floorHeight=2.88, H=floorHeight*12
   const interiorScale=matchMedia('(pointer:coarse)').matches?.75:1
   let seed=4317
@@ -962,8 +962,19 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   stencil.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,.25,0,.25,1,0,1,.25,0,1,0,1,1,.25,1],2))
   stencil.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
   front.add(new THREE.Mesh(stencil,new THREE.MeshStandardMaterial({map:lettering,alphaTest:.42,roughness:.97})))
-  const flowerShape=new THREE.IcosahedronGeometry(1,0)
-  const flowerMat=new THREE.MeshLambertMaterial()
+  // Rounded lighting on small balcony blooms. A single shared eight-face
+  // mesh on touch devices avoids swapping geometry in the middle of a pinch.
+  const flowerShape=interiorScale<1?new THREE.OctahedronGeometry(1.13,0):new THREE.IcosahedronGeometry(1,0)
+  const petals=flowerShape.attributes.position
+  const petalTone=new THREE.BufferAttribute(new Float32Array(petals.count*3),3)
+  for(let i=0;i<petals.count;i++){
+    const y=petals.getY(i)
+    const light=.94+.21*y
+    petalTone.setXYZ(i,light+.045*y,light,light-.065*y)
+    flowerShape.attributes.normal.setXYZ(i,petals.getX(i),y,petals.getZ(i))
+  }
+  flowerShape.setAttribute('color',petalTone)
+  const flowerMat=new THREE.MeshLambertMaterial({vertexColors:true})
   for(const s of [1,-1]){
     const detail=s===1?front:back
     const z=s===1?0:-13
@@ -1082,7 +1093,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   const stairGroups:THREE.Group[]=[]
   // From within the footprint's width, the solid shell hides the opposite
   // elevation. Keep both at corners, above the roof and inside the building.
-  function updateFacade(eye:THREE.Vector3){
+  // Long facades have bounding spheres that overlap the whole courtyard.
+  // Limit only the non-casting detail groups. Keep slabs and walls for shadows.
+  const extent=new THREE.Vector3(34,H+2,3)
+  const frontBox=new THREE.Box3(new THREE.Vector3(-34,-2,-2),extent)
+  const backBox=new THREE.Box3(new THREE.Vector3(-34,-2,-16),new THREE.Vector3(34,H+2,-11))
+  function updateFacade(eye:THREE.Vector3,view?:THREE.Frustum){
     // world.ts switches stairwell lighting at the same time as the street lamps.
     reflectionStrength.value=stairFront.emissive.r<.5 ? 1 : (stairFront.emissiveIntensity>1 ? .16 : .53)
     roofDetails.visible=eye.y>roofY-1
@@ -1093,8 +1109,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const delta=eye.y-(i*3+1.5)*floorHeight
       stairGroups[i].visible=inCore?Math.abs(delta)<floorHeight*2.85:i===0&&eye.z> -4&&Math.abs(eye.x)<35
     }
-    back.visible=!sheltered||eye.z<.3
-    front.visible=!sheltered||eye.z> -13.3
+    back.visible=(!sheltered||eye.z<.3)&&(!view||view.intersectsBox(backBox))
+    front.visible=(!sheltered||eye.z> -13.3)&&(!view||view.intersectsBox(frontBox))
   }
   function lamp(y:number,z:number){
     box(0,y-.045,z,1.08,.09,.28,dark)
