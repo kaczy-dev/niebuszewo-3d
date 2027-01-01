@@ -1,3 +1,4 @@
+import {benchRows,wearAt} from './yardWear'
 import {goalSeat} from './goalSeat'
 import {privet,borders} from './privet'
 import {plantBounds} from './plantBounds'
@@ -69,36 +70,11 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   }
   const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:Tint,ry=0,mat:THREE.Material=paint)=>part(cube,mat,x,y,z,w,h,d,color,ry)
   const shadow=(x:number,z:number,w:number,d:number)=>part(plane,ao,x,.026,z,w,d,1,0xffffff,0,-Math.PI/2)
-  const benchRows=[14,27,37,48]
+
   // Concentrate the existing ground grid around the footpaths. World UVs
   // stay continuous, with no extra decal passes or coplanar surfaces.
-  const lawnX=[0,5,10,12,13,14,15,16,17,18,19,19.5,20,20.7,21.5,23,25,26,27,28,29,32,38,46,55,66,79,93,108,124,141,160,180]
-  const lawnZ=[-180,-150,-120,-95,-75,-58,-44,-32,-22,-13,-6,0,5,9,11,12,13,14,15,16,17,19,21,23,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,42,44,46,47,48,49,50,51,53,55,57,60,64,69,75,82,90,99,109,120,132,145,158,170,180]
-  function wearAt(x:number,z:number){
-    const u=Math.abs(x)
-    if(u<11||u>30||z<10||z>52)return 0
-    const jitter=.13*Math.sin(x*2+z*3)
-    const rack=Math.max(0,1-((u-27)/1.9)**2-((z-34)/2.8)**2)
-    let wear=rack
-    for(const row of benchRows){
-      const gap=z-row+jitter
-      if(Math.abs(gap)>3)continue
-      const seat=1-((u-19.5)/1.7)**2-(gap/1.65)**2
-      const trail=u>=11&&u<=18?1-Math.abs(gap+.42*Math.sin(u+row))*.9:0
-      wear=Math.max(wear,seat,trail*.73)
-    }
-    return wear
-  }
-  // Two worn shortcuts from the bench by the pavement to the carpet racks.
-  // Sample the same curve for the soil and the height of individual tufts.
-  function rackPath(x:number,z:number){
-    const u=Math.abs(x)
-    if(u<19||u>27||z<32||z>39)return 0
-    const t=(u-19)/8
-    const line=37-3*t+(.54*Math.sign(x)+.16*Math.sin(u*1.7))*Math.sin(t*Math.PI)
-    const width=1.02+.14*Math.sin(x*2.7+z)
-    return Math.max(0,1-((z-line)/width)**2)
-  }
+  const lawnX=[0,5,10,12,13,14,15,16,17,18,19,19.5,20,20.7,21.5,22.25,23,24,25,26,26.5,27,27.5,28,29,32,38,46,55,66,79,93,108,124,141,160,180]
+  const lawnZ=[-180,-150,-120,-95,-75,-58,-44,-32,-22,-13,-6,0,5,9,11,12,13,14,15,16,17,19,21,23,25,26,27,28,29,30,31,32,32.5,33,33.5,34,34.5,35,35.5,36,36.5,37,38,39,40,42,44,46,47,48,49,50,51,53,55,57,60,64,69,75,82,90,99,109,120,132,145,158,170,180]
   const paths=streetSurface()
   function surface(x:number,z:number,w:number,d:number,y:number,material:THREE.MeshStandardMaterial,tile:number){
     const divisions=material===grass?lawnX.length*2-2:1
@@ -139,8 +115,8 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
         const meadow=Math.sin(a*.18+Math.cos(b*.31))*Math.cos(b*.24+a*.12)
         const patch=.5+.19*meadow+.18*Math.sin(a*.65+b*.31)+.13*Math.cos(b*.84-a*.16)
         const dry=Math.max(0,meadow)*.19
-        const wear=Math.max(wearAt(a,-b),rackPath(a,-b)*.67)
-        tint.setXYZ(i,.42+.36*patch+dry+.79*wear,.72+.22*patch-.12*wear,.39+.35*patch-dry-.17*wear)
+        const wear=wearAt(a,-b)
+        tint.setXYZ(i,.42+.36*patch+dry+.53*wear,.72+.22*patch-.065*wear,.39+.35*patch-dry+.095*wear)
       }
       g.setAttribute('color',tint)
       material.vertexColors=true
@@ -491,16 +467,18 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   for(let i=0;i<4;i++)grassCard.attributes.normal.setXYZ(i,0,.92,.392)
   const blades=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,map:texture(128,(c,s)=>{
     for(let i=0;i<100;i++){
-      const x=rand()*86+21,y=rand()*64+12+Math.abs(x-64)*.88,dx=rand()*40-20
+      const x=rand()*86+21,y=10+rand()*53+Math.abs(x-64)*.69,dx=rand()*34-17
       const tip=pick(['#cdd681','#839843','#aebb55','#a3ac51','#e4d795'])
       const blade=c.createLinearGradient(x,128,x+dx,y)
       blade.addColorStop(0,'#444a22');blade.addColorStop(.6,'#899840');blade.addColorStop(1,tip)
       c.fillStyle=blade
-      c.beginPath();c.moveTo(x-1.6,s);c.quadraticCurveTo(x-2,y+22,x+dx,y)
-      c.quadraticCurveTo(x+1.6,y+26,x+1.6,s);c.fill()
+      c.beginPath();c.moveTo(x-1.08,s);c.quadraticCurveTo(x-2,y+22,x+dx,y)
+      c.quadraticCurveTo(x+1.08,y+26,x+1.08,s);c.fill()
       if(rand()<.09){c.fillStyle='#efe4a4';c.fillRect(x+dx,y,2,9)}
     }
   }),alphaTest:.33})
+  // Don't sample the dense roots above the tips at smaller mip levels.
+  blades.map!.wrapS=blades.map!.wrapT=THREE.ClampToEdgeWrapping
   for(let i=0;i<2200;i++){
     const x=(rand()>.5?1:-1)*(2+rand()*32),z=4.4+rand()*50
     if(Math.abs(x)<14.4&&z>9&&z<51||Math.abs(Math.abs(x)-18)<1.35)continue
@@ -514,20 +492,24 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     // Keep consuming the same random samples so parked cars do not move.
     const path=Math.abs(Math.abs(x)-18)-1.15
     const seat=Math.abs(Math.abs(x)-20)<.68&&benchRows.some(b=>Math.abs(z-b)<1.32)
-    if(seat||path<.32||wearAt(x,z)>.48)continue
+    const wear=wearAt(x,z)
+    if(seat||path<.32||wear>.54)continue
     const patch=Math.sin(x*.75+z*.21)*Math.cos(z*.81-x*.17)
-    const trampled=rackPath(x,z)
-    const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)*(1-.8*trampled)
-    const tint=patch>.36||trampled>.32?0xc6bb88:h>.15?0x97ad81:0xb3bf97
+    const h=height*Math.min(1,.32+path*.57)*(.91-.09*patch)*(1-.8*wear)
+    const tint=patch>.36||wear>.32?0xc6bb88:h>.15?0x97ad81:0xb3bf97
     for(let j=0;j<3;j++){
       const turn=angle+j*(2.094+.23*patch),dx=Math.sin(turn),dz=Math.cos(turn)
-      const tip=h*(.89+.11*dx)
-      part(grassCard,blades,x+.09*dx,tip*.31,z+.09*dz,tip*2.38,tip*.75,1,tint,turn,-.27+.11*dz)
+      const tip=h*(.92+.19*dx+.15*Math.sin(z*3+turn))
+      // Converge at the roots and lean away from the centre at the tips.
+      const offset=h*(.12+.05*dz)
+      part(grassCard,blades,x+offset*dx,tip*.38,z+offset*dz,tip*1.94,tip*.96,1,tint,turn,.27+.14*dz)
     }
     // Smaller companion tufts soften the regular spacing beside the paths.
-    for(let j=1;j<=2;j++){
-      const dx=.28*Math.sin(angle+j*2.4),dz=.26*Math.cos(angle+j*2.4)
-      part(grassCard,blades,x+dx,h*.17,z+dz,h*2.3,h*.45,1,0xc3c6a9,angle+j,-.21)
+    for(let j=1;j<=(patch<-.35?2:1);j++){
+      const radius=h*(.59+.22*j+.13*patch)
+      const dx=radius*Math.sin(angle+j*2.4),dz=radius*Math.cos(angle+j*2.4)
+      if(wearAt(x+dx,z+dz)>.5)continue
+      part(grassCard,blades,x+dx,h*.19,z+dz,h*1.27,h*.52,1,0xc3c6a9,angle+j,-.21)
     }
   }
   const slat=new THREE.MeshStandardMaterial({roughness:.83,map:texture(512,(c,s)=>{

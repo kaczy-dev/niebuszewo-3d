@@ -26,6 +26,24 @@ for(const mobile of [false,true]){
 
  await p.keyboard.press('Shift+v')
  await p.waitForFunction(()=>qa.state().mode===0)
+ if(process.env.LAWN_ONLY==='1'){
+  for(const side of [-1,1]){
+   const tag=(process.env.LAWN_BASE?'before':'')+(side<0?'West':'East')
+   await frame(tag+'Rack',side*21.2,35.35,-side*1.35,-.32)
+   await frame(tag+'Bench',side*24,33.6,side*2.08,-.42)
+   await frame(tag+'Pitch',side*17,27.7,side*1.45,-.48)
+   console.log(tag,await p.evaluate(()=>qa.metrics()))
+  }
+  await p.keyboard.press('Escape')
+  await press('season');await press('season')
+  await press('go')
+  await frame('snowRack',-21.2,35.35,1.35,-.32)
+  assert.equal(await p.evaluate(()=>qa.state().season),2)
+  assert.deepEqual(errors,[])
+  assert.deepEqual(shaderErrors,[])
+  await p.close()
+  continue
+ }
  await frame('entry43',0,10.8,0,.19)
  assert.ok((await p.evaluate(()=>qa.metrics().triangles))>1000)
  await frame('threshold43',0,4.35,0,-.19)

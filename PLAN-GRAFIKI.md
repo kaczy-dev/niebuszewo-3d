@@ -57,6 +57,10 @@ Po zmianie rozgałęzień brzóz i kąta liści mediana maksimum z 20 klatek w p
 
 TREE_ORBIT=1 node tools/lucznicza.mjs zapisuje 8 kierunków dla każdego z trzech drzew. Test sprawdza obecność geometrii. Pod ostrym kątem od dołu nadal można dostrzec płaszczyzny części liści. Pozostaje ocena w ruchu na urządzeniu.
 
+### P1. Trawniki przy trzepakach
+
+Po obu stronach boiska skrót z chodnika biegnie obok końca ławki. Kolor ziemi i zagęszczenie trawy korzystają ze wspólnej funkcji w src/yardWear.ts. Test LAWN_ONLY=1 node tools/lucznicza.mjs obejmuje suche podłoże i śnieg. W ujęciach przy boisku w emulacji 390 × 844 po zachodniej stronie pozostały 132 wywołania rysowania (277046 → 278012 trójkątów), po wschodniej 251 (325503 → 325693). Test tools/ground.mjs przeszedł w obu rozmiarach ekranu. Pozostaje sprawdzenie przejścia po deszczu na fizycznym telefonie.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |
