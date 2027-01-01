@@ -1219,7 +1219,6 @@ async function init(){
   const beatTime=city.musicTime??clock
   updateRoof(beatTime,eye)
   updateWindow(beatTime,eye,clock,()=>{if(playing&&!night.active&&notice<=0)yard.say('Remont · I piętro','Kurwa, co to za fuszerka?!')})
-  renderCrowd(camera,avatar,low,delta,rig.close,ball)
   if(!started){camera.position.set(6,1.65,11);camera.lookAt(-3,4,0)}
   wind.update(delta,climate.rain)
   const visibleArea=updateDetail(camera,low,low?budget.foliageRange:1)
@@ -1231,7 +1230,8 @@ async function init(){
   town.occlude(enclosed||stairs)
   updateFacade(camera.position,visibleArea)
   upperFloors.visible=!low||Math.max(feet.y,camera.position.y)>2.6||Math.abs(feet.x)<5&&feet.z<1
-  env(delta,camera,feet,torch||night.active,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
+  const refresh=env(delta,camera,feet,torch||night.active,level,climate.rain,climate.period,low,gesture,peers,budget.shadowInterval)
+  renderCrowd(camera,avatar,low,delta,rig.close,ball,refresh)
   if(notice<=0)msg('#notice',!entry&&feet.y<1&&feet.z>-.18&&feet.z<3.3&&Math.abs(feet.x)<1.15?'Fiszu · Haracz za wejście do 43 · 2 zł':'')
   el('#score').hidden=!sport.playing&&!party.active
   msg('#score',party.active?party.status+(touch?'':'  ·  X Wyjdź'):lobby.active?'Niebiescy '+sport.score+' Czerwoni':'MY   '+sport.score+'   ONI')

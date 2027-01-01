@@ -60,6 +60,7 @@ export function fabric(color:number,style:string){
   c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash?[2,2]:[]);c.stroke()
  }
  const denim=style==='denim',track=style==='track'
+ const pullover=style==='knit'||style==='sailor'
  const stitching=denim?'#edc789':'#ffffff77'
  if(style==='plaid'){
   for(let n=0;n<512;n+=32){
@@ -95,15 +96,38 @@ export function fabric(color:number,style:string){
    line([[x-22,105],[x,112],[x+22,105]],'#988671',2)
    c.fillStyle='#dec698';c.beginPath();c.arc(x,106,3,0,7);c.fill()
   }
-  const pocket=[[x+s*18,164],[x-s*12,217]]
-  line(pocket,'#14212c',8);line(pocket,stitching,1,true)
+  if(!pullover&&style!=='plaid'){
+   const pocket=[[x+s*18,164],[x-s*12,217]]
+   line(pocket,'#09131d85',9)
+   line(pocket,'#101722',3)
+   const welt=pocket.map(([px,py])=>[px+s*4,py+1])
+   line(welt,'#fff6e353',3);line(welt,stitching,1,true)
+  }
   line([[256+s*119,52],[256+s*128,234]],'#12131a66',4)
   line([[256+s*116,52],[256+s*125,234]],stitching,1,true)
  }
- c.fillStyle='#111b2cbb';c.fillRect(0,232,512,24)
- for(let x=0;x<512;x+=3){c.fillStyle='#ffffff24';c.fillRect(x,233,1,23)}
- line([[256,0],[256,256]],'#17212b',8)
- line([[256,0],[256,256]],'#c5bdb1',2,true)
+ if(style==='plaid'){
+  // Seam allowances on the folded button placket align with the 3D buttons.
+  c.fillStyle='#170f0755';c.fillRect(249,0,14,256)
+  for(const x of [251,261])line([[x,0],[x,256]],stitching,1,true)
+  const patch=[[279,72],[325,72],[324,111],[302,119],[280,111],[279,72]]
+  line(patch,'#14192088',3);line(patch,stitching,1,true)
+  line([[279,78],[325,78]],stitching,1,true)
+ }else{
+  // Keep the ribbing on the actual waistband below the lower torso fold.
+  c.fillStyle=pullover?'#131a263f':'#111b2caa';c.fillRect(0,232,512,24)
+  for(let x=0;x<512;x+=3){c.fillStyle='#ffffff24';c.fillRect(x,233,1,23)}
+  line([[0,231],[512,231]],'#120e1677',2)
+  line([[0,233],[512,233]],stitching,1,true)
+  if(!pullover){
+   line([[256,0],[256,256]],'#17212b',8)
+   for(const s of [-1,1]){
+    const x=256+s*5
+    line([[x,0],[x,256]],'#f7e9ca75',1,true)
+    line([[256+s,1+s],[256+s,256]],'#c5bdb1',1.5,true)
+   }
+  }
+ }
  const shade=c.createLinearGradient(0,0,0,256)
  shade.addColorStop(0,'#0006');shade.addColorStop(.21,'#ffffff08')
  shade.addColorStop(.66,'#0002');shade.addColorStop(1,'#0004')

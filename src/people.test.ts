@@ -313,3 +313,29 @@ it('skips hidden bones during scene traversal and restores the current pose on r
   frame()
   expect(track).toHaveBeenCalledTimes(3)
 })
+
+it('renders nearby mobile silhouettes only on sun refresh and restores detailed shadows',()=>{
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})})
+  const scene=new T.Scene(),hero=new T.Group(),npc=person(0x2864c0,4)
+  scene.add(npc)
+  const camera=new T.PerspectiveCamera(70,1,.1,100),ball=new T.Vector3()
+  camera.position.set(0,1.5,4)
+  const update=crowdRenderer(scene,()=>0)
+  const proxy=scene.getObjectByName('crowdSun') as T.InstancedMesh
+  const head=npc.getObjectByName('neckPivot')!.children.find(m=>m.castShadow)!
+  update(camera,hero,true,1/60,false,ball,true)
+  expect(proxy.layers.test(camera.layers)).toBe(false)
+  expect(proxy.castShadow).toBe(true)
+  expect(proxy.count).toBeGreaterThan(12)
+  expect(head.castShadow).toBe(false)
+  const version=proxy.instanceMatrix.version
+  update(camera,hero,true,1/60,false,ball,false)
+  expect(proxy.instanceMatrix.version).toBe(version)
+  camera.position.z=10
+  update(camera,hero,true,1/60,false,ball,true)
+  expect(proxy.count).toBe(0)
+  expect(head.castShadow).toBe(false)
+  update(camera,hero,false,1/60,false,ball,true)
+  expect(head.castShadow).toBe(true)
+  expect(proxy.visible).toBe(false)
+})

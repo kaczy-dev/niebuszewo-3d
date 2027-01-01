@@ -108,3 +108,11 @@ Poprawione powieki, cienie pod oczami i stabilizacja spojrzenia przy 30 i 60 FPS
 Próba mobileRender w Chrome 390 × 844 na trasie 7,99 m względem c9def69. Drzewa OSM podzielone na pola 70 m zachowują geometrię. Kamera i słońce osobno wybierają widoczne grupy. Średnia liczba trójkątów na spacerze spadła z 313484 do 265512, liczba wywołań wzrosła z 224 do 230. W obu próbach p95 wyniósł 19 ms, najdłuższa klatka 20 ms. Dla zoomTrees mediana p95 zoomu zmieniła się z 18,8 na 19,0 ms, mediana najdłuższej klatki pierwszego ujęcia drzew z 28,7 na 31,9 ms. Kolejny krok to pomiar na fizycznym telefonie z uwzględnieniem kosztu dodatkowych wywołań oraz pierwszego widoku korony.
 
 Po indeksowaniu koron i przygotowaniu wszystkich pobliskich buforów OSM podczas małego renderu startowego kolejna seria lokalna dała 34,2 / 23,8 / 26,8 ms dla najdłuższej klatki pod drzewami i medianę p95 zoomu 18,7 ms. Rozrzut jest duży. Wynik nie potwierdza wzrostu FPS na urządzeniu.
+
+### P2. Fryzury, kurtki, loggie i koszt cieni
+
+Włosy i skóra korzystają ze wspólnej mapy 512 × 128 z filtrowaniem mipmap. Sprawdzono przód twarzy, profil, ubrania i grupę przy boisku. Łączenia blach, zużycie emalii i zacienienie wnęk balkonowych są interpretacją modelu. Do weryfikacji historycznej pozostają bliskie zdjęcia tych powierzchni.
+
+W profilu płynnym pobliskie postacie rzucają cień z uproszczonej sylwetki sterowanej tymi samymi stawami. Jedna grupa jest przesyłana tylko podczas aktualizacji mapy słońca. Wysoka jakość zachowuje szczegółowe cienie. Sprawdzono osobny przebieg WebGL 2 w rozdzielczości 1024 × 1024.
+
+Chrome 390 × 844, mobileRender, spacer około 8 m, porównanie z cbd9781. Średnie wywołania na klatkę 230 → 219, trójkąty 265507 → 258098, maksimum 445201 → 420873. P95 19 ms w obu próbach. Bez klatek ponad 50 ms podczas spaceru. Następny pomiar powinien objąć fizyczny telefon i porównanie konturów cienia podczas kopnięcia i jazdy rowerem.

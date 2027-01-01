@@ -1,3 +1,4 @@
+import {faceDetail} from './faceDetail'
 import {onRoof,deckHeight} from './roofSpace'
 import {stairContact} from './support'
 import {gaitAdvance} from './motion'
@@ -6,6 +7,7 @@ import clips from './moves.json'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
+const complexion=faceDetail()
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
   distant:boolean,detailScale:number,shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
@@ -357,7 +359,14 @@ function tailor(target:THREE.Group,material=cloth){
   let mouthStart=0,mouthEnd=0
   let count=0
   function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0,w=1,h=1,d=1){
-    if(material!==cloth&&geometry.type!=='LatheGeometry'&&!geometry.userData.lapel){
+    if(material===complexion){
+      const uv=geometry.getAttribute('uv')
+      for(let i=0;i<uv.count;i++){
+        if(geometry.userData.skin)uv.setY(i,(2+uv.getY(i)*51)/128)
+        else if(geometry.userData.strands)uv.setXY(i,uv.getX(i)*geometry.userData.strands,(74+uv.getY(i)*51)/128)
+        else uv.setXY(i,.5,.5)
+      }
+    }else if(material!==cloth&&geometry.type!=='LatheGeometry'&&!geometry.userData.lapel){
       const uv=geometry.getAttribute('uv')
       for(let i=0;i<uv.count;i++)uv.setXY(i,.015625,.96875)
     }
@@ -373,7 +382,7 @@ function tailor(target:THREE.Group,material=cloth){
     const colors=new Float32Array(n*3)
     const normal=geometry.getAttribute('normal')
     const position=geometry.getAttribute('position')
-    const jacket=material!==cloth&&geometry.type==='LatheGeometry'
+    const jacket=material!==cloth&&material!==complexion&&geometry.type==='LatheGeometry'
     for(let i=0;i<n;i++){
       const light=.9+.1*normal.getY(i)
       let shade=light*(geometry.userData.dye?.[i]??1),warmth=0
@@ -391,7 +400,14 @@ function tailor(target:THREE.Group,material=cloth){
         const front=THREE.MathUtils.smoothstep(position.getZ(i),.03,.115)
         const socket=Math.exp(-((px-.047)**2/.0012+(py-.039)**2/.00033))
         warmth=front*Math.exp(-((px-.063)**2/.0014+(py+.002)**2/.00083))
-        shade*=1-.32*front*socket-.18*THREE.MathUtils.smoothstep(py,.055,.105)
+        // Fade the root shadow towards the receding temples. A bare
+        // scalp keeps the forehead's natural highlight all the way up.
+        const temple=THREE.MathUtils.smoothstep(px,.065,.114)
+        const roots=geometry.userData.bald?0:THREE.MathUtils.smoothstep(py,.055-.024*temple,.112-.033*temple)
+        shade*=1-.32*front*socket-(.17+.12*temple)*roots
+        warmth*=geometry.userData.flush
+        warmth+=.24*temple*THREE.MathUtils.smoothstep(py,-.055,.005)*(1-roots)
+        shade+=.06*front*(1-temple)*THREE.MathUtils.smoothstep(py,.039,.084)*(1-roots)
         // Soft contact under the lower lip and along the nasal wings.
         const groove=Math.exp(-((px-.019)**2/.00013+(py+.012)**2/.00026))
         const hollow=Math.exp(-(px*px/.00068+(py+.052)**2/.00014))
@@ -455,7 +471,7 @@ function tailor(target:THREE.Group,material=cloth){
       const mesh=new THREE.Mesh(geometry,material)
       if(lids.length){
         // Morph textures specialize shaders per head. Update just the eye
-        // vertex ranges instead, so all heads share the ordinary cloth pipeline.
+        // vertex ranges instead, so all heads share the same detail map.
         const pos=geometry.getAttribute('position') as THREE.BufferAttribute
         pos.setUsage(THREE.DynamicDrawUsage)
         const state=[0,0,0,0,0]
@@ -623,9 +639,10 @@ export function person(shirt:number,identity?:number){
   }else{
     if(plaid){
       for(const [y,z] of [[.11,.144],[.19,.137],[.27,.151],[.35,.159]])torso.oval(0xe4d2b1,0,y,z,.009,.009,.006)
-    }else torso.strip(0xd0c8b3,0,.34,.161,.014,.025,.006)
-    for(const side of [-1,1]){
-      torso.custom(lapel(side),0xf3f3f6)
+    }
+    if(weave!=='knit'&&weave!=='sailor'){
+      if(!plaid)torso.strip(0xd0c8b3,0,.34,.161,.014,.025,.006)
+      for(const side of [-1,1])torso.custom(lapel(side),0xf3f3f6)
     }
     if(jacket||headphones)torso.oval(ink,0,.378,-.113,.162,.126,.082)
     if(shirt===0x344c39){
@@ -650,7 +667,7 @@ export function person(shirt:number,identity?:number){
     }
   }
   torso.finish()
-  const face=tailor(head)
+  const face=tailor(head,complexion)
   head.scale.set(older?.794:longHair?.74:.77,.83+(style%3-1)*.026,.815)
   const jaw=fiszu?1.12:older?1.06:longHair?.89:1+(variant%3-1)*.05
   // Rings form the jaw, cheekbones, temples and crown as one continuous surface.
@@ -675,6 +692,8 @@ export function person(shirt:number,identity?:number){
     vertices.setZ(i,vertices.getZ(i)*d/r*hairline+Math.max(0,.01-y)*.34+front*relief+chin)
   }
   skull.userData.skin=true
+  skull.userData.bald=bald
+  skull.userData.flush=1.15+.28*Math.sin(variant*2.7)
   skull.userData.older=older
   skull.userData.beard=fiszu?.24:darek?.23:longHair||sport?0:older?.11:variant%3===1?.18:.04
   smoothLathe(skull,contour.length)
@@ -768,23 +787,33 @@ export function person(shirt:number,identity?:number){
     const crown=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),24)
     const cp=crown.getAttribute('position'),tone=new Float32Array(cp.count)
     const comb=variant%2?1:-1
+    // Shape the existing rings into a cropped cut, a side sweep or a
+    // fuller wave. Keep the hair under hats and headphone bands.
+    const lift=cap||headphones?0:longHair?.009:older?.003:[-.009,.006,.017][variant%3]
+    const partX=longHair?.012:.049+.012*Math.sin(variant*1.6)
     for(let i=0;i<cp.count;i++){
       const ring=i%profile.length
       const a=2*Math.PI*Math.floor(i/profile.length)/24
       const x=cp.getX(i),y=cp.getY(i),z=cp.getZ(i)
       const top=THREE.MathUtils.smoothstep(y,0,.114)
       const front=THREE.MathUtils.smoothstep(Math.cos(a),.04,.69)
-      const part=Math.exp(-((comb*x-.048+.16*y)**2)/.00048)*front
+      const part=Math.exp(-((comb*x-partX+.17*y)**2)/.00033)*front
       const wave=Math.sin(81*x+29*comb*y+style)
-      const line=.028+front*(.073+(older?.017:0)+.004*wave+.009*part)
+      const temple=THREE.MathUtils.smoothstep(Math.abs(x),.035,.112)
+      const line=.028+front*(.073+(older?.013+.012*temple:0)+.004*wave+.009*part)
       const height=.104+y+(line-.104)*(1-top)
-      cp.setXYZ(i,x-comb*.012*top,height-.006*part*top,
-        -.004+z*1.092+.007*front*(1-top))
-      tone[i]=(.8+.41*top+.12*wave*front-.32*part)*(ring===0?.68:1)
+      const sweep=front*THREE.MathUtils.smoothstep(-comb*x,-.068,.032)
+      const crest=4*top*(1-top)*sweep
+      const rib=Math.sin(8*a+top*3.1*comb+variant)*Math.sin(Math.PI*top)
+      cp.setXYZ(i,x-comb*(.012*top+.007*crest)+.002*rib*Math.sin(a),
+        height+lift*(top+.66*crest)-.009*part*top,
+        -.004+z*1.092+.007*front*(1-top)+.011*crest+.003*rib*Math.cos(a))
+      tone[i]=(.74+.47*top+.13*wave*front-.39*part+.19*rib+.16*crest)*(ring===0?.68:1)
     }
+    crown.userData.strands=comb
     crown.userData.dye=tone
     smoothLathe(crown,profile.length)
-    face.custom(crown,hair)
+    face.custom(crown,new THREE.Color(hair).multiplyScalar(1.16).getHex())
     face.oval(hair,0,.049,-.087,.114,.118,.059)
   }
   if(glasses)face.strip(ink,0,.039,.14,.029,.006,.006)
@@ -1207,6 +1236,17 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
  batch.frustumCulled=false;batch.count=0;batch.castShadow=batch.receiveShadow=true
  scene.add(batch)
+ // One draw for nearby animated bodies in the sun camera only. Reuse
+ // the silhouette geometry and joints without uploading colour data.
+ const proxy=new THREE.InstancedMesh(shell,new THREE.MeshBasicMaterial(),64*maxParts)
+ proxy.name='crowdSun'
+ proxy.layers.set(1)
+ proxy.castShadow=true
+ proxy.frustumCulled=false
+ proxy.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+ proxy.count=0
+ scene.add(proxy)
+ let target=batch as THREE.InstancedMesh
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=64
  const c=canvas.getContext('2d')!,shade=c.createRadialGradient(32,32,1,32,32,32)
@@ -1223,11 +1263,13 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
  }
  function segment(joint:THREE.Group,y:number,z:number,w:number,h:number,d:number,tint:number){
   temp.makeScale(w,h,d).setPosition(0,y,z).premultiply(joint.matrixWorld)
-  batch.setMatrixAt(batch.count,temp)
-  batch.setColorAt(batch.count++,color.setHex(tint))
+  target.setMatrixAt(target.count,temp)
+  if(target===batch)batch.setColorAt(target.count,color.setHex(tint))
+  target.count++
  }
  const view=new THREE.Frustum(),projection=new THREE.Matrix4(),body=new THREE.Sphere(new THREE.Vector3(),2)
- return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean,dt:number,firstPerson:boolean,ball:THREE.Vector3)=>{
+ return (camera:THREE.PerspectiveCamera,hero:THREE.Group,low:boolean,dt:number,firstPerson:boolean,ball:THREE.Vector3,refresh=true)=>{
+  proxy.count=0
   batch.castShadow=!low
   if(low){
    camera.updateMatrixWorld()
@@ -1255,9 +1297,11 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
    // Keep contact shading further out, with hysteresis at the edge of the
    // mobile shadow range so a turning camera does not churn render lists.
    const casting=!low||root===hero||distance<(a.casting?7:5.8)**2
-   if(a.casting!==casting){
-    for(const mesh of a.casters)mesh.castShadow=casting
-    a.casting=casting
+   a.casting=casting
+   const simplified=low&&casting&&!root.userData.window&&proxy.count+maxParts<=proxy.instanceMatrix.count
+   const full=casting&&!simplified
+   if(a.casters.length&&a.casters[0].castShadow!==full){
+    for(const mesh of a.casters)mesh.castShadow=full
    }
    // Phase detail switches across a crowd at the same depth. Retain the
    // same skeleton, gait phase and gesture clock across both models.
@@ -1288,8 +1332,9 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
      if(foot.y<surface+.15)contact(foot.x,foot.z,.35,surface)
     }
    }
-   if(!far)continue
-   // The distant batch only reads joint transforms. Skip the hidden detailed
+   if(!far&&!(simplified&&refresh))continue
+   target=far?batch:proxy
+   // Both batches only read joint transforms. Skip the detailed
    // meshes and accessories here; update parents first, once per joint.
    root.updateWorldMatrix(true,false)
    hips.updateWorldMatrix(false,false)
@@ -1313,6 +1358,12 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
     segment(a.elbows[i],-.161,0,.105,.421,.11,sport?skin:shirt)
     segment(a.elbows[i],-.31,0,.089,.136,.096,skin)
    }
+  }
+  proxy.visible=proxy.count>0
+  if(proxy.visible){
+   proxy.instanceMatrix.clearUpdateRanges()
+   proxy.instanceMatrix.addUpdateRange(0,proxy.count*16)
+   proxy.instanceMatrix.needsUpdate=true
   }
   shadows.visible=shadows.count>0
   if(shadows.visible){

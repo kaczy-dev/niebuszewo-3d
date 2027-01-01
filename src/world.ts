@@ -45,6 +45,8 @@ export async function environment(scene:T.Scene,mobile:boolean){
  sky.renderOrder=10
  const sun=new T.DirectionalLight(0xffe6bf,2.4)
  sun.castShadow=true
+ // Layer 1 holds the mobile crowd silhouettes only.
+ sun.shadow.camera.layers.enable(1)
  sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-44,right:44,top:44,bottom:-44,near:.1,far:135})
  sun.shadow.camera.updateProjectionMatrix()
@@ -92,7 +94,8 @@ export async function environment(scene:T.Scene,mobile:boolean){
   const target=sun.target.position
   // Keep the light transform and cached depth map in sync between refreshes.
   sun.shadow.autoUpdate=!low
-  if(refreshShadow(low,dt,target.distanceToSquared(camera.position),shadowInterval,changed||resized)){
+  const refresh=refreshShadow(low,dt,target.distanceToSquared(camera.position),shadowInterval,changed||resized)
+  if(refresh){
    anchor(target,camera.position,sunOffset,(bounds.right-bounds.left)/resolution)
    sun.position.copy(target).add(sunOffset)
    sun.shadow.needsUpdate=true
@@ -102,6 +105,7 @@ export async function environment(scene:T.Scene,mobile:boolean){
   torch.position.copy(camera.position);torch.intensity=light?45:0
   camera.getWorldDirection(torch.target.position).add(camera.position)
   walk(dt,feet,rain,gesture,peers)
+  return refresh
  }
 }
 

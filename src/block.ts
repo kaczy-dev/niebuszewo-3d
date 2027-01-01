@@ -147,6 +147,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   }
   // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
   const slabW=3.17,slabH=2.85,windowY=1.61,windowH=1.49
+  const cheekCentre=1.515,cheekWidth=.12,cheekInside=cheekCentre-cheekWidth/2
   const openingWidth=(balcony:boolean)=>balcony?2.54:1.88
   const casingW=.22,casingH=.21,sillExtra=.28,sillDrop=.068,sillH=.068
   const panelV=(height:number)=>512*((floorHeight+slabH)/2-height)/slabH
@@ -265,6 +266,18 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       shade.addColorStop(recessed?.65:.11,'#211b1800')
       shade.addColorStop(.85,'#211b1800');shade.addColorStop(1,'#251d1638')
       c.fillStyle=shade;c.fillRect(0,0,512,512)
+      if(recessed){
+        // The loggia walls meet the rear panel 1.455 m from its centre.
+        // Anchor the ambient occlusion at that join, not at the panel seam.
+        const inset=(slabW/2-cheekInside)*512/slabW
+        for(const sign of [-1,1]){
+          const x=sign>0?inset:512-inset
+          const corner=c.createLinearGradient(x,0,x+sign*64,0)
+          corner.addColorStop(0,'#2a2119a8');corner.addColorStop(.12,'#30282058')
+          corner.addColorStop(.55,'#42362a14');corner.addColorStop(1,'#42362a00')
+          c.fillStyle=corner;c.fillRect(x,0,sign*64,512)
+        }
+      }
     })
     return surface
   })
@@ -299,11 +312,26 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       side.addColorStop(1,'#473f3000')
       c.fillStyle=side;c.fillRect(x,0,span,128)
     }
-    for(let x=0;x<=512;x+=127){
-      c.fillStyle='#29211945';c.fillRect(x,0,6,128)
+    // Four sheets. The lap joint follows the trough rather than drifting
+    // across the ribs. Leave both outer edges tucked behind the jambs.
+    for(let x=0;x<=512;x+=16*ribPitch){
+      c.fillStyle='#29211969';c.fillRect(x,0,2,128)
+      c.fillStyle='#fff5cf70';c.fillRect(x+2,0,1,128)
       for(let i=0;i<17;i++){
         c.fillStyle='#7b381416'
         c.fillRect(x-9+grain()*22,0,grain()*3,grain()*80)
+      }
+    }
+    // Water sits on the folded bottom edge. Flaking enamel reveals a
+    // warmer primer in the low parts of the corrugation.
+    c.fillStyle='#fff5d950';c.fillRect(0,122,512,1)
+    c.fillStyle='#32271c85';c.fillRect(0,123,512,2)
+    for(let x=0;x<512;x+=ribPitch){
+      const rib=x/ribPitch,depth=1+(rib*37%13)**2*.052
+      c.fillStyle='#89421d65';c.fillRect(x,123-depth,2,depth)
+      if(rib%5===1){
+        c.fillStyle='#50342380';c.fillRect(x-1,120,5,3)
+        c.fillStyle='#f8eabd88';c.fillRect(x,119,3,1)
       }
     }
     // Bake contact shadows at the three posts and rust below fixing plates.
@@ -1067,8 +1095,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           if(f===11)box(x,H+.06,z+s*.79,3.17,.16,1.64,peach,render)
           for(const a of [-1,1]){
             const cheek=f>=10?peach:f<4?lemon:0xeee2ba
-            box(x+a*1.515,y+1.54,z+s*.81,.12,2.68,1.5,cheek,render)
-            box(x+a*1.515,y+1.54,z+s*1.577,.124,2.68,.04,cheek)
+            box(x+a*cheekCentre,y+1.54,z+s*.81,cheekWidth,2.68,1.5,cheek,render)
+            box(x+a*cheekCentre,y+1.54,z+s*1.577,.124,2.68,.04,cheek)
           }
           box(x,y+1.27,z+s*1.52,3.06,.055,.065,dark)
           for(const k of [-1,0,1])box(x+k*postOffset,y+.74,z+s*1.58,.032,1.09,.04,0x85836e)
