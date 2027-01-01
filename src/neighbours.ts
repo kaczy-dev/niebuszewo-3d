@@ -218,7 +218,7 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   recipient=-1;rest=32;eventGoal[0]=''
  }
  let period=()=>0,news:()=>[string,string]=()=>['Co słychać?','Po staremu.']
- let exchange:{a:number,b:number,reply:string,due:number}|undefined
+ let exchange:{a:number,b:number,reply:string,due:number,answered?:number}|undefined
  let nextChat=0,previous='',banter=0
  const smallTalk=[
   ['Kto ostatni widział mój trzepak?','Stoi tam od budowy bloku. Spróbuj wyjrzeć przez okno.'],
@@ -368,8 +368,10 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
   if(exchange){
    const {a,b,due,reply}=exchange
    if(!outdoors||near===13+a||near===13+b||waiting||feet.distanceToSquared(locals[b].actor.position)>144||clock>due+5)exchange=undefined
-   else if(clock>=due&&canSpeak&&clock>=nextVoice){
-    say(names[13+b],reply);nextVoice=clock+5;exchange=undefined
+   else if(exchange.answered!==undefined){
+    if(clock-exchange.answered>=3.2)exchange=undefined
+   }else if(clock>=due&&canSpeak&&clock>=nextVoice){
+    say(names[13+b],reply);nextVoice=clock+5;exchange.answered=clock
    }
   }else if(outdoors&&canSpeak&&near<0&&!waiting&&clock>=nextChat&&clock>=nextVoice){
    for(const [a,b] of pairs){
@@ -399,7 +401,14 @@ export function neighbours(scene:T.Scene,feet:T.Vector3,say:Say,reward:()=>void,
    }
    actor.userData.speed=damp(actor.userData.speed,speed,9,dt)
    const task=walk.busy&&!paused&&!chatting?routine(j,phaseOfDay)[2]:0
-   actor.userData.collect=task===3||chatting&&exchange?.a===j&&clock%3<1
+   // Keep both neighbours facing each other through the reply. The
+   // listener acknowledges the line without mimicking the speaker.
+   const turnTime=chatting?clock-(exchange!.answered??(exchange!.due-4)):0
+   const speaking=chatting&&j===(exchange!.answered===undefined?exchange!.a:exchange!.b)
+   actor.userData.talk=chatting?(speaking?turnTime:-1):undefined
+   actor.userData.lookPitch=chatting&&!speaking&&turnTime>.82&&turnTime<1.38
+    ?.115*Math.sin((turnTime-.82)*Math.PI/.56)**2:0
+   actor.userData.collect=task===3||speaking&&turnTime<.92
    actor.userData.dance=task===2
    actor.userData.lookYaw=walk.busy&&!paused&&!chatting ? .47*Math.sin(clock*1.6):0
    actor.userData.wave=task===1&&clock%4<1.5||outdoors&&recipient===j&&p.distanceToSquared(feet)<100&&clock%5<1.6

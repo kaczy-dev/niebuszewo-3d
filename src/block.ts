@@ -378,9 +378,29 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const mast=left+90+i*46
       c.fillRect(mast,top-32,2,32)
       c.fillRect(mast-9,top-28,20,2);c.fillRect(mast-6,top-23,14,2)
-      for(let j=top+11;j<370;j+=22)for(let k=left+30;k<left+260;k+=24){
-        c.fillStyle=grain()<.4?'#5c6872':'#39454d'
-        c.fillRect(k,j,14,12)
+      // Match the projected panel rhythm (3.2 m bays, 2.88 m floors).
+      // Preserve the single grain sample per window for the seeded skyline.
+      for(let j=top+11;j<370;j+=22){
+        c.fillStyle='#41484459';c.fillRect(left+22,j-6,248,1)
+        for(let k=left+30;k<left+260;k+=24){
+          const light=grain(),bay=(k-left-30)/24
+          const balcony=(bay+i)%4===1
+          if(balcony){
+            c.fillStyle='#383d3a';c.fillRect(k-4,j-4,22,20)
+            c.fillStyle='#535751';c.fillRect(k-3,j-1,20,16)
+          }
+          c.fillStyle=light<.4?'#5c6872':'#39454d'
+          c.fillRect(k,j,14,12)
+          c.fillStyle=light<.22?'#a6a599':'#7e837e'
+          c.fillRect(k+5,j,1,12)
+          if(balcony){
+            c.fillStyle='#626650';c.fillRect(k-4,j+8,22,7)
+            c.fillStyle='#b7b6a7';c.fillRect(k-4,j+8,22,1)
+            c.fillStyle='#3c413b';c.fillRect(k-4,j+15,22,2)
+          }else{
+            c.fillStyle='#babcb6';c.fillRect(k-1,j+12,16,1)
+          }
+        }
       }
     }
     for(let n=0;n<41;n++){

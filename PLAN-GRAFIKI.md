@@ -116,3 +116,9 @@ Włosy i skóra korzystają ze wspólnej mapy 512 × 128 z filtrowaniem mipmap. 
 W profilu płynnym pobliskie postacie rzucają cień z uproszczonej sylwetki sterowanej tymi samymi stawami. Jedna grupa jest przesyłana tylko podczas aktualizacji mapy słońca. Wysoka jakość zachowuje szczegółowe cienie. Sprawdzono osobny przebieg WebGL 2 w rozdzielczości 1024 × 1024.
 
 Chrome 390 × 844, mobileRender, spacer około 8 m, porównanie z cbd9781. Średnie wywołania na klatkę 230 → 219, trójkąty 265507 → 258098, maksimum 445201 → 420873. P95 19 ms w obu próbach. Bez klatek ponad 50 ms podczas spaceru. Następny pomiar powinien objąć fizyczny telefon i porównanie konturów cienia podczas kopnięcia i jazdy rowerem.
+
+### P2. Rozmowy, odbicia okien i wyposażenie lokali
+
+W rozmowach na podwórku obie postacie zostają do końca odpowiedzi. Słuchacz przytakuje, a rozmówca porusza ustami z pauzą w środku wypowiedzi. Ruch jest proceduralny, bez synchronizacji z fonemami. Profil uszu i chwyt puszki sprawdzono w testach postaci. Odbicia szyb wykorzystują rysowaną panoramę z podziałami okien, loggiami i parapetami. Nie ma pomiaru historycznego położenia każdego okna.
+
+W ANCE, pubie i przy ulicach wyposażenie dzieli się według pól 40 m, kolor jest atrybutem instancji. Przy porównaniu mobileRender w Chrome 390 × 844 z 8a8c98c spacer około 8 m wymagał średnio 204 zamiast 219 wywołań na klatkę, obrót 199 zamiast 223. Trójkąty na spacerze 258098 → 258811, p95 19 ms w obu próbach. Do sprawdzenia na fizycznym telefonie pozostaje wpływ grupowania na FPS w zatłoczonej scenie i koszt pierwszej klatki po obrocie.

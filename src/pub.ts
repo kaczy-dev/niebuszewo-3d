@@ -1,3 +1,4 @@
+import {fixtureBatches} from './fixtureBatches'
 import * as T from 'three'
 import {person} from './people'
 
@@ -19,11 +20,9 @@ export const spots=[[-17,46],[20,35],[27,31],[-30,24],[13,53],[28,15]] as const
 export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:number,d:number)=>void){
  const club=new T.Group();scene.add(club)
  const cube=new T.BoxGeometry()
- const batches=new Map<number,T.Matrix4[]>()
+ const fixtures=fixtureBatches()
  function box(x:number,y:number,z:number,w:number,h:number,d:number,col:number,wall=false){
-  const m=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
-  if(!batches.has(col))batches.set(col,[])
-  batches.get(col)!.push(m)
+  fixtures.add(x,y,z,w,h,d,col)
   if(wall)solid(x,y,z,w,h,d)
  }
  function sign(title:string,x:number,y:number,z:number,width:number,h:number,rot=0,bg='#132434',fg='#ffd983'){
@@ -161,10 +160,7 @@ export function pub(scene:T.Scene,solid:(x:number,y:number,z:number,w:number,h:n
  const warm=new T.PointLight(0xffa43f,13,7);warm.position.set(-30,2.8,18);scene.add(warm)
  const ball=new T.Mesh(new T.IcosahedronGeometry(.36,1),new T.MeshStandardMaterial({color:0xd9e9ff,flatShading:true,emissive:0x605875}))
  ball.position.set(-24,2.94,16.9);club.add(ball)
- for(const [color,arr] of batches){
-  const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
-  arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;club.add(m)
- }
+ fixtures.finish(club,cube)
  const crowd=locals.map(([,x,z,color])=>{const p=person(color);p.position.set(x,x<-120?.56:x<-20?.1:.016,z);scene.add(p);return p})
  const labels=locals.map(([name],i)=>sign(name,crowd[i].position.x,i===7?2.67:2.12,crowd[i].position.z,1.52,.38))
  const dancers=[person(0x487990),person(0xb72d4b)]

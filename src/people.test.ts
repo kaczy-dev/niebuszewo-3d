@@ -214,6 +214,27 @@ it('opens the outside arm on running turns and braces with both arms under braki
   expect(pose(.25,-.15).right).toBeCloseTo(pose(0).right)
 })
 
+it('swings a carried prop with the stride while compensating its pitch at the elbow',()=>{
+  const walker=person(0x2864c0,4)
+  const hand=walker.getObjectByName('hand')!,arm=hand.parent!
+  Object.assign(walker.userData,{speed:1.5,beer:true})
+  for(let i=0;i<36;i++)animatePeople(1/60,walker,false)
+  const swing=(hide:number)=>{
+    walker.userData.hide=hide
+    let min=Infinity,max=-Infinity
+    for(let i=0;i<30;i++){
+      walker.userData.gait=i/30
+      animatePeople(1/30,walker,false)
+      const pitch=arm.rotation.x
+      min=Math.min(min,pitch);max=Math.max(max,pitch)
+      expect(pitch+hand.rotation.x).toBeCloseTo(-1.26+.19*hide,5)
+    }
+    return max-min
+  }
+  expect(swing(0)).toBeGreaterThan(.07)
+  expect(swing(1)).toBe(0)
+})
+
 it('rolls empty hands in opposite directions during a walk and releases the pose for props',()=>{
   const hero=person(0x2864c0,4)
   const left=hero.getObjectByName('leftHand')!,right=hero.getObjectByName('hand')!
@@ -338,4 +359,19 @@ it('renders nearby mobile silhouettes only on sun refresh and restores detailed 
   update(camera,hero,false,1/60,false,ball,true)
   expect(head.castShadow).toBe(true)
   expect(proxy.visible).toBe(false)
+})
+
+it('alternates speaking, listening and a mid-sentence pause without leaving the lips open',()=>{
+  const npc=person(0x2864c0,4)
+  const face=npc.getObjectByName('neckPivot')!.children.find(o=>o.userData.eyes)!
+  const mouth=(talk:number)=>{
+    npc.userData.talk=talk
+    animatePeople(1/60,npc,false)
+    return face.userData.blink[4]
+  }
+  expect(mouth(.35)).toBeGreaterThan(.1)
+  expect(mouth(1.42)).toBe(0)
+  expect(mouth(2.1)).toBeGreaterThan(0)
+  expect(mouth(3.2)).toBe(0)
+  expect(mouth(-1)).toBe(0)
 })

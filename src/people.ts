@@ -62,6 +62,40 @@ function eyeWhite(side:number){
   return mesh
 }
 
+// One folded surface per ear. The helix curls back into the head and the
+// forward-facing bowl catches a soft rim of light above the lobe.
+function earShape(side:number){
+  const shape=new THREE.BufferGeometry()
+  const p:number[]=[],uv:number[]=[],dye:number[]=[],indices:number[]=[]
+  const sections=12
+  const rings=[[0,.001,.49],[.28,.003,.58],[.49,.011,.95],[.67,.008,.69],
+    [.84,.015,1.08],[1,.009,.91],[.91,-.007,.77],[.57,-.019,.65]]
+  for(let k=0;k<rings.length;k++){
+    const [r,depth,tone]=rings[k]
+    for(let i=0;i<sections;i++){
+      const a=i*2*Math.PI/sections,y=r*Math.cos(a),z=r*Math.sin(a)
+      const lobe=THREE.MathUtils.smoothstep(-y,.42,.85)
+      const forward=z*(.022+.004*y)-.006*y+.004*(1-r)
+      const rise=depth*(1-.5*lobe)+.003*lobe
+      p.push(side*(.119+rise-.43*forward),.008+.041*y,-.009+forward+.4*rise)
+      uv.push(.5+.5*z,.5+.5*y)
+      dye.push(tone+.09*y+.12*lobe)
+      if(!k)continue
+      const n=(k-1)*sections+i,m=(k-1)*sections+(i+1)%sections
+      indices.push(n,n+sections,m+sections)
+      if(k>1)indices.push(n,m+sections,m)
+    }
+  }
+  if(side<0)indices.reverse()
+  shape.setIndex(indices)
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(p,3))
+  shape.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+  shape.userData.dye=dye
+  shape.computeVertexNormals()
+  return shape
+}
+const ears=[earShape(-1),earShape(1)]
+
 function eyeLid(side:number,upper:boolean){
   const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
   const dye=new Float32Array(p.count)
@@ -728,9 +762,8 @@ export function person(shirt:number,identity?:number){
   face.custom(nose,skin)
 
   for(const s of [-1,1]){
-    face.oval(skin,s*.118,.008,-.009,.022,.042,.026)
+    face.custom(ears[s>0?1:0].clone(),skin)
     face.oval(skin,s*.012*noseWidth,-.011,.14+projection,.011,.008,.01)
-    face.oval(upperLip,s*.122,.01,.008,.011,.024,.008)
     face.oval(0x56372e,s*.01*noseWidth,-.016,.148+projection,.004,.0021,.003,0,s*.18)
     face.eyelid(()=>{
       face.custom(eyeShapes[s>0?1:0].sclera.clone(),0xebe1d6)
@@ -776,7 +809,6 @@ export function person(shirt:number,identity?:number){
     brow.userData.dye=tint
     brow.computeVertexNormals()
     face.custom(brow,browTone)
-    face.oval(shadowTone,s*.117,.009,.012,.008,.015,.005)
     if(!bald)face.oval(hair,s*.108,.077,-.021,.02,.061,.079)
   }
   if(!bald){
@@ -1074,7 +1106,15 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       actor.blink[2]=THREE.MathUtils.damp(actor.blink[2],tilt*(1-actor.blink[0]),26,dt)
       // Raise the corners on greeting, articulate the two teaching beats.
       actor.blink[3]=actor.wave*(1-sip)
-      actor.blink[4]=teach*stress+actor.collect*(.48+.38*Math.sin(time*16))
+      const talk=root.userData.talk
+      // Short phrases, with a pause and a soft release before the reply.
+      if(talk===undefined)actor.blink[4]=teach*stress+actor.collect*(.48+.38*Math.sin(time*16))
+      else if(talk<0||talk>=3.1)actor.blink[4]=0
+      else{
+        const envelope=THREE.MathUtils.smoothstep(talk,0,.12)*(1-THREE.MathUtils.smoothstep(talk,2.7,3.1))
+        const pause=THREE.MathUtils.smoothstep(Math.abs(talk-1.42),.07,.23)
+        actor.blink[4]=envelope*pause*(.53+.31*Math.sin(talk*22)+.15*Math.sin(talk*11.7))
+      }
       actor.eyes()
     }
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
@@ -1159,9 +1199,13 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       }
       if(i===1&&root.userData.beer){
         const hide=root.userData.hide??0
-        arms[i].rotation.x=.12+hide*.31
+        // Let the carried object travel with the stride, but counter the
+        // shoulder at the elbow so the grip stays level. Hand control back
+        // to the scripted motion as the object is lifted or put away.
+        const carry=stride*(walking*.095+drive*.065)*(1-hide)*(1-sip)
+        arms[i].rotation.x=.12+hide*.31+carry
         arms[i].rotation.z=.15-hide*.2
-        elbows[i].rotation.x=-1.38-.12*hide
+        elbows[i].rotation.x=-1.38-.12*hide-carry
         elbows[i].rotation.z=-hide*.24
         if(sip||actor.can){
           actor.can??=elbows[i].getObjectByName('can')

@@ -1,14 +1,13 @@
+import {fixtureBatches} from './fixtureBatches'
 import {gameStorage} from './save'
 import * as T from 'three'
 import type {Solid} from './places'
 
 export type Goal=[string,number,number]
 export function street(scene:T.Scene,solid:Solid){
- const cube=new T.BoxGeometry()
- const groups=new Map<number,T.Matrix4[]>()
+ const fixtures=fixtureBatches()
  function box(x:number,y:number,z:number,w:number,h:number,d:number,color:number,stop=false){
-  if(!groups.has(color))groups.set(color,[])
-  groups.get(color)!.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+  fixtures.add(x,y,z,w,h,d,color)
   if(stop)solid(x,y,z,w,h,d)
  }
  function sign(text:string,x:number,y:number,z:number,w:number,h:number,a=0){
@@ -79,9 +78,6 @@ export function street(scene:T.Scene,solid:Solid){
   const data=gameStorage.getItem('mural96')
   if(data){const img=new Image();img.onload=()=>{mural.p.drawImage(img,0,0);mural.map.needsUpdate=true};img.src=data}
  }catch{}
- for(const [color,arr] of groups){
-  const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
-  arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;scene.add(m)
- }
+ fixtures.finish(scene)
  return {doors,mural}
 }

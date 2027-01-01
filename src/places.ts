@@ -1,12 +1,12 @@
+import {fixtureBatches} from './fixtureBatches'
 import * as T from 'three'
 import {fisz} from './fisz'
 import {person} from './people'
 export type Solid=(x:number,y:number,z:number,w:number,h:number,d:number)=>void
 export function places(scene:T.Scene,solid:Solid){
- const boxes=new Map<number,T.Matrix4[]>()
+ const fixtures=fixtureBatches()
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,stop=false)=>{
-  if(!boxes.has(c))boxes.set(c,[])
-  boxes.get(c)!.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+  fixtures.add(x,y,z,w,h,d,c)
   if(stop)solid(x,y,z,w,h,d)
  }
  function sign(s:string,x:number,y:number,z:number,w:number,h:number,angle=Math.PI,fill='#143860'){
@@ -132,10 +132,7 @@ export function places(scene:T.Scene,solid:Solid){
  sign('SZKOŁA PODSTAWOWA NR 35',187.7,2.95,-333.4,6,.64,0,'#922722')
  for(const x of [184.85,190.55])box(x,1.55,-333.4,.09,3.1,.09,iron,true)
  const cube=new T.BoxGeometry()
- for(const [color,arr] of boxes){
-  const m=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color}),arr.length)
-  arr.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=m.receiveShadow=true;scene.add(m)
- }
+ fixtures.finish(scene,cube)
  // ANKA. Keep the centre aisle clear for the cashier interaction. Build one
  // shopper per frame on approach and reuse their rigs for subsequent visits.
  const customers:T.Group[]=[]
