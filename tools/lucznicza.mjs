@@ -26,6 +26,30 @@ for(const mobile of [false,true]){
 
  await p.keyboard.press('Shift+v')
  await p.waitForFunction(()=>qa.state().mode===0)
+ if(process.env.PEOPLE_ONLY==='1'){
+  const tag=process.env.PEOPLE_BASE?'beforePeople':'people'
+  for(const [name,x,z,yaw,pitch] of [
+   ['Face',6,4.59,0,.01],['Jacket',6,5.25,0,-.18],['Hands',6.24,5.03,.04,-.59],
+   ['Side',7.08,3.95,1.73,-.1],['Crowd',1,21,0,.04]
+  ]){
+   if(name==='Side'){
+    // Take the profile before the neighbour turns towards the camera.
+    await p.evaluate(async([x,z,a,pitch])=>{
+     qa.warp(x,0,z,a)
+     qa.look(pitch)
+     await new Promise(resolve=>requestAnimationFrame(resolve))
+    },[x,z,yaw,pitch])
+    await shot(tag+name)
+   }else await frame(tag+name,x,z,yaw,pitch)
+   const {calls,triangles}=await p.evaluate(()=>qa.metrics())
+   console.log(tag+name,calls,triangles)
+   assert.ok(calls>0&&triangles>1000)
+  }
+  assert.deepEqual(errors,[])
+  assert.deepEqual(shaderErrors,[])
+  await p.close()
+  continue
+ }
  if(process.env.LAWN_ONLY==='1'){
   for(const side of [-1,1]){
    const tag=(process.env.LAWN_BASE?'before':'')+(side<0?'West':'East')

@@ -108,6 +108,27 @@ const eyeShapes=[-1,1].map(side=>({
   sclera:eyeWhite(side),top:eyeLid(side,true),bottom:eyeLid(side,false)
 }))
 
+// The folded lapel follows the chest at three heights, meeting the neck
+// band at the top. Mirror the pattern, keeping triangle winding intact.
+function lapel(side:number){
+  const g=new THREE.BoxGeometry(1,1,1,1,2,1)
+  const p=g.getAttribute('position'),tone=new Float32Array(p.count)
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i)*side+.5,v=p.getY(i),front=p.getZ(i)
+    const x=v>0?.017+.055*u:v===0?.011+.072*u:.045+.019*u
+    const y=v>0?.455+.014*u:v===0?.435+.005*u:.414-.021*u
+    const z=v>0?.114-.043*u:v===0?.132-.012*u:.147-.002*u
+    p.setXYZ(i,side*x,y,z+front*.007)
+    // Sample a patch between the back and side seam, away from pockets.
+    g.attributes.uv.setXY(i,(45+u*31)/512,(90+v*42)/256)
+    tone[i]=front<0?.38:v===0?1.12-.32*u:.68+.1*u
+  }
+  g.userData.lapel=true
+  g.userData.dye=tone
+  g.computeVertexNormals()
+  return g
+}
+
 // Flatten the back of the hand and narrow it towards the wrist.
 function palm(side:number){
   const mesh=smallOval.clone(),p=mesh.getAttribute('position')
@@ -129,14 +150,17 @@ function finger(side:number,digit:number){
   const length=[.069,.075,.07,.057][digit]
   const radius=[.0104,.0106,.0102,.009][digit]
   const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
+  const dye=new Float32Array(p.count)
+  mesh.userData.dye=dye
   for(let i=0;i<p.count;i++){
     const t=(1-p.getY(i))*.5
+    dye[i]=.79+.18*Math.sin(t*Math.PI)+.095*side*p.getX(i)-.12*Math.sin(2*Math.PI*t)**8
     const width=radius*(1.15-.28*t+.08*Math.sin(3*Math.PI*t))
-    const curl=(.017+.003*digit)*t*t
+    const curl=(.022+.004*digit)*t*t
     p.setXYZ(i,
       p.getX(i)*width*1.17+side*(.003-curl),
-      -.31-length*t,
-      p.getZ(i)*width+(.029-digit*.019)*(1-.13*t))
+      -.31-length*t+.009*t*t,
+      p.getZ(i)*width+(.029-digit*.019)*(1+.06*t))
   }
   mesh.computeVertexNormals()
   return mesh
@@ -287,7 +311,7 @@ function tailor(target:THREE.Group,material=cloth){
   let mouthStart=0,mouthEnd=0
   let count=0
   function part(geometry:THREE.BufferGeometry,color:number,x:number,y:number,z:number,rx=0,rz=0,w=1,h=1,d=1){
-    if(material!==cloth&&geometry.type!=='LatheGeometry'){
+    if(material!==cloth&&geometry.type!=='LatheGeometry'&&!geometry.userData.lapel){
       const uv=geometry.getAttribute('uv')
       for(let i=0;i<uv.count;i++)uv.setXY(i,.015625,.96875)
     }
@@ -330,7 +354,10 @@ function tailor(target:THREE.Group,material=cloth){
         const cheek=THREE.MathUtils.smoothstep(px,.025,.074)*front
         shade+=cheek*(.09*THREE.MathUtils.smoothstep(py,-.016,.009)-.13)*
           (1-THREE.MathUtils.smoothstep(py,.01,.036))
-        shade+=warmth*.09
+        // Blend the malar ridge into the temples and soften the jaw below the mouth.
+        const ridge=Math.exp(-((px-.059)**2/.0016+(py-.012)**2/.00038))
+        shade+=front*(.14*ridge+.08*Math.exp(-((py+.073)**2)/.00052))+.08*warmth
+        warmth+=.28*ridge*front
         // The ring below the eye catches a little less light on older faces.
         // Keep the tint on the front so it fades naturally towards the ear.
         if(geometry.userData.older && py>0 && py<.027){
@@ -516,7 +543,7 @@ export function person(shirt:number,identity?:number){
   neck.userData.dye=neckTone
   neck.computeVertexNormals()
   torso.custom(neck,skin)
-  const collar=new THREE.CylinderGeometry(.071,.117,.037,12)
+  const collar=new THREE.CylinderGeometry(.073,.112,.041,18)
   const cpRim=collar.getAttribute('position')
   for(let i=0;i<cpRim.count;i++){
     const z=cpRim.getZ(i)
@@ -541,7 +568,7 @@ export function person(shirt:number,identity?:number){
       for(const [y,z] of [[.11,.144],[.19,.137],[.27,.151],[.35,.159]])torso.oval(0xe4d2b1,0,y,z,.009,.009,.006)
     }else torso.strip(0xd0c8b3,0,.34,.161,.014,.025,.006)
     for(const side of [-1,1]){
-      torso.strip(ink,side*.046,.435,.103,.049,.079,.014,0,-side*.61)
+      torso.custom(lapel(side),0xf3f3f6)
     }
     if(jacket||headphones)torso.oval(ink,0,.378,-.113,.162,.126,.082)
     if(shirt===0x344c39){
@@ -570,8 +597,8 @@ export function person(shirt:number,identity?:number){
   head.scale.set(older?.794:longHair?.74:.77,.83+(style%3-1)*.026,.815)
   const jaw=fiszu?1.12:older?1.06:longHair?.89:1+(variant%3-1)*.05
   // Rings form the jaw, cheekbones, temples and crown as one continuous surface.
-  const contour=[[-.12,.025,.048],[-.098,.077,.087],[-.056,.099,.108],[-.016,.111,.12],[.009,.115,.126],[.036,.117,.127],[.055,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
-  if(bald)contour.splice(8,2,[.136,.106,.114],[.164,.088,.094],[.186,.057,.062],[.196,.028,.03],[.199,.0001,.0001])
+  const contour=[[-.12,.025,.048],[-.111,.055,.075],[-.098,.074,.089],[-.075,.089,.102],[-.056,.099,.108],[-.016,.111,.12],[.009,.115,.126],[.036,.117,.127],[.055,.118,.128],[.099,.116,.123],[.163,.083,.088],[.184,.001,.002]]
+  if(bald)contour.splice(-2,2,[.136,.106,.114],[.164,.088,.094],[.186,.057,.062],[.196,.028,.03],[.199,.0001,.0001])
   const skull=new THREE.LatheGeometry(contour.map(([y,r])=>new THREE.Vector2(r,y)),20)
   const vertices=skull.getAttribute('position')
   for(let i=0;i<vertices.count;i++){
@@ -781,8 +808,8 @@ export function person(shirt:number,identity?:number){
       if(sport)forearm.taper(fabric,0,-.133,0,.054,.034,.269)
       else forearm.folded(fabric,-.133,0,.054,.034,.269,1,s)
       if(!sport)forearm.taper(ink,0,-.245,0,.039,.038,.033)
-      for(const piece of hands[s>0?1:0])forearm.custom(piece.clone(),skin)
-      forearm.oval(skin,-s*.021,-.305,.032,.014,.042,.016,-.3,-s*.24)
+      for(const piece of hands[s>0?1:0])forearm.custom(piece.clone().rotateY(-s*.42),skin)
+      forearm.oval(skin,-s*.029,-.298,.023,.014,.038,.015,-.4,-s*.35)
       return forearm.finish()
     })
   }
@@ -991,7 +1018,12 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         elbows[i].rotation.x=-.89
       }
       const greetingArm=i===1&&actor.wave>.001
-      elbows[i].rotation.y=elbows[i].rotation.z=0
+      // A relaxed hand rolls inward as the forearm swings forward.
+      // Keep authored gestures and hand-held props in their own pose.
+      const relaxed=walking*(1-actor.wave)*(1-teach)*(1-actor.collect)
+      elbows[i].rotation.z=0
+      elbows[i].rotation.y=!relaxed||root.userData.beer||root.userData.smoker||root.userData.hammer||root.userData.slap
+        ?0:-side*relaxed*(.11-.08*sample[base+2])
       if(i===1&&teach&&!pose&&!root.userData.beer){
         arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-.42-.35*stress,teach)
         arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,.3+.11*stress,teach)

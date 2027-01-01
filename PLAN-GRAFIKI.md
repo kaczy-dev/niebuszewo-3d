@@ -61,6 +61,10 @@ TREE_ORBIT=1 node tools/lucznicza.mjs zapisuje 8 kierunków dla każdego z trzec
 
 Po obu stronach boiska skrót z chodnika biegnie obok końca ławki. Kolor ziemi i zagęszczenie trawy korzystają ze wspólnej funkcji w src/yardWear.ts. Test LAWN_ONLY=1 node tools/lucznicza.mjs obejmuje suche podłoże i śnieg. W ujęciach przy boisku w emulacji 390 × 844 po zachodniej stronie pozostały 132 wywołania rysowania (277046 → 278012 trójkątów), po wschodniej 251 (325503 → 325693). Test tools/ground.mjs przeszedł w obu rozmiarach ekranu. Pozostaje sprawdzenie przejścia po deszczu na fizycznym telefonie.
 
+### P2. Mieszkańcy przy wejściu
+
+PEOPLE_ONLY=1 node tools/lucznicza.mjs zapisuje twarz, kurtkę, dłonie, profil przed zwrotem NPC i grupę z boiska. W emulacji 390 × 844 po korekcie kołnierza, żuchwy i palców ujęcie kurtki miało 125 wywołań rysowania, tak jak wcześniej (244035 → 244195 trójkątów). W src/people.test.ts sprawdzamy obrót przedramion podczas marszu i powrót do neutralnego ustawienia. W dalszej kolejności sprawdzić przejście między uproszczonym i dokładnym modelem podczas biegu i przybliżania.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |

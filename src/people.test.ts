@@ -176,3 +176,23 @@ it('looks through a running bend and levels the head without steering the feet',
   run(.24)
   expect(head.rotation.z).toBeCloseTo(0)
 })
+
+it('rolls empty hands in opposite directions during a walk and releases the pose for props',()=>{
+  const hero=person(0x2864c0,4)
+  const left=hero.getObjectByName('leftHand')!,right=hero.getObjectByName('hand')!
+  hero.userData.speed=1.5
+  for(let i=0;i<36;i++)animatePeople(1/60,hero,false)
+  expect(left.rotation.y).toBeGreaterThan(0)
+  expect(right.rotation.y).toBeLessThan(0)
+  const start=right.rotation.y
+  for(let i=0;i<12;i++)animatePeople(1/60,hero,false)
+  expect(Math.abs(right.rotation.y-start)).toBeGreaterThan(.001)
+  hero.userData.beer=true
+  animatePeople(1/60,hero,false)
+  expect(right.rotation.y).toBe(0)
+  hero.userData.beer=false
+  hero.userData.speed=0
+  for(let i=0;i<36;i++)animatePeople(1/60,hero,false)
+  expect(left.rotation.y).toBe(0)
+  expect(right.rotation.y).toBe(0)
+})
