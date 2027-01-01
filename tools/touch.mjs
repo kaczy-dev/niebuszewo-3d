@@ -46,6 +46,7 @@ for(const mobile of [true]){
  const walk=await state()
  await send('touchMove',[{...center,x:center.x+48}]);await p.waitForTimeout(550)
  await p.waitForFunction(()=>qa.state().speed>5,null,{timeout:2000})
+ if(process.env.MOTION_ONLY)await shot('runStride')
  const run=await state()
  assert.ok(walk.speed>0&&walk.speed<3&&run.speed>5&&run.facing<-1,JSON.stringify([walk.speed,run.speed,run.facing]))
  await send('touchEnd');await p.waitForTimeout(500)
@@ -73,6 +74,12 @@ for(const mobile of [true]){
  await send('touchStart',[await point('#keyControlLeft')]);await p.waitForTimeout(330);assert.ok((await state()).crouch)
  await checkSoles('crouch')
  await send('touchEnd');await p.waitForTimeout(380);assert.ok(!(await state()).crouch)
+ if(process.env.MOTION_ONLY){
+  assert.deepEqual(errors,[])
+  console.log('Touch walk, run, stop, rotation, jump and crouch OK',walk.speed,run.speed)
+  await p.close()
+  continue
+ }
  const cash=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('osiedle96')||'{}').cash??20)
  const initial=await cash()
  await warp(0,1.48);await hit('KeyE')

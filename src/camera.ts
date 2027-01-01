@@ -109,11 +109,14 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   // Protect near-plane corners on wide phones, including when zoomed out.
   const halfHeight=camera.near*Math.tan(camera.fov*Math.PI/360)
   probe.radius=Math.max(.16,Math.hypot(camera.near,halfHeight,halfHeight*camera.aspect))
-  const hit=world.castShape(camera.position,rotation,offset,probe,0,reach,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
-  const limit=hit?Math.max(0,hit.time_of_impact-.025):reach
+  // Sweep the entire interpolated arm, including the part still behind
+  // the new zoom target. Only a physical obstruction may snap it inward.
+  const next=reach<arm?damp(arm,reach,12,dt):reach
+  const hit=world.castShape(camera.position,rotation,offset,probe,0,next,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
+  const limit=hit?Math.max(0,hit.time_of_impact-.025):next
   // Pull in instantly, but let a thin door jamb pass before easing back.
   // Hysteresis prevents repeated avatar flashes on the visibility boundary.
-  if(limit<arm-.035)releaseDelay=.08
+  if(hit&&limit<arm-.035)releaseDelay=.08
   else releaseDelay=Math.max(0,releaseDelay-dt)
   arm=Math.min(limit,releaseDelay>0?arm:damp(arm,limit,8,dt))
   compressed=arm<(car?2:.62)+(compressed?.13:0)

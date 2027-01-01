@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88})
 type Actor={
-  shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
+  detailScale:number,shoulderYaw:number,teach:number,lessonTime:number,collect:number,sip:number,can?:THREE.Object3D,
   cap:boolean,longHair:boolean,sneaker:number,
   shirt:number,skin:number,hair:number,shorts:number,sport:boolean,casters:THREE.Mesh[],casting:boolean,
   root:THREE.Group,hips:THREE.Group,upper:THREE.Group,head:THREE.Group,
@@ -817,7 +817,7 @@ export function person(shirt:number,identity?:number){
   root.userData.kick=0
   const casters:THREE.Mesh[]=[]
   hips.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)casters.push(o)})
-  actors.push({casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
+  actors.push({detailScale:.94+.12*((id*.618034)%1),casters,casting:true,cap,longHair,sneaker,shirt,skin,hair:bald?skin:cap?ink:hair,shorts,sport,root,hips,upper,head,legs,knees,arms,elbows,phase:id*1.6,time:id*2,pace:0,danceWeight:0,
     blink,eyes,blinkPeriod:3.3+(id*1.37)%2,wave:0,waveTime:0,older,shoulderYaw:0,teach:0,lessonTime:0,collect:0,sip:0})
   return root
 }
@@ -864,7 +864,9 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const greeting=root.userData.wave&&!root.userData.beer&&!pose&&!teaching
     if(greeting||actor.wave>.001)actor.waveTime+=dt
     else actor.waveTime=0
-    actor.wave=THREE.MathUtils.damp(actor.wave,greeting?1:0,greeting?10:8,dt)
+    // Use a bounded envelope so the shoulder starts and stops gently.
+    const duration=(greeting?.32:.41)*(actor.older?1.18:1)
+    actor.wave=THREE.MathUtils.clamp(actor.wave+(greeting?dt:-dt)/duration,0,1)
     // Crossfade over roughly a quarter second, even while off camera.
     const target=dance&&!pose?1:0
     if(actor.danceWeight!==target){
@@ -916,12 +918,20 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     // half a cycle. Transfer weight without sliding both shoes sideways.
     const walking=!pose&&!root.userData.window&&pace<4.2
       ?(1-danceWeight)*(1-idle)*(1-THREE.MathUtils.smoothstep(pace,1.7,4.2))*(1-air)*(1-squat)*(1-skid)*(1-kick):0
+    // Derive running twist from the sampled thighs rather than a second
+    // timer. It stays in phase through speed changes and LOD transitions.
+    const run=!pose&&!root.userData.window&&pace>1.7?
+      THREE.MathUtils.smoothstep(pace,1.7,4.2)*(1-danceWeight)*(1-air)*(1-squat)*(1-skid)*(1-kick)*(1-land):0
+    const stride=THREE.MathUtils.clamp(sample[3]-sample[8],-1.4,1.4)
+    const drive=run*(actor.older?.75:1)
     const danceShift=danceWeight?Math.sin(time*.68*2*Math.PI)*danceWeight:0
     const sway=(walking?walking*Math.cos(phase*2*Math.PI)*(actor.older?.029:.022):0)+danceShift*.026
     // Pelvis advances with the leading leg, shoulders counter-rotate.
-    const turn=walking*(sample[3]-sample[8])*.075+danceShift*.074
+    const turn=walking*(sample[3]-sample[8])*.075+drive*stride*.052+danceShift*.074
     hips.rotation.y+=turn
     upper.rotation.y-=turn*1.35
+    upper.rotation.z+=drive*stride*.018
+    upper.rotation.x+=drive*.042
     upper.rotation.z+=danceShift*.045-actor.wave*.045
     upper.rotation.x+=actor.wave*.027
     // NPC pace lags the commanded speed. Tip forward on acceleration,
@@ -1012,7 +1022,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       // when the player lands in a turn.
       const brace=land*(1-squat*.6)*(1-danceWeight)*(1-actor.wave)
       arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*(balance*1.9+brace*(.29+side*lean*.45))
-      elbows[i].rotation.x=pose?-.43:sample[base+3]
+      elbows[i].rotation.x=pose?-.43:sample[base+3]-drive*(.08-.055*side*stride)*(1-actor.wave)
       if(root.userData.window){
         arms[i].rotation.x=-1.05
         elbows[i].rotation.x=-.89
@@ -1020,7 +1030,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       const greetingArm=i===1&&actor.wave>.001
       // A relaxed hand rolls inward as the forearm swings forward.
       // Keep authored gestures and hand-held props in their own pose.
-      const relaxed=walking*(1-actor.wave)*(1-teach)*(1-actor.collect)
+      const relaxed=(walking+drive*.7)*(1-actor.wave)*(1-teach)*(1-actor.collect)
       elbows[i].rotation.z=0
       elbows[i].rotation.y=!relaxed||root.userData.beer||root.userData.smoker||root.userData.hammer||root.userData.slap
         ?0:-side*relaxed*(.11-.08*sample[base+2])
@@ -1041,13 +1051,16 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
         elbows[i].rotation.y=1.48*reach*reach
       }
       if(greetingArm){
-        const lift=actor.wave,follow=lift*lift
-        const sweep=Math.sin(wavePhase-.9)
+        const lift=THREE.MathUtils.smoothstep(actor.wave,0,1)
+        const follow=THREE.MathUtils.smoothstep(actor.wave,.16,1)
+        // Two sweeps and a short rest while a held greeting is active.
+        const pulse=.22+.78*Math.cos(wavePhase*.18)**2
+        const sweep=Math.sin(wavePhase-.9)*pulse
         arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-1.89+.065*sweep,lift)
         arms[i].rotation.z=THREE.MathUtils.lerp(arms[i].rotation.z,.62+sweep*.14,lift)
         elbows[i].rotation.x=THREE.MathUtils.lerp(elbows[i].rotation.x,-1.09+.13*Math.cos(wavePhase-.9),follow)
         elbows[i].rotation.y=follow*(-1.16+.11*sweep)
-        elbows[i].rotation.z=follow*.25*Math.sin(wavePhase-1.42)
+        elbows[i].rotation.z=follow*.25*pulse*Math.sin(wavePhase-1.42)
       }
       if(i===1&&root.userData.beer){
         const hide=root.userData.hide??0
@@ -1163,7 +1176,10 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
     for(const mesh of a.casters)mesh.castShadow=casting
     a.casting=casting
    }
-   const far=root!==hero&&!root.userData.window&&distance>(limit*(hips.visible?1:.86))**2&&batch.count+maxParts<=batch.instanceMatrix.count
+   // Phase detail switches across a crowd at the same depth. Retain the
+   // same skeleton, gait phase and gesture clock across both models.
+   const detailLimit=low?limit*a.detailScale:limit
+   const far=root!==hero&&!root.userData.window&&distance>(detailLimit*(hips.visible?1:.86))**2&&batch.count+maxParts<=batch.instanceMatrix.count
    // Keep contact shading on stable, flat surfaces.
    const pos=root.position
    hips.visible=!far
@@ -1175,7 +1191,7 @@ export function crowdRenderer(scene:THREE.Scene,streetHeight:(x:number,z:number)
      continue
     }
    }
-   animateActor(a,dt,hero,firstPerson,false,!low||distance<limit*limit*.32)
+   animateActor(a,dt,hero,firstPerson,false,!low||distance<detailLimit*detailLimit*.32)
    if(root===hero)fitStairs(a,dt)
    const cellarFloor=pos.y>=-8.025&&pos.y< -7.91&&pos.z< -19.56
    const partyFloor=pos.y>=20.14&&pos.y<20.25&&pos.x< -3.4&&pos.x> -16&&pos.z<0&&pos.z> -9.7

@@ -196,3 +196,48 @@ it('rolls empty hands in opposite directions during a walk and releases the pose
   expect(left.rotation.y).toBe(0)
   expect(right.rotation.y).toBe(0)
 })
+
+it('leads a greeting with the shoulder and lowers the hand smoothly after an interruption',()=>{
+  const hero=person(0x2864c0,4)
+  const hand=hero.getObjectByName('hand')!
+  hero.userData.wave=true
+  animatePeople(1/60,hero,false)
+  expect(Math.abs(hand.rotation.y)).toBeLessThan(.01)
+  for(let i=0;i<16;i++)animatePeople(1/60,hero,false)
+  expect(hand.rotation.y).toBeLessThan(-.9)
+  hero.userData.wave=false
+  for(let i=0;i<30;i++){
+    const prev=hand.rotation.y
+    animatePeople(1/60,hero,false)
+    expect(Math.abs(hand.rotation.y-prev)).toBeLessThan(.15)
+  }
+  expect(hand.rotation.y).toBe(0)
+})
+
+it('staggers mobile detail changes at equal depth without restarting the run',()=>{
+  const ctx={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})})
+  const scene=new T.Scene(),hero=new T.Group(),ball=new T.Vector3()
+  const crowd=Array.from({length:6},()=>{
+    const npc=person(0x2864c0,4)
+    npc.userData.speed=5
+    scene.add(npc)
+    return npc.getObjectByName('chest')!.parent!
+  })
+  const camera=new T.PerspectiveCamera(80,1,.1,100)
+  camera.position.set(0,1.5,20)
+  const render=crowdRenderer(scene,()=>0)
+  const counts:number[]=[]
+  for(let fov=80;fov>=36;fov--){
+    camera.fov=fov;camera.updateProjectionMatrix()
+    render(camera,hero,true,1/60,false,ball)
+    counts.push(crowd.filter(h=>h.visible).length)
+  }
+  expect(counts[0]).toBe(0)
+  expect(counts.at(-1)).toBe(6)
+  expect(new Set(counts).size).toBeGreaterThan(2)
+  expect(counts).toEqual([...counts].sort((a,b)=>a-b))
+  const hips=crowd[0],angle=hips.rotation.y
+  render(camera,hero,true,1/60,false,ball)
+  expect(hips.rotation.y).not.toBe(angle)
+})

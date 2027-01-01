@@ -65,6 +65,12 @@ Po obu stronach boiska skrót z chodnika biegnie obok końca ławki. Kolor ziemi
 
 PEOPLE_ONLY=1 node tools/lucznicza.mjs zapisuje twarz, kurtkę, dłonie, profil przed zwrotem NPC i grupę z boiska. W emulacji 390 × 844 po korekcie kołnierza, żuchwy i palców ujęcie kurtki miało 125 wywołań rysowania, tak jak wcześniej (244035 → 244195 trójkątów). W src/people.test.ts sprawdzamy obrót przedramion podczas marszu i powrót do neutralnego ustawienia. W dalszej kolejności sprawdzić przejście między uproszczonym i dokładnym modelem podczas biegu i przybliżania.
 
+### P2. Bieg, gesty i kamera
+
+Skręt bioder i ramion wynika z fazy biegu. Powitanie ma opóźniony ruch przedramienia i łagodne opuszczanie ręki. Na profilu mobilnym mieszkańcy stojący w jednym rzędzie zmieniają szczegółowość przy różnych odległościach. Kamera sprawdza kolizje na całej aktualnej drodze przybliżenia.
+
+Testy src/camera.test.ts porównują 30, 60 i 120 kroków na sekundę. Testy src/people.test.ts obejmują przerwanie powitania i zmianę szczegółowości biegnącej grupy. W Chrome sprawdzić tools/camera.mjs, tools/neighbours.mjs i MOTION_ONLY=1 node tools/touch.mjs. Pozostaje pomiar czasu klatek przy szybkim przybliżaniu na fizycznym telefonie.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |

@@ -14,6 +14,8 @@ for(const mobile of [true,false]){
  try{
  p.setDefaultNavigationTimeout(60000)
  await p.addInitScript(()=>{
+  // The silence checks below exercise the saved opt-out, not the game default.
+  localStorage.setItem('voices96','off')
   window.spoken=[]
   Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
    getVoices:()=>[{lang:'pl-PL',localService:true}],
@@ -53,6 +55,8 @@ for(const mobile of [true,false]){
  await menus()
  await click(p.getByText('Pomachaj',{exact:true}))
  await p.waitForFunction(()=>qa.state().gesture===1)
+ await p.waitForTimeout(330)
+ await shot('greeting')
  await p.waitForFunction(()=>qa.state().gesture===0)
  await menus()
  await click(p.getByText('Tańcz',{exact:true}))
