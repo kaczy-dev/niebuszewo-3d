@@ -177,6 +177,24 @@ it('looks through a running bend and levels the head without steering the feet',
   expect(head.rotation.z).toBeCloseTo(0)
 })
 
+it('opens the outside arm on running turns and braces with both arms under braking',()=>{
+  const runner=person(0x2864c0,4)
+  const left=runner.getObjectByName('leftHand')!,right=runner.getObjectByName('hand')!
+  const pose=(lean:number,brake=0)=>{
+    Object.assign(runner.userData,{speed:5,lean,brake,gait:.25})
+    for(let i=0;i<24;i++)animatePeople(1/60,runner,false)
+    return {left:left.parent!.rotation.z,right:right.parent!.rotation.z,elbow:right.rotation.x}
+  }
+  const straight=pose(0),a=pose(.25),b=pose(-.25),stop=pose(0,-.15)
+  expect(a.right-straight.right).toBeGreaterThan(.12)
+  expect(straight.left-b.left).toBeGreaterThan(.12)
+  expect(a.elbow-b.elbow).toBeGreaterThan(.1)
+  expect(stop.right-straight.right).toBeGreaterThan(.1)
+  expect(straight.left-stop.left).toBeGreaterThan(.1)
+  runner.userData.beer=true
+  expect(pose(.25,-.15).right).toBeCloseTo(pose(0).right)
+})
+
 it('rolls empty hands in opposite directions during a walk and releases the pose for props',()=>{
   const hero=person(0x2864c0,4)
   const left=hero.getObjectByName('leftHand')!,right=hero.getObjectByName('hand')!
@@ -237,9 +255,15 @@ it('staggers mobile detail changes at equal depth without restarting the run',()
   expect(counts.at(-1)).toBe(6)
   expect(new Set(counts).size).toBeGreaterThan(2)
   expect(counts).toEqual([...counts].sort((a,b)=>a-b))
+  // The runner's pelvis can hold a clamped angle over several frames.
+  // Sample a quarter second so the assertion works at any starting phase.
   const hips=crowd[0],angle=hips.rotation.y
-  render(camera,hero,true,1/60,false,ball)
-  expect(hips.rotation.y).not.toBe(angle)
+  let excursion=0
+  for(let i=0;i<15;i++){
+    render(camera,hero,true,1/60,false,ball)
+    excursion=Math.max(excursion,Math.abs(hips.rotation.y-angle))
+  }
+  expect(excursion).toBeGreaterThan(.01)
 })
 
 it('skips hidden bones during scene traversal and restores the current pose on return',()=>{

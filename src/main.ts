@@ -1198,6 +1198,7 @@ async function init(){
   eye.y=eyeHeight
   rig.context(fleet.moving||climate.sledding,fleet.index===0)
   const rush=T.MathUtils.smoothstep(fleet.moving?fleet.kmh/5:motor.speed,4,10)
+  stick.samplePinch()
   rig.update(eye,viewYaw,pitch,delta,atPitch(),keys.has('KeyC'),film?rush*6:0,avatar.userData.windup>0)
   markChosen(walkingTarget.focus,camera)
   radar(sport.playing&&hints,feet,rig.heading,ball,lobby.slot,lobby.players.get(0))

@@ -94,3 +94,9 @@ W lokalnym porównaniu z b99bd7e mediana najdłuższej klatki widoku drzew spad�
 3. Dla zmian postaci i efektów uruchomić `node tools/neighbours.mjs`, `node tools/wardrobe.mjs` oraz `node tools/newYear.mjs`. Dla sterowania i schodów uruchomić `node tools/touch.mjs`, `node tools/camera.mjs` i `node tools/lift.mjs`. Sprawdzić pion i poziom, tryb płynny oraz wysoki. Porównać wersje z interfejsem i bez niego.
 4. Do porównań statycznych zablokować czas, pogodę, ziarno i ustawienia kamery w środowisku testowym. Osobno obejrzeć nagranie z normalnym ruchem. Automatyczna różnica pikseli ma wskazywać miejsca do oceny. Nie odrzucać kadru tylko dlatego, że przeszedł przechodzień.
 5. Zapisać pary obrazów, tabelę pomiarów i nierozwiązane odstępstwa. Warunki odbioru obejmują zero błędów shaderów, brak zasłoniętych interakcji i potwierdzony koszt na obu profilach. Przy przekroczeniu budżetu w pierwszej kolejności ograniczyć niewidoczną geometrię, odległe detale i nakładanie warstw liści.
+
+### P2. Zoom dotykowy i detale z bliska
+
+Gest jest próbkowany bezpośrednio przed aktualizacją kamery. Przy skoku z 1× na 2× zza pleców w 60 Hz pierwsza klatka pokonuje 6,2% drogi zamiast 18,1%. Testy obejmują zmianę kierunku, ścianę i zgodność 30/60/120 Hz. W trzech lokalnych próbach zoomTrees mediana p95 zoomu wyniosła 19,0 ms wobec poprzednich 18,6 ms. Nadal potrzebna próba dwóch palców na fizycznym telefonie.
+
+Sprawdzono zbliżenia ust, profil i sylwetki oraz okna z dopasowanymi zaciekami i parapetami na Łuczniczej. Ruch ramion uwzględnia skręty i hamowanie. Do porównania z archiwalnymi zdjęciami pozostają kolorystyka i stan elewacji z 1996 roku.

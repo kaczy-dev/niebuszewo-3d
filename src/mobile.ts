@@ -10,7 +10,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  const pad=document.createElement('div')
  pad.id='touch';hud.append(pad)
  pad.innerHTML='<div id="stick"><i></i></div><div class="topkeys"></div><div class="actions"></div><div class="zoomKeys"></div>'
- const input={x:0,z:0,autoSprint:true,reset:resetTouches,get looking(){return fingers.size>0}}
+ const input={x:0,z:0,autoSprint:true,reset:resetTouches,samplePinch,get looking(){return fingers.size>0}}
  const grip=document.querySelector<HTMLInputElement>('#leftHand')!
  const sprint=document.querySelector<HTMLInputElement>('#autoSprint')!
  try{
@@ -110,17 +110,14 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  },true)
  const fingers=new Map<number,{x:number,z:number,startX:number,startZ:number,dragging:boolean}>()
  const canvas=document.querySelector('canvas')!
- let pinchBase=0,pinchFrame:number|undefined
+ let pinchBase=0,pinchPending=false
  function span(){
   const [a,b]=fingers.values()
   return Math.hypot(a.x-b.x,a.z-b.z)
  }
- function cancelPinch(){
-  if(pinchFrame!==undefined)cancelAnimationFrame(pinchFrame)
-  pinchFrame=undefined
- }
  function samplePinch(){
-  pinchFrame=undefined
+  if(!pinchPending)return
+  pinchPending=false
   const distance=span()
   // When fingertips overlap or cross, re-anchor before resuming the zoom.
   if(distance<18||pinchBase<18){pinchBase=distance;return}
@@ -143,7 +140,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
   if(fingers.size===2){
    // Both fingers deliver separate events. Measure their final separation
    // once per frame so parallel swipes don't jitter at the zoom limits.
-   if(pinchFrame===undefined)pinchFrame=requestAnimationFrame(samplePinch)
+   pinchPending=true
    return
   }
   if(!last.dragging){
@@ -156,10 +153,8 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  }
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   if(!fingers.has(e.pointerId))return
-  if(pinchFrame!==undefined){
-   cancelPinch()
-   if(e.type==='pointerup')samplePinch()
-  }
+  if(e.type==='pointerup')samplePinch()
+  else pinchPending=false
   fingers.delete(e.pointerId)
   for(const finger of fingers.values()){
    finger.startX=finger.x;finger.startZ=finger.z;finger.dragging=false
@@ -167,7 +162,7 @@ export function controls(hud:HTMLElement,look:(dx:number,dy:number)=>void,zoom:(
  }
  function resetTouches(){
   collapse(true)
-  cancelPinch()
+  pinchPending=false
   for(const cancel of cancelButtons)cancel()
   input.x=input.z=0;nub.style.transform=''
   if(owner>=0&&stick.hasPointerCapture(owner))stick.releasePointerCapture(owner)

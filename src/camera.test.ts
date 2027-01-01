@@ -18,7 +18,7 @@ function setup(){
     return rig.distance
   }
   for(let i=0;i<90;i++)frame()
-  return {rig,frame,block:(distance:number)=>{wall=distance}}
+  return {rig,frame,camera,block:(distance:number)=>{wall=distance}}
 }
 
 it('eases a rapid zoom but immediately clears a wall outside the target distance',()=>{
@@ -47,6 +47,23 @@ it('tracks the same zoom at 30, 60 and 120 fps without overshooting',()=>{
       expect(d).toBeGreaterThan(2)
       previous=d
     }
-    expect(previous).toBeCloseTo(2+2*Math.exp(-2.4),4)
+    expect(previous).toBeCloseTo(2+2*(1+4.8)*Math.exp(-4.8),4)
   }
+})
+
+it('softens the first frame and reverses pinch direction without coasting',()=>{
+  const {rig,frame,camera}=setup()
+  rig.zoom(Math.log(2))
+  expect(frame()).toBeGreaterThan(3.8)
+  const near=frame()
+  rig.zoom(-Math.log(2))
+  expect(frame()).toBeGreaterThan(near)
+  rig.select(0)
+  rig.zoom(Math.log(3))
+  frame()
+  expect(camera.fov).toBeGreaterThan(69)
+  const narrow=camera.fov
+  rig.reset()
+  frame()
+  expect(camera.fov).toBeGreaterThan(narrow)
 })

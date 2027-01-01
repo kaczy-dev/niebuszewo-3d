@@ -102,6 +102,44 @@ function irisCap(){
   return shape
 }
 const irisTemplate=irisCap()
+// Continuous lip profile. The recessed seam stretches into the mouth opening
+// when talking, and both corners wrap back into the cheek instead of floating.
+function lipsShape(variant:number,older:boolean){
+  const shape=new THREE.BufferGeometry()
+  const points:number[]=[],uv:number[]=[],indices:number[]=[],dye:number[]=[]
+  const width=.03+.002*Math.sin(variant*3.4)
+  const fullness=(older?.83:1)+.09*Math.cos(variant*2.7)
+  const tilt=.0012*Math.sin(variant*1.7)
+  const profile=[
+    [-.010,.124,.76],[-.006,.137,.95],[-.003,.14,1.08],[-.0015,.139,.79],
+    [-.001,.137,.27],[.001,.137,.23],[.0016,.14,.63],[.004,.139,.76],[.008,.124,.91]
+  ]
+  for(let col=0;col<=12;col++){
+    const u=col/6-1,arch=1-u*u
+    const bow=Math.exp(-((Math.abs(u)-.33)**2)/.049)
+    const seam=-.037+tilt*u+.0009*bow-.0007*u*u
+    for(let row=0;row<profile.length;row++){
+      const [y,z,tone]=profile[row]
+      const rise=y>0?.77+.41*bow:1
+      points.push(width*u,seam+y*arch*rise*fullness,.118+(z-.118)*arch)
+      uv.push(col/12,row/(profile.length-1))
+      dye.push(tone*(.72+.28*arch))
+      if(col){
+        const n=(col-1)*profile.length+row,m=n+profile.length
+        if(row<profile.length-1){
+          if(col<12)indices.push(n,m,m+1)
+          if(col>1)indices.push(n,m+1,n+1)
+        }
+      }
+    }
+  }
+  shape.setIndex(indices)
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(points,3))
+  shape.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+  shape.userData.dye=dye
+  shape.computeVertexNormals()
+  return shape
+}
 // These surfaces never depend on an actor. Copy the templates before
 // colouring and merging them so animated heads keep independent vertices.
 const eyeShapes=[-1,1].map(side=>({
@@ -639,12 +677,7 @@ export function person(shirt:number,identity?:number){
   }
   const lip=new THREE.Color(skin).lerp(new THREE.Color(0x923e39),older?.54:.49)
   const upperLip=lip.clone().multiplyScalar(.69).getHex()
-  const mouthWidth=.03+.002*Math.sin(variant*3.4)
-  face.lips(()=>{
-    face.oval(lip.getHex(),0,-.041,.136,mouthWidth,.005,.004)
-    for(const s of [-1,1])face.oval(upperLip,s*.012,-.034,.137,.015,.0038,.003,0,-s*.13)
-    face.oval(0x623831,0,-.037,.139,mouthWidth,.0014,.002)
-  })
+  face.lips(()=>face.custom(lipsShape(variant,older),lip.getHex()))
   // Narrow bridge widening towards the tip, with side planes for the light.
   const nose=new THREE.LatheGeometry([
     new THREE.Vector2(0,-.018),new THREE.Vector2(.014,-.011),new THREE.Vector2(.016,-.004),
@@ -1006,6 +1039,10 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
     head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
     head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)-curve*.68
+    // The motor already smooths lean and braking. Let the outside arm
+    // open on a bend and both arms steady a stop, without a second timer.
+    const steady=drive*(1-actor.wave)*(1-actor.teach)*(1-actor.collect)*(1-ready)
+    const stop=steady*THREE.MathUtils.smoothstep(-brake,.02,.15)
     for(let i=0;i<2;i++){
       const side=i===0?-1:1,base=3+i*5
       const pedal=ride?.39*side*Math.sin(phase*6.28):0
@@ -1033,6 +1070,13 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       const brace=land*(1-squat*.6)*(1-danceWeight)*(1-actor.wave)
       arms[i].rotation.z=pose?side*.12:sample[base+4]*.78+side*(balance*1.9+brace*(.29+side*lean*.45))
       elbows[i].rotation.x=pose?-.43:sample[base+3]-drive*(.08-.055*side*stride)*(1-actor.wave)
+      if(steady&&(curve||stop)&&!(i===0?root.userData.smoker:
+        root.userData.beer||root.userData.hammer!==undefined||root.userData.crowbar!==undefined||root.userData.slap)){
+        const outside=Math.max(0,side*curve)*steady
+        const inside=Math.max(0,-side*curve)*steady
+        arms[i].rotation.z+=side*(outside*.65+stop*.13)
+        elbows[i].rotation.x+=outside*.34-inside*.26+stop*.14
+      }
       if(root.userData.window){
         arms[i].rotation.x=-1.05
         elbows[i].rotation.x=-.89

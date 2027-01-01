@@ -144,6 +144,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     c.restore()
   }
   // Window reveals, sill runoff and shading under balcony slabs in panel UVs.
+  const slabW=3.17,slabH=2.85,windowY=1.61,windowH=1.49
+  const openingWidth=(balcony:boolean)=>balcony?2.54:1.88
+  const casingW=.22,casingH=.21,sillExtra=.28,sillDrop=.068,sillH=.068
+  const panelV=(height:number)=>512*((floorHeight+slabH)/2-height)/slabH
   const panels=[false,true].map(recessed=>{
     const surface=render.clone()
     surface.map=canvasMap(512,512,c=>{
@@ -187,7 +191,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           }
         }
       }
-      const left=recessed?35:88
+      const width=openingWidth(recessed)
+      const left=256*(1-(width+casingW)/slabW)
+      const top=panelV(windowY+(windowH+casingH)/2)
+      const span=(windowH+casingH)*512/slabH
       // Fine bevel and uneven filler around the jambs. Keep these in the
       // diffuse atlas so even distant windows get a readable recess.
       for(const side of [-1,1]){
@@ -197,26 +204,27 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
         reveal.addColorStop(.33,'#56463848')
         reveal.addColorStop(.46,'#fff8df55')
         reveal.addColorStop(1,'#fff8df00')
-        c.fillStyle=reveal;c.fillRect(x,82,side*13,286)
+        c.fillStyle=reveal;c.fillRect(x,top,side*13,span)
         c.fillStyle='#64564229'
-        for(let i=0;i<16;i++)c.fillRect(x,82+(i*83%271),side*(2+i%5),3+i%11)
+        for(let i=0;i<16;i++)c.fillRect(x,top+(i*83%(span-14)),side*(2+i%5),3+i%11)
       }
       c.shadowColor='#23170ddd';c.shadowBlur=22;c.shadowOffsetY=9
-      c.fillStyle='#645e54';c.fillRect(left,82,512-left*2,286)
+      c.fillStyle='#645e54';c.fillRect(left,top,512-left*2,span)
       c.shadowColor='transparent'
       // The sill overhangs the opening by 14 cm per side. Put the weather
       // marks directly beneath its drip edges in the 3.17 m panel.
-      const sillEdge=256*(1-((recessed?2.54:1.88)+.28)/3.17)
+      const sillEdge=256*(1-(width+sillExtra)/slabW)
+      const sillBase=panelV(windowY-windowH/2-sillDrop-sillH/2)
       // Narrow contact at the metal flashing, softer shadow below its lip.
       // Let the rusty water streaks escape beneath both ends.
-      const lip=c.createLinearGradient(0,369,0,402)
+      const lip=c.createLinearGradient(0,sillBase,0,sillBase+33)
       lip.addColorStop(0,'#2b211b90');lip.addColorStop(.31,'#382e2459')
       lip.addColorStop(1,'#392c1c00')
-      c.fillStyle=lip;c.fillRect(sillEdge,369,512-2*sillEdge,33)
+      c.fillStyle=lip;c.fillRect(sillEdge,sillBase,512-2*sillEdge,33)
       // Short hairline cracks at the loaded corners of the window opening.
       // Draw the shallow relief into the existing map, with no extra mesh.
       for(const side of [-1,1]){
-        let x=side<0?sillEdge:512-sillEdge,y=373
+        let x=side<0?sillEdge:512-sillEdge,y=sillBase
         const crack=new Path2D();crack.moveTo(x,y)
         const length=side<0?9:5
         for(let i=0;i<length;i++){
@@ -230,9 +238,9 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       }
       for(const edge of [sillEdge,512-sillEdge])for(let n=0;n<12;n++){
         const x=edge+(chip()-.5)*18
-        const runoff=c.createLinearGradient(x,377,x,413+83*chip()**2)
+        const runoff=c.createLinearGradient(x,sillBase,x,sillBase+36+83*chip()**2)
         runoff.addColorStop(0,'#49352121');runoff.addColorStop(1,'#49352100')
-        c.fillStyle=runoff;c.fillRect(x,377,1+chip()*4,135)
+        c.fillStyle=runoff;c.fillRect(x,sillBase,1+chip()*4,135)
       }
       // Mineral salts gather at the lower end of panel joints. Broken
       // edges expose pale aggregate below a slightly darker damp band.
@@ -848,6 +856,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const detail=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map,alphaTest:.4}))
     detail.position.set(x,sill,0);front.add(detail)
   }
+  const flashing=[0x88867c,0xa9aba2,0x948e80,0x9b9b8c]
   function windowUnit(x:number,y:number,z:number,s:number,w:number,h:number,stair=false,open=false){
     const style=flatStyle(x,y,z)
     const frame=rand()<.18?0x857056:(!stair&&(style&32)?0xd0c7ae:ivory)
@@ -859,7 +868,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       pierzynaWindow(x,y,frame)
       return
     }
-    box(x,y,z,w+.22,h+.21,.13,0x504d45,render)
+    box(x,y,z,w+casingW,h+casingH,.13,0x504d45,render)
     box(x,y,z+s*.068,w+.09,h+.09,.07,frame)
     const glazing=stair?(s>0?stairFront:frosted):windows[style%4]
     box(x,y,z+s*.106,w-.04,h-.04,.022,pane,glazing)
@@ -868,7 +877,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       box(x,y,z+.145,w+.22,.45,.095,0xd19380,channel)
       for(const dy of [-.26,.26])box(x,y+dy,z+.134,w+.09,.07,.092,frame)
       box(x,y-.19,z+.195,w+.26,.045,.089,chrome)
-      box(x,y-h/2-.068,z+.13,w+.28,.068,.37,chrome)
+      box(x,y-h/2-sillDrop,z+.13,w+sillExtra,sillH,.37,chrome)
       return
     }
     const side=!stair&&(style&4)?-1:1
@@ -879,9 +888,12 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
     const mullion=!stair&&(style&16) ? .079 : .066
     box(x+side*w*split,y,z+s*.133,mullion,h,.063,frame)
     box(x+side*w*(.5+split)*.5,y+h*transom,z+s*.133,w*(.5-split),.048,.045,frame)
-    box(x,y-h/2-.068,z+s*.13,w+.28,.068,.37,chrome)
+    // Galvanised sills fall towards the courtyard. Keep the folded lip
+    // attached to the outer edge even on the opposite side of the block.
+    const fall=stair?0:.065
+    box(x,y-h/2-sillDrop,z+s*.13,w+sillExtra,sillH,.37,stair?chrome:flashing[(style>>15)&3],metal,false,s*fall)
     if(y<9&&!stair){
-      box(x,y-h/2-.115,z+s*.305,w+.28,.045,.02,0x645f57)
+      box(x,y-h/2-sillDrop-.047-.175*Math.sin(fall),z+s*.305,w+sillExtra,.045,.02,0x645f57)
       for(const side of [-1,1])box(x+side*(w*.5-.024),y,z+s*.121,.028,h,.025,frame)
     }
     if(!stair&&rand()<.55){
@@ -995,8 +1007,8 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
           plaster.g*=.946
           plaster.b*=.905
         }
-        box(x,y+1.44,z,3.17,2.85,.115,plaster,panels[+balcony])
-        windowUnit(x,y+1.61,z+s*.074,s,balcony?2.54:1.88,1.49,false,s===1&&i===10&&f===7)
+        box(x,y+floorHeight/2,z,slabW,slabH,.115,plaster,panels[+balcony])
+        windowUnit(x,y+windowY,z+s*.074,s,openingWidth(balcony),windowH,false,s===1&&i===10&&f===7)
         if(balcony){
           const fiszu=s===1&&f===7&&i===9
           if(fiszu){

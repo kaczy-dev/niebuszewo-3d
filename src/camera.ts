@@ -4,6 +4,24 @@ import R from '@dimforge/rapier3d-compat'
 const clamp=T.MathUtils.clamp
 const damp=T.MathUtils.damp
 const labels=['Z oczu','Za plecami','Znad ramienia','Szeroki','Z góry']
+// Closed-form critical damping. Carry velocity across input samples, but
+// brake on reversal so the camera never travels against the fingers.
+class ZoomSpring {
+ velocity=0
+ step(value:number,target:number,dt:number){
+  const gap=value-target
+  if(gap*this.velocity>=0)this.velocity=0
+  const rate=24,decay=Math.exp(-rate*dt)
+  const c=this.velocity+rate*gap
+  const remaining=(gap+c*dt)*decay
+  if(remaining*gap<=0||Math.abs(remaining)<.00001){
+   this.velocity=0
+   return target
+  }
+  this.velocity=(this.velocity-rate*c*dt)*decay
+  return target+remaining
+ }
+}
 export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Collider){
  const probe=new R.Ball(.16),rotation=new T.Quaternion(),offset=new T.Vector3()
  const settings={sensitivity:100,inverted:false,bob:true}
@@ -27,6 +45,7 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
  const previous=[1,1]
  let releaseDelay=0,compressed=false
  let shotLift=0,arm=0,side=1,orbit=0,hold=0,fov=73,heading=0,close=true
+ const boom=new ZoomSpring(),lens=new ZoomSpring()
  const zooms=[1,1,1,1,1]
  const title=()=>car?['Z dachu','Za autem','Z boku','Szeroki','Z góry'][mode]:labels[mode]
  function context(driving:boolean,auto:boolean){
@@ -36,10 +55,12 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   car=auto
  }
  function snap(){
+  boom.velocity=lens.velocity=0
   orbit=hold=arm=releaseDelay=0
   compressed=false
  }
  function select(n:number){
+  boom.velocity=lens.velocity=0
   compressed=false;releaseDelay=0
   if(mode!==4)previous[Number(mounted)]=mode
   mode=(n+labels.length)%labels.length
@@ -76,7 +97,8 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   heading=yaw+(rear?Math.PI:orbit)
   const zoom=zooms[mode]
   const targetFov=mode===0?73/zoom:mode===2?62:mode===4?57:73
-  fov=damp(fov,targetFov+(mode!==4&&zoom<=1?motionFov:0),10,dt)
+  const speedEffect=mode===4?0:motionFov*(1-T.MathUtils.smoothstep(zoom,1,1.3))
+  fov=lens.step(fov,targetFov+speedEffect,dt)
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.position.copy(eye)
   if(car)camera.position.y+=.23
@@ -111,14 +133,15 @@ export function cameraRig(camera:T.PerspectiveCamera,world:R.World,player:R.Coll
   probe.radius=Math.max(.16,Math.hypot(camera.near,halfHeight,halfHeight*camera.aspect))
   // Sweep the entire interpolated arm, including the part still behind
   // the new zoom target. Only a physical obstruction may snap it inward.
-  const next=reach<arm?damp(arm,reach,12,dt):reach
+  const next=releaseDelay>0&&reach>=arm?arm:boom.step(arm,reach,dt)
   const hit=world.castShape(camera.position,rotation,offset,probe,0,next,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,player)
   const limit=hit?Math.max(0,hit.time_of_impact-.025):next
   // Pull in instantly, but let a thin door jamb pass before easing back.
   // Hysteresis prevents repeated avatar flashes on the visibility boundary.
   if(hit&&limit<arm-.035)releaseDelay=.08
   else releaseDelay=Math.max(0,releaseDelay-dt)
-  arm=Math.min(limit,releaseDelay>0?arm:damp(arm,limit,8,dt))
+  if(hit||releaseDelay>0)boom.velocity=0
+  arm=limit
   compressed=arm<(car?2:.62)+(compressed?.13:0)
   close=compressed
   if(close){camera.rotation.x=pitch;return}
