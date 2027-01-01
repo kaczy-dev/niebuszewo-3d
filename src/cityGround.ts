@@ -1,3 +1,4 @@
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {treeCells} from './treeCells'
 import {sectorSheets} from './sectorSheets'
@@ -49,7 +50,7 @@ function crownShape(detail:number){
   shades.setXYZ(i,value*.96,value,value+.09-y*.08)
  }
  g.setAttribute('color',shades)
- return g
+ return mergeVertices(g,1e-6)
 }
 // One time budget across layers, including sparse ones. Only allocate a
 // promise when a frame is actually needed, never once per road or tree.
@@ -91,6 +92,7 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
    const trunks=new T.InstancedMesh(trunkShape,wood,trees.length*(near?4:1))
    const crowns=new T.InstancedMesh(crown,near?nearLeaves:leaves,trees.length*(near?3:1))
    const sprays=spray?new T.InstancedMesh(spray,fronds,trees.length*cardCount):null
+   if(near&&mobile)for(const mesh of [trunks,crowns,sprays])if(mesh)mesh.userData.treeCell=true
    if(!near)trunks.userData.distant=crowns.userData.distant=true
    group.add(trunks,crowns)
    if(sprays)group.add(sprays)

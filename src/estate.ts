@@ -1,3 +1,4 @@
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {benchRows,wearAt} from './yardWear'
 import {goalSeat} from './goalSeat'
 import {privet,borders} from './privet'
@@ -170,7 +171,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   coreMap.repeat.set(3,2)
   const coreMat=new THREE.MeshLambertMaterial({map:coreMap,vertexColors:true,alphaTest:.43,alphaToCoverage:true})
   coreMat.userData.snowCover=true
-  const volume=new THREE.IcosahedronGeometry(.44,1)
+  const volume=mergeVertices(new THREE.IcosahedronGeometry(.44,1),1e-6)
   const distantVolume=new THREE.IcosahedronGeometry(.47,0)
   // Bake deeper shade in the lower crown and round out the coarse LOD normals.
   for(const geo of [volume,distantVolume]){

@@ -106,3 +106,5 @@ Sprawdzono zbliżenia ust, profil i sylwetki oraz okna z dopasowanymi zaciekami 
 Poprawione powieki, cienie pod oczami i stabilizacja spojrzenia przy 30 i 60 FPS. Światło na tynku i betonie uwzględnia pionową orientację tekstury. Profil blachy balkonów pozostaje przybliżony.
 
 Próba mobileRender w Chrome 390 × 844 na trasie 7,99 m względem c9def69. Drzewa OSM podzielone na pola 70 m zachowują geometrię. Kamera i słońce osobno wybierają widoczne grupy. Średnia liczba trójkątów na spacerze spadła z 313484 do 265512, liczba wywołań wzrosła z 224 do 230. W obu próbach p95 wyniósł 19 ms, najdłuższa klatka 20 ms. Dla zoomTrees mediana p95 zoomu zmieniła się z 18,8 na 19,0 ms, mediana najdłuższej klatki pierwszego ujęcia drzew z 28,7 na 31,9 ms. Kolejny krok to pomiar na fizycznym telefonie z uwzględnieniem kosztu dodatkowych wywołań oraz pierwszego widoku korony.
+
+Po indeksowaniu koron i przygotowaniu wszystkich pobliskich buforów OSM podczas małego renderu startowego kolejna seria lokalna dała 34,2 / 23,8 / 26,8 ms dla najdłuższej klatki pod drzewami i medianę p95 zoomu 18,7 ms. Rozrzut jest duży. Wynik nie potwierdza wzrostu FPS na urządzeniu.

@@ -1369,6 +1369,10 @@ async function init(){
  // Draw a small overview from the pitch before showing the menu. Keep the
  // same camera and target so the driver can reuse the render pipelines.
  if(low&&backend==='WebGL 2'){
+  // Upload every near OSM cell in the small warmup pass, including the
+  // trees behind the camera. Restore independent culling before play.
+  const cells:T.Object3D[]=[]
+  scene.traverseVisible(o=>{if(o.userData.treeCell&&o.frustumCulled){cells.push(o);o.frustumCulled=false}})
   const viewport=renderer.getViewport(new T.Vector4())
   const fov=camera.fov,aspect=camera.aspect
   const position=camera.position.clone(),orientation=camera.quaternion.clone()
@@ -1382,6 +1386,7 @@ async function init(){
    renderer.setViewport(0,0,96,48)
    renderer.render(scene,camera)
   }finally{
+   for(const cell of cells)cell.frustumCulled=true
    renderer.setViewport(viewport)
    camera.position.copy(position);camera.quaternion.copy(orientation)
    camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
