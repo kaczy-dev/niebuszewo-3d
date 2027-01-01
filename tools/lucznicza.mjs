@@ -40,7 +40,22 @@ for(const mobile of [false,true]){
  await p.waitForTimeout(500)
  await shot('bannerDetail')
  await frame('pavilion',-10,17,Math.PI/2,.04)
+ await frame('birch43',-3.48,17.5,0,.68)
+ await frame('treeUnder',-26,30,1.98,.93)
+ await frame('treeFar',0,30,1.57,.14)
  await frame('treeLine',-21,32,1.63,.32)
+ if(mobile&&process.env.TREE_ORBIT==='1'){
+  // Camera samples around the goal birch, broad crown and tall roadside tree.
+  // Warp between angles so the route does not depend on NPC movement.
+  for(const [name,x,z,r] of [['goal',-3.48,12.42,3],['yard',-30,27,4],['road',-48,31,4]]){
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    await frame('orbit-'+name+i,x+Math.sin(a)*r,z+Math.cos(a)*r,a,.92)
+    const {calls,triangles}=await p.evaluate(()=>qa.metrics())
+    assert.ok(calls>0&&triangles>1000,'Empty tree view '+name+i)
+   }
+  }
+ }
  await frame('row41',-17,10.8,.4,.18)
  await p.evaluate(()=>{document.querySelector('#hud').hidden=false})
  await warp(4.45,13.4)

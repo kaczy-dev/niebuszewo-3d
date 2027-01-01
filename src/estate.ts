@@ -219,13 +219,13 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     }
     geo.setAttribute('color',colors)
   }
-  // Fold a hexagon over a central ridge. The leaves reach at most
+  // Fold the shoot around a shallow, asymmetric ridge. The leaves reach at most
   // 187 + 34 + 10 px from the centre. All six sides stay outside that
-  // radius, skipping 27% of the square UV area with the same four faces.
+  // radius, skipping 27% of the square UV area with four faces.
   const spray=new THREE.BufferGeometry()
   spray.setAttribute('position',new THREE.Float32BufferAttribute([
-    -.25,.44,-.066, .28,.47,-.047, -.47,.006,.052, .47,.025,.048,
-    -.28,-.48,-.12, .26,-.42,-.15
+    -.25,.39,-.126, .28,.44,-.084, -.44,-.044,.034, .44,.045,.054,
+    -.28,-.43,-.086, .26,-.37,-.126
   ],3))
   spray.setAttribute('uv',new THREE.Float32BufferAttribute([
     .218,.966, .782,.966, 0,.5, 1,.5, .218,.034, .782,.034
@@ -314,7 +314,7 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
   // and warm young tips keep their depth with mobile shadow maps disabled.
   const sprayColor=new THREE.Color()
   function leafTint(tint:Tint,dy:number,lobe:number){
-    const light=.93+.48*dy+.058*lobe
+    const light=.91+.54*dy+.086*lobe
     sprayColor.set(tint)
     sprayColor.r*=light+.11*dy
     sprayColor.g*=light
@@ -333,26 +333,29 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
     const tilt=Math.min(1,w/h)
     if((near||streetTree)&&w>2&&h>2){
       for(let j=0;j<(near?5:3);j++){
-        const angle=a+2.4*j,lobe=Math.sin(angle*3),spread=(.28+.055*lobe)*w
+        const angle=a+2.4*j,lobe=Math.sin(angle*3),spread=(.264+.043*lobe)*w
         const dy=(j-3)*.06+.041*lobe
         part(spray,foliage,x+spread*Math.sin(angle),y+h*dy,z+spread*Math.cos(angle),
-          w*.41,leafHeight*(.41+.094*Math.sin(angle)),w*.52,leafTint(tint,dy,lobe),angle+.42,(-.68+.21*lobe)*tilt,.61*lobe*tilt)
+          w*.34,leafHeight*(.345+.067*Math.sin(angle)),w*.37,leafTint(tint,dy,lobe),angle+.42,(-.68+.21*lobe)*tilt,.61*lobe*tilt)
       }
     }
     const count=near?(w<2?20:18):streetTree?11:5
     for(let i=0;i<count;i++){
       const phi=a+i*2.39996,lobe=Math.sin(3*phi),dy=(i+.5+.32*lobe)/count-.5
-      const r=(.314+.042*lobe)*Math.sqrt(1-4*dy*dy)
+      const r=(.297+.033*lobe)*Math.sqrt(1-4*dy*dy)
       // Stagger the tiers without moving the horizontal batch boundaries.
       // Group the lower, older shoots into draping fans and taper new growth.
       const tier=Math.sin(5*phi+a)
       const lift=dy*.75+.045*tier*(1-4*dy*dy)
-      const spread=.97+.13*Math.sin(phi*7)-.12*dy
+      const spread=.93+.13*Math.sin(phi*7)-.12*dy
       const roll=Math.cos(phi*3)
+      // Keep tips tucked against the crown when seen from below. Alternate
+      // outward-facing shoots with smaller, oblique fans on each tier.
       const shortShrub=w<2&&h<=w
+      const taper=shortShrub?1:.86-.56*lift*lift+.076*tier
       part(spray,foliage,x+w*r*Math.sin(phi),y+h*lift,z+w*r*Math.cos(phi),
-        w*(w<2?.39:.48)*spread,leafHeight*(shortShrub?.83:.45+.04*roll+.035*tier),w*.46,leafTint(tint,lift/.75,lobe),
-        phi+.34*roll,(-lift*2.4+.14*lobe)*tilt,(.74*roll+.13*tier)*tilt)
+        w*(w<2?.39:.395)*spread,leafHeight*(shortShrub?.83:.45+.04*roll+.035*tier)*taper,w*.48,leafTint(tint,lift/.75,lobe),
+        phi+.48*roll,(-lift*1.65+.19*lobe)*tilt,(.52*roll+.18*tier)*tilt)
     }
   }
   // Three silver birches on the grass strip beside the 37–43 footpath.
@@ -386,16 +389,23 @@ export function estate(scene: THREE.Scene, solid:(x:number,y:number,z:number,w:n
       const y=h*(top?.78:.49+.055*i)
       const joint=.27+i*.064
       const bx=x+dx*joint/.62-width*.68*(joint/.62)*(1-joint/.62)
-      limb(bx,joint*h,z,u,y,v,width*(top?.54:.38),0xe5dfcf)
-      const w=h*(top?.29:.21),length=h*(top?.55:.4)
-      part(volume,coreMat,u,y,v,w,length,w*.9,tint,a)
+      // Fork the outer limbs below the leaves. Keep the elbow inside the
+      // crown so seasonal changes and distance culling expose no loose tips.
+      const ex=bx+(u-bx)*.58,ez=z+(v-z)*.58,ey=joint*h+(y-joint*h)*.69
+      const gauge=width*(top?.54:.38)
+      limb(bx,joint*h,z,ex,ey,ez,gauge,0xd3cfc0)
+      limb(ex,ey,ez,u,y,v,gauge*.58,0x948b77)
+      limb(ex,ey,ez,u+.057*h*Math.cos(a),y-.037*h,v-.057*h*Math.sin(a),gauge*.34,0x827c6f)
+      const w=h*(top?.305:.242+.034*Math.cos(a)),length=h*(top?.51:.35+.043*Math.sin(3*a))
+      part(volume,coreMat,u,y,v,w*.92,length*.88,w*.84,tint,a,.18*Math.cos(a),.28*Math.sin(a))
       // Outer foliage hangs below the supporting limb, with the tips
       // staggered vertically. Reuse the same wind and distance culling.
       for(let j=0;j<14;j++){
-        const angle=a+j*2.4,t=Math.sin(3*angle),r=w*(.34+.055*t)
-        const lift=.12-j*.026
+        const angle=a+j*2.4,t=Math.sin(3*angle),r=w*(.284+.079*t)
+        const drape=.5+.5*Math.cos(angle*2.1+x)
+        const lift=.18-j*.032-.052*drape
         part(spray,foliage,u+r*Math.sin(angle),y+length*lift,v+r*Math.cos(angle),
-          w*.33,length*(.42+.18*t),w*.33,leafTint(tint,lift,t),angle,.25*t,.16*Math.cos(angle))
+          w*(.35+.055*t),length*(.26+.13*drape+.05*t),w*.35,leafTint(tint,lift,t),angle+.32*t,.27-.18*drape,.29*Math.cos(angle))
       }
     }
   }

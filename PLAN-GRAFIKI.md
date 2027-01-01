@@ -51,6 +51,12 @@ Chrome, WebGL 2, emulacja 390 × 844. W naprzemiennych próbach lokalnych (6 na 
 
 Osobne serie TREE_BENCH=1 node tools/mobileRender.mjs (5 kontekstów na wersję) dały medianę pierwszego maksimum 24,6 → 26,4 ms i powrotu 20,1 → 21,3 ms. Najgorszy pierwszy widok po zmianie trwał 31,9 ms. Nie potwierdzono poprawy pierwszej klatki drzew. Wycofano próbę przerzedzenia dalszych liści. Pozostaje test ciągłego ruchu na fizycznym telefonie.
 
+### P1. Korony przy boisku
+
+Po zmianie rozgałęzień brzóz i kąta liści mediana maksimum z 20 klatek w pięciu próbach TREE_BENCH wyniosła 25,6 ms przy pierwszym widoku i 19,5 ms po powrocie. Najgorsza pierwsza próba osiągnęła 27 ms. Chrome, WebGL 2, emulacja 390 × 844. Wariant z sześcioma trójkątami na pęd miał ostrzejsze krawędzie pod światło, dlatego zachowano cztery.
+
+TREE_ORBIT=1 node tools/lucznicza.mjs zapisuje 8 kierunków dla każdego z trzech drzew. Test sprawdza obecność geometrii. Pod ostrym kątem od dołu nadal można dostrzec płaszczyzny części liści. Pozostaje ocena w ruchu na urządzeniu.
+
 ## Kolejność prac
 
 | Priorytet i obszar | Zmiana | Jak ocenić |
