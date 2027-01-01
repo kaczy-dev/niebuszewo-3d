@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {treeCells} from './treeCells'
 import {sectorSheets} from './sectorSheets'
 import {buildingMaterials,cityBuildings} from './cityBuildings'
 
@@ -73,12 +74,12 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
  const set=(mesh:T.InstancedMesh,i:number)=>{
   transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix)
  }
- for(const trees of [close,far]){
-  if(!trees.length)continue
+ for(const ring of [close,far]){
+  if(!ring.length)continue
   // At most 300 trees × 3 extra sprays × 8 triangles = 7200 triangles.
-  const near=trees===close,cardCount=(mobile?9:14)+(near&&trees.length<=300?3:0)
-  const trunks=new T.InstancedMesh(new T.CylinderGeometry(.085,.218,1,near?7:5,1,true),wood,trees.length*(near?4:1))
-  const crowns=new T.InstancedMesh(crownShape(near?1:0),near?nearLeaves:leaves,trees.length*(near?3:1))
+  const near=ring===close,cardCount=(mobile?9:14)+(near&&ring.length<=300?3:0)
+  const trunkShape=new T.CylinderGeometry(.085,.218,1,near?7:5,1,true)
+  const crown=crownShape(near?1:0)
   const spray=near?new T.PlaneGeometry(1,1,2,2):null
   if(spray){
    // Curve the perimeter into the crown so an edge-on cluster stays attached.
@@ -86,65 +87,69 @@ async function plantTrees(group:T.Group,rows:Row[],cx:number,cz:number,budget?:R
    for(let i=0;i<p.count;i++)p.setZ(i,-.72*(p.getX(i)**2+p.getY(i)**2))
    spray.computeVertexNormals()
   }
-  const sprays=spray?new T.InstancedMesh(spray,fronds,trees.length*cardCount):null
-  if(!near)trunks.userData.distant=crowns.userData.distant=true
-  group.add(trunks,crowns)
-  if(sprays)group.add(sprays)
-  const stride=near?8:64
-  for(let i=0;i<trees.length;i++){
-   if(budget&&i%stride===0&&budget.due())await budget.pause()
-   const [x,z]=trees[i][1][0]
-   const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
-   const shape=Math.sin(x*8.01-z*3.23),w=h*(1+.17*shape),hue=.224+.039*Math.cos(x*7+z)
-   transform.position.set(x,h*.27,z);transform.rotation.set(0,0,0)
-   transform.scale.set(h*.132,h*.54,h*.132);set(trunks,i)
-   if(!near){
-    transform.position.set(x,h*.665,z)
-    // Keep the trunk anchored to OSM. Reuse the near tree's shape and
-    // colour seeds so eccentricity and lean survive sector reloads.
-    const lean=(hue-.224)*4
-    transform.scale.set(w*(.32+.018*shape),h*(.346-.018*shape),w*(.317-.022*shape))
-    transform.rotation.set(lean,seed*6,.19*shape,'YXZ')
-    set(crowns,i);crowns.setColorAt(i,tint.setHSL(hue,.35,.326+.024*seed))
-    continue
-   }
-   for(let j=0;j<3;j++){
-    const a=j*2.094+seed*8,r=w*(.147-.026*j+.018*shape),y=h*(.575+j*.086+.029*shape*(j-1))
-    if(near){
-     const root=h*(.27+.042*j),rise=y-root
-     transform.position.set(x+Math.sin(a)*r*.5,(y+root)*.5,z+Math.cos(a)*r*.5)
-     transform.rotation.set(Math.atan2(r,rise),a,0,'YXZ')
-     transform.scale.set(.4,Math.hypot(r,rise),.4);set(trunks,trees.length+i*3+j)
+  for(const trees of near&&mobile?treeCells(ring,cx,cz):[ring]){
+   const trunks=new T.InstancedMesh(trunkShape,wood,trees.length*(near?4:1))
+   const crowns=new T.InstancedMesh(crown,near?nearLeaves:leaves,trees.length*(near?3:1))
+   const sprays=spray?new T.InstancedMesh(spray,fronds,trees.length*cardCount):null
+   if(!near)trunks.userData.distant=crowns.userData.distant=true
+   group.add(trunks,crowns)
+   if(sprays)group.add(sprays)
+   const stride=near?8:64
+   for(let i=0;i<trees.length;i++){
+    if(budget&&i%stride===0&&budget.due())await budget.pause()
+    const [x,z]=trees[i][1][0]
+    const seed=Math.abs(Math.sin(x*93+z*13)),h=4+seed*5
+    const shape=Math.sin(x*8.01-z*3.23),w=h*(1+.17*shape),hue=.224+.039*Math.cos(x*7+z)
+    transform.position.set(x,h*.27,z);transform.rotation.set(0,0,0)
+    transform.scale.set(h*.132,h*.54,h*.132);set(trunks,i)
+    if(!near){
+     transform.position.set(x,h*.665,z)
+     // Keep the trunk anchored to OSM. Reuse the near tree's shape and
+     // colour seeds so eccentricity and lean survive sector reloads.
+     const lean=(hue-.224)*4
+     transform.scale.set(w*(.32+.018*shape),h*(.346-.018*shape),w*(.317-.022*shape))
+     transform.rotation.set(lean,seed*6,.19*shape,'YXZ')
+     set(crowns,i);crowns.setColorAt(i,tint.setHSL(hue,.35,.326+.024*seed))
+     continue
     }
-    transform.position.set(x+Math.sin(a)*r,y,z+Math.cos(a)*r)
-    transform.scale.set(w*.195,h*(.226+.025*Math.cos(a)),w*.183)
-    transform.rotation.set(shape*.26,a,.26*Math.cos(a),'YXZ')
-    set(crowns,i*3+j)
-    crowns.setColorAt(i*3+j,tint.setHSL(hue,.35,.29+j*.038+.024*seed))
+    for(let j=0;j<3;j++){
+     const a=j*2.094+seed*8,r=w*(.147-.026*j+.018*shape),y=h*(.575+j*.086+.029*shape*(j-1))
+     if(near){
+      const root=h*(.27+.042*j),rise=y-root
+      transform.position.set(x+Math.sin(a)*r*.5,(y+root)*.5,z+Math.cos(a)*r*.5)
+      transform.rotation.set(Math.atan2(r,rise),a,0,'YXZ')
+      transform.scale.set(.4,Math.hypot(r,rise),.4);set(trunks,trees.length+i*3+j)
+     }
+     transform.position.set(x+Math.sin(a)*r,y,z+Math.cos(a)*r)
+     transform.scale.set(w*.195,h*(.226+.025*Math.cos(a)),w*.183)
+     transform.rotation.set(shape*.26,a,.26*Math.cos(a),'YXZ')
+     set(crowns,i*3+j)
+     crowns.setColorAt(i*3+j,tint.setHSL(hue,.35,.29+j*.038+.024*seed))
+    }
+    if(!sprays)continue
+    for(let j=0;j<cardCount;j++){
+     // Follow each main branch instead of burying the leaf cards inside a
+     // sphere around the trunk. Keep a low skirt visible from the pavement.
+     const branch=j%3,axis=branch*2.094+seed*8
+     const spread=w*(.147-.026*branch+.018*shape)
+     const level=Math.floor(j/3),layers=Math.ceil((cardCount-branch)/3)
+     const dy=(level+.5)/layers-.5
+     const a=axis+(level%2===0?-.92:.92)+.38*Math.sin(level*2.4+axis),lobe=Math.sin(a*3)
+     const radius=w*(.201+.009*lobe)*Math.sqrt(1-3*dy*dy)
+     transform.position.set(x+Math.sin(axis)*spread+Math.sin(a)*radius,
+      h*(.575+branch*.086+.029*shape*(branch-1)+.46*dy),
+      z+Math.cos(axis)*spread+Math.cos(a)*radius)
+     transform.rotation.set(-dy*1.96,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
+     transform.scale.set(w*(.35+.042*Math.sin(a*4)),h*(.317+.024*lobe),w*.32);set(sprays,i*cardCount+j)
+     sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
+    }
    }
-   if(!sprays)continue
-   for(let j=0;j<cardCount;j++){
-    // Follow each main branch instead of burying the leaf cards inside a
-    // sphere around the trunk. Keep a low skirt visible from the pavement.
-    const branch=j%3,axis=branch*2.094+seed*8
-    const spread=w*(.147-.026*branch+.018*shape)
-    const level=Math.floor(j/3),layers=Math.ceil((cardCount-branch)/3)
-    const dy=(level+.5)/layers-.5
-    const a=axis+(level%2===0?-.92:.92)+.38*Math.sin(level*2.4+axis),lobe=Math.sin(a*3)
-    const radius=w*(.201+.009*lobe)*Math.sqrt(1-3*dy*dy)
-    transform.position.set(x+Math.sin(axis)*spread+Math.sin(a)*radius,
-     h*(.575+branch*.086+.029*shape*(branch-1)+.46*dy),
-     z+Math.cos(axis)*spread+Math.cos(a)*radius)
-    transform.rotation.set(-dy*1.96,a+.35*Math.sin(a*5),Math.cos(a)*.78,'YXZ')
-    transform.scale.set(w*(.35+.042*Math.sin(a*4)),h*(.317+.024*lobe),w*.32);set(sprays,i*cardCount+j)
-    sprays.setColorAt(i*cardCount+j,tint.setHSL(hue,.37,.398+dy*.102))
+   // Avoid deferring a whole sector's instance bounds to its first draw.
+   if(budget)for(const mesh of [trunks,crowns,sprays]){
+    if(!mesh)continue
+    if(budget.due())await budget.pause()
+    mesh.computeBoundingSphere()
    }
-  }
-  // Avoid deferring a whole sector's instance bounds to its first draw.
-  if(budget)for(const mesh of [trunks,crowns,sprays]){
-   if(!mesh)continue
-   if(budget.due())await budget.pause()
-   mesh.computeBoundingSphere()
   }
  }
 }

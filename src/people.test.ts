@@ -177,6 +177,25 @@ it('looks through a running bend and levels the head without steering the feet',
   expect(head.rotation.z).toBeCloseTo(0)
 })
 
+it('keeps gaze forward through alternating shoulder swings at a jog',()=>{
+  const runner=person(0x2864c0,4)
+  const chest=runner.getObjectByName('chest')!,head=runner.getObjectByName('neckPivot')!
+  const forward=new T.Vector3()
+  runner.userData.speed=4.2
+  for(const fps of [30,60]){
+    let shoulders=0,gaze=0
+    for(let i=0;i<2*fps;i++){
+      runner.userData.gait=i*1.6/fps
+      animatePeople(1/fps,runner,false)
+      if(i<fps)continue
+      shoulders=Math.max(shoulders,Math.abs(chest.getWorldDirection(forward).x))
+      gaze=Math.max(gaze,Math.abs(head.getWorldDirection(forward).x))
+    }
+    expect(shoulders).toBeGreaterThan(.38)
+    expect(gaze).toBeLessThan(shoulders*.52)
+  }
+})
+
 it('opens the outside arm on running turns and braces with both arms under braking',()=>{
   const runner=person(0x2864c0,4)
   const left=runner.getObjectByName('leftHand')!,right=runner.getObjectByName('hand')!

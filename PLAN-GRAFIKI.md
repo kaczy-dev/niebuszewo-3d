@@ -100,3 +100,9 @@ W lokalnym porównaniu z b99bd7e mediana najdłuższej klatki widoku drzew spad�
 Gest jest próbkowany bezpośrednio przed aktualizacją kamery. Przy skoku z 1× na 2× zza pleców w 60 Hz pierwsza klatka pokonuje 6,2% drogi zamiast 18,1%. Testy obejmują zmianę kierunku, ścianę i zgodność 30/60/120 Hz. W trzech lokalnych próbach zoomTrees mediana p95 zoomu wyniosła 19,0 ms wobec poprzednich 18,6 ms. Nadal potrzebna próba dwóch palców na fizycznym telefonie.
 
 Sprawdzono zbliżenia ust, profil i sylwetki oraz okna z dopasowanymi zaciekami i parapetami na Łuczniczej. Ruch ramion uwzględnia skręty i hamowanie. Do porównania z archiwalnymi zdjęciami pozostają kolorystyka i stan elewacji z 1996 roku.
+
+### P2. Postacie, balkony i drzewa OSM
+
+Poprawione powieki, cienie pod oczami i stabilizacja spojrzenia przy 30 i 60 FPS. Światło na tynku i betonie uwzględnia pionową orientację tekstury. Profil blachy balkonów pozostaje przybliżony.
+
+Próba mobileRender w Chrome 390 × 844 na trasie 7,99 m względem c9def69. Drzewa OSM podzielone na pola 70 m zachowują geometrię. Kamera i słońce osobno wybierają widoczne grupy. Średnia liczba trójkątów na spacerze spadła z 313484 do 265512, liczba wywołań wzrosła z 224 do 230. W obu próbach p95 wyniósł 19 ms, najdłuższa klatka 20 ms. Dla zoomTrees mediana p95 zoomu zmieniła się z 18,8 na 19,0 ms, mediana najdłuższej klatki pierwszego ujęcia drzew z 28,7 na 31,9 ms. Kolejny krok to pomiar na fizycznym telefonie z uwzględnieniem kosztu dodatkowych wywołań oraz pierwszego widoku korony.

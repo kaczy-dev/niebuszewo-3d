@@ -50,7 +50,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   }
   const render=finish('render'),stone=finish('stone'),paint=finish('paint')
   // The concrete relief follows the same pores and streaks as its albedo.
-  function relief(material:THREE.MeshStandardMaterial,amount:number){
+  function relief(material:THREE.MeshStandardMaterial,amount:number,folds?:Int16Array){
     const sheet=material.map!.image as HTMLCanvasElement
     const {width:w,height:h}=sheet
     const pixel=sheet.getContext('2d',{willReadFrequently:true})!.getImageData(0,0,w,h).data
@@ -62,8 +62,10 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       const row=y*stride,prev=y?row-stride:normals.length-stride,next=y+1<h?row+stride:0
       for(let x=0;x<stride;x+=4){
         const i=row+x
-        const dx=pixel[x?i-4:row+stride-4]-pixel[x+4<stride?i+4:row]
-        const dy=pixel[prev+x]-pixel[next+x]
+        const dx=pixel[x?i-4:row+stride-4]-pixel[x+4<stride?i+4:row]+(folds?folds[x>>2]:0)
+        // Canvas rows increase downwards, but the tangent-space V axis
+        // points up after flipY. A pore must catch light on its lower rim.
+        const dy=pixel[next+x]-pixel[prev+x]
         const k=127/Math.sqrt(dx*dx+dy*dy+135*135)
         normals[i]=128+dx*k;normals[i+1]=128+dy*k;normals[i+2]=128+135*k;normals[i+3]=255
       }
@@ -268,12 +270,21 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
   })
   const apronWidth=2.94,postOffset=1.4,fadedPaint=new THREE.Color(0xece1b1)
   const parapet=render.clone()
+  // Painted sheet steel on the olive balcony fronts. The coating is
+  // dielectric and reflects a broader highlight where the sheet folds.
+  parapet.roughness=.69
+  const ribPitch=8
+  const folds=new Int16Array(512)
+  for(let x=0;x<folds.length;x++){
+    // The trough is centred between texels 0 and 1 of every rib.
+    folds[x]=Math.round(-118*Math.sin((x-.5)*Math.PI*2/ribPitch))
+  }
   parapet.map=canvasMap(512,128,c=>{
     c.drawImage(render.map!.image as HTMLCanvasElement,0,0,512,128)
     weathering(c)
-    for(let i=0;i<512;i+=8){
-      c.fillStyle='#443f352e';c.fillRect(i,0,2,128)
-      c.fillStyle='#fff9e93b';c.fillRect(i+2,0,1,128)
+    for(let i=0;i<512;i+=ribPitch){
+      c.fillStyle='#443f3521';c.fillRect(i,0,2,128)
+      c.fillStyle='#fff9e92a';c.fillRect(i+3,0,3,128)
     }
     const edge=c.createLinearGradient(0,0,0,128)
     edge.addColorStop(0,'#30241d7d');edge.addColorStop(.15,'#2c262100')
@@ -315,7 +326,7 @@ export function block(scene:THREE.Scene,solid:Solid):{door:THREE.Group,floorHeig
       }
     }
   })
-  relief(parapet,.3)
+  relief(parapet,.42,folds)
   // One shared panorama, projected onto a virtual plane across the courtyard.
   // Shifting the eye moves the reflection independently of curtains and blinds.
   const skyline=canvasMap(1024*interiorScale,512*interiorScale,c=>{

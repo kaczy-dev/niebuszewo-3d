@@ -62,14 +62,20 @@ function eyeWhite(side:number){
 
 function eyeLid(side:number,upper:boolean){
   const mesh=tinyOval.clone(),p=mesh.getAttribute('position')
+  const dye=new Float32Array(p.count)
   for(let i=0;i<p.count;i++){
-    const u=p.getY(i)
-    const arch=1-u*u
+    const u=p.getY(i),v=-p.getX(i)
+    const arch=1-u*u,outer=side*u
+    // Let the lower lid roll into the cheek. The dark edge faces the
+    // eyeball, with a warmer band on the ridge just below it.
+    const depth=upper?.0022:.0042
     p.setXYZ(i,
       side*.046+.021*u,
-      .037+(upper?.0075:-.008)*arch+side*.001*u-(upper?.0017:.0025)*p.getX(i),
-      .118+.0058*arch-.004*side*u+.0035*p.getZ(i))
+      .037+(upper?.0075:-.009)*arch+.001*outer+depth*v,
+      .118+.0058*arch-.006*outer+.0035*p.getZ(i))
+    dye[i]=upper?.8+.33*v:1.16-.37*v*v-.14*v
   }
+  mesh.userData.dye=dye
   mesh.computeVertexNormals()
   return mesh
 }
@@ -84,9 +90,11 @@ function irisCap(){
     [2,.0042,.0045,1.23],[3,.0064,.0038,1],[4,.0076,.0023,.36]]){
     for(let i=0;i<segments;i++){
       const a=i*Math.PI*2/segments,x=Math.cos(a),y=Math.sin(a)
-      points.push(radius*x,radius*y,z)
+      // The top and bottom of the iris disappear under the lids.
+      const height=radius*y
+      points.push(radius*x,THREE.MathUtils.clamp(height,-.0067,.0058),z)
       uv.push(.5+.5*x,.5+.5*y)
-      dye.push(gain*(1-.38*y))
+      dye.push(gain*(1-.42*y)*(ring===2||ring===3?1.19+.15*Math.cos(5*a):1))
       if(ring){
         const n=(ring-1)*segments+i,m=(ring-1)*segments+(i+1)%segments
         indices.push(n,n+segments,m+segments)
@@ -396,13 +404,13 @@ function tailor(target:THREE.Group,material=cloth){
         const ridge=Math.exp(-((px-.059)**2/.0016+(py-.012)**2/.00038))
         shade+=front*(.14*ridge+.08*Math.exp(-((py+.073)**2)/.00052))+.08*warmth
         warmth+=.28*ridge*front
-        // The ring below the eye catches a little less light on older faces.
-        // Keep the tint on the front so it fades naturally towards the ear.
-        if(geometry.userData.older && py>0 && py<.027){
+        // Blend the tear trough into the cheek instead of drawing a separate
+        // crease over it. The inner corner is cooler, the temple stays warm.
+        if(py>0 && py<.027){
           const trough=front*THREE.MathUtils.smoothstep(px,.008,.036)*
-            (1-THREE.MathUtils.smoothstep(px,.057,.091))
-          shade*=1-.14*trough
-          warmth-=.32*trough
+            (1-THREE.MathUtils.smoothstep(px,.041,.08))*(geometry.userData.older?1:.46)
+          shade*=1-.19*trough
+          warmth-=.46*trough
         }
         const jaw=1-THREE.MathUtils.smoothstep(py,-.085,-.008)
         // Stubble is denser at the jawline, lighter beside the mouth.
@@ -488,7 +496,8 @@ function tailor(target:THREE.Group,material=cloth){
               pos.addUpdateRange(a*3,(b-a)*3)
             }
             for(const [l,r] of irises)if(l>=a&&r<=b){
-              for(let i=l;i<r;i++)pos.setXY(i,base[(i-a)*3]+.004*gaze,base[(i-a)*3+1]+dy[i-a]*blink-.003*tilt)
+              const dyGaze=.0016*tilt*(1-blink)
+              for(let i=l;i<r;i++)pos.setXY(i,base[(i-a)*3]+.004*gaze,base[(i-a)*3+1]+dy[i-a]*blink-dyGaze)
               if(blink===lastBlink)pos.addUpdateRange(l*3,(r-l)*3)
             }
           }
@@ -657,6 +666,7 @@ export function person(shirt:number,identity?:number){
     const x=Math.abs(vertices.getX(i)),front=Math.max(0,vertices.getZ(i)/r)
     const relief=(older?.004:.006)*cheek*Math.exp(-((x-.066)**2)/.0008)
       -(older?.004*Math.exp(-((x-.079)**2/.0006+(y+.022)**2/.00065)):0)
+      +.0035*Math.exp(-((x-.044)**2/.0012+(y-.055)**2/.00012))
       -.005*Math.exp(-((x-.045)**2/.00055+(y-.036)**2/.00018))
       +.003*Math.exp(-(x*x/.0004+(y-.034)**2/.001))
     // Form the chin in the jaw surface so its skin tone and normals blend.
@@ -703,7 +713,6 @@ export function person(shirt:number,identity?:number){
     face.oval(skin,s*.012*noseWidth,-.011,.14+projection,.011,.008,.01)
     face.oval(upperLip,s*.122,.01,.008,.011,.024,.008)
     face.oval(0x56372e,s*.01*noseWidth,-.016,.148+projection,.004,.0021,.003,0,s*.18)
-    if(older)face.oval(0x996c55,s*.047,.026,.117,.018,.0018,.003,0,s*.09)
     face.eyelid(()=>{
       face.custom(eyeShapes[s>0?1:0].sclera.clone(),0xebe1d6)
       face.iris(()=>{
@@ -1017,7 +1026,10 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
     const sip=actor.sip*(1-air)*(1-danceWeight)
     const tip=THREE.MathUtils.smoothstep(sip,.64,.98)
     const pitch=THREE.MathUtils.lerp((root.userData.window?.13:-upper.rotation.x*.74)+lookPitch+nod+.09*teach*stress,-.16,tip)
-    const yaw=THREE.MathUtils.lerp(-(upper.rotation.y+hips.rotation.y)*.7+Math.sin(time*1.27)*.043+lookYaw,.035,sip)
+    // At a jog the chest can sweep half a radian each way. Counter that
+    // faster than an idle glance so the gaze stays on the path ahead.
+    const tracking=(walking*.52+run)*(1-sip)*(1-ready)
+    const yaw=THREE.MathUtils.lerp(-(upper.rotation.y+hips.rotation.y)*(.7+.24*tracking)+Math.sin(time*1.27)*.043+lookYaw,.035,sip)
     // Return to a neutral expression when the face becomes too small to animate.
     if(!closeFace&&hips.visible&&upper.visible&&actor.blink.some(v=>v!==0)){
       actor.blink.fill(0)
@@ -1037,7 +1049,7 @@ function animateActor(actor:Actor,dt:number,hero:THREE.Group,firstPerson:boolean
       actor.eyes()
     }
     head.rotation.x=THREE.MathUtils.damp(head.rotation.x,pitch,14,dt)
-    head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11,dt)
+    head.rotation.y=THREE.MathUtils.damp(head.rotation.y,yaw,11+29*tracking,dt)
     head.rotation.z=idle*(.021*Math.sin(time*1.16)-.053*actor.wave)-curve*.68
     // The motor already smooths lean and braking. Let the outside arm
     // open on a bend and both arms steady a stop, without a second timer.
